@@ -108,7 +108,11 @@ export const api = {
 
   theme: {
     get: () => useApi().get('/api/theme'),
-    set: (data: { mode: 'light' | 'dark' | 'auto'; accentColor: string }) => useApi().put('/api/theme', data),
+    set: (data: { mode: 'light' | 'dark' | 'auto'; accentColor: string }) =>
+      useApi().put('/api/theme', {
+        mode: data.mode === 'auto' ? 'system' : data.mode,
+        accentColor: data.accentColor,
+      }),
   },
 
   logs: {

@@ -59,9 +59,10 @@ export const useThemeStore = defineStore('theme', () => {
     if (loading.value) return
     loading.value = true
     try {
-      const payload: { mode: ThemeMode; accentColor?: string } = { mode: mode.value }
-      if (accentColor.value) payload.accentColor = accentColor.value
-      await api.put('/api/theme', payload)
+      await api.put('/api/theme', {
+        mode: mode.value === 'auto' ? 'system' : mode.value,
+        accentColor: accentColor.value ?? '#171717',
+      })
     } catch {
       // Silently fail - local storage is source of truth
     } finally {
@@ -74,7 +75,7 @@ export const useThemeStore = defineStore('theme', () => {
       const response = await api.get('/api/theme')
       if (response.ok) {
         const data = await response.json()
-        if (data.mode) mode.value = data.mode
+        if (data.mode) mode.value = data.mode === 'system' ? 'auto' : data.mode
         if (data.accentColor) {
           accentColor.value = data.accentColor
           document.documentElement.style.setProperty('--color-accent', data.accentColor)
