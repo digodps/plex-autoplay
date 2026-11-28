@@ -127,7 +127,7 @@ onMounted(() => {
 
     <!-- Stats Grid -->
     <div class="grid-cards">
-      <Card>
+      <Card class="min-h-[140px] flex flex-col justify-center">
         <div class="flex items-center gap-4">
           <div class="p-3 rounded-lg bg-accent/10 text-accent">
             <Icon name="Database" :size="24" />
@@ -139,7 +139,7 @@ onMounted(() => {
         </div>
       </Card>
 
-      <Card>
+      <Card class="min-h-[140px] flex flex-col justify-center">
         <div class="flex items-center gap-4">
           <div class="p-3 rounded-lg bg-accent/10 text-accent">
             <Icon name="ListVideo" :size="24" />
@@ -151,7 +151,7 @@ onMounted(() => {
         </div>
       </Card>
 
-      <Card>
+      <Card class="min-h-[140px] flex flex-col justify-center">
         <div class="flex items-center gap-4">
           <div class="p-3 rounded-lg bg-accent/10 text-accent">
             <Icon name="Film" :size="24" />
@@ -163,7 +163,7 @@ onMounted(() => {
         </div>
       </Card>
 
-      <Card>
+      <Card class="min-h-[140px] flex flex-col justify-center">
         <div class="flex items-center gap-4">
           <div class="p-3 rounded-lg bg-accent/10 text-accent">
             <Icon name="Bookmark" :size="24" />
@@ -175,7 +175,7 @@ onMounted(() => {
         </div>
       </Card>
 
-      <Card>
+      <Card class="min-h-[140px] flex flex-col justify-center">
         <div class="flex items-center gap-4">
           <div class="p-3 rounded-lg bg-accent/10 text-accent">
             <Icon name="Users" :size="24" />
@@ -187,7 +187,7 @@ onMounted(() => {
         </div>
       </Card>
 
-      <Card>
+      <Card class="min-h-[140px] flex flex-col justify-center">
         <div class="flex items-center justify-between mb-4">
           <div class="flex items-center gap-4">
             <div class="p-3 rounded-lg bg-accent/10 text-accent flex-shrink-0">
