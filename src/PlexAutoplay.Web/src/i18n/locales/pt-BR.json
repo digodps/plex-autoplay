@@ -76,7 +76,8 @@
     "syncStatus": "Status de Sincronização",
     "lastSync": "Última sincronização",
     "noLibraries": "Nenhuma biblioteca encontrada",
-    "connectPlex": "Conecte ao Plex nas configurações"
+    "connectPlex": "Conecte ao Plex nas configurações",
+    "seriesCount": "séries"
   },
   
   "settings": {
@@ -101,7 +102,6 @@
     "hiddenFoldersNote": "Pastas ocultas não são exibidas",
     "syncInterval": "Intervalo de Sincronização (minutos)",
     "themeMode": "Modo do Tema",
-    "accentColor": "Cor de Destaque",
     "logs": "Logs",
     "debug": "Debug",
     "save": "Salvar",

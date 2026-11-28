@@ -84,12 +84,14 @@ onMounted(() => {
           </div>
           <div class="min-w-0">
             <h3 class="font-medium text-text-primary truncate">{{ lib.title }}</h3>
-            <p class="text-sm text-text-secondary">{{ lib.key }}</p>
+            <p class="text-sm text-text-secondary">
+              {{ lib.seriesCount !== undefined ? `${lib.seriesCount} ${$t('libraries.seriesCount')}` : lib.key }}
+            </p>
           </div>
         </div>
 
         <div class="flex items-center gap-3 flex-wrap">
-          <span class="badge badge-info">{{ t('libraries.lastScan') }}: {{ formatDate(lib.lastScan) }}</span>
+          <span class="badge badge-neutral">{{ t('libraries.lastScan') }}: {{ formatDate(lib.lastScan) }}</span>
           <button
             class="btn btn-secondary"
             @click="scanLibrary(lib.key)"
@@ -99,7 +101,7 @@ onMounted(() => {
               <span class="loading-spinner" :style="{ width: '16px', height: '16px', borderWidth: '2px' }" />
               {{ t('libraries.scanning') }}
             </span>
-            <span v-else>
+            <span v-else class="flex items-center gap-2">
               <Icon name="RefreshCw" :size="16" />
               <span>{{ t('libraries.scan') }}</span>
             </span>

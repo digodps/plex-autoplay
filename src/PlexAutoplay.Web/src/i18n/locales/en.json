@@ -76,7 +76,8 @@
     "syncStatus": "Sync Status",
     "lastSync": "Last sync",
     "noLibraries": "No libraries found",
-    "connectPlex": "Connect to Plex in settings"
+    "connectPlex": "Connect to Plex in settings",
+    "seriesCount": "series"
   },
   
   "settings": {
@@ -98,7 +99,6 @@
     "browseFolders": "Browse Folders",
     "syncInterval": "Sync Interval (minutes)",
     "themeMode": "Theme Mode",
-    "accentColor": "Accent Color",
     "logs": "Logs",
     "debug": "Debug",
     "save": "Save",

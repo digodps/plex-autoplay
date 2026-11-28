@@ -136,17 +136,13 @@ public static class AppSettingsSeeder
 
     private static async Task EnsureJwtSecretAsync(SqliteConnection connection)
     {
-        var existing = await connection.ExecuteScalarAsync<string>(
-            "SELECT Value FROM AppSetting WHERE Key = @Key",
-            new { Key = AppSettingKeys.JwtSecret });
-
-        if (string.IsNullOrWhiteSpace(existing))
-        {
-            var secret = GenerateJwtSecret();
-            await connection.ExecuteAsync(
-                "INSERT INTO AppSetting (Key, Value) VALUES (@Key, @Value)",
-                new { Key = AppSettingKeys.JwtSecret, Value = secret });
-        }
+        var secret = GenerateJwtSecret();
+        await connection.ExecuteAsync(
+            """
+            INSERT INTO AppSetting (Key, Value) VALUES (@Key, @Value)
+            ON CONFLICT(Key) DO NOTHING
+            """,
+            new { Key = AppSettingKeys.JwtSecret, Value = secret });
     }
 
     /// <summary>Grava MEDIA_ROOTS derivado de env/MEDIA_ROOT quando a chave não existe.</summary>

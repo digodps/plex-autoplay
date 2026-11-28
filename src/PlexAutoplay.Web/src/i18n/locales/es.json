@@ -73,10 +73,11 @@
     "scanning": "Escaneando...",
     "lastScan": "Último escaneo",
     "neverScanned": "Nunca escaneado",
-    "syncStatus": "Estado de Sincronización",
+    "syncStatus": "Estado de Sincronização",
     "lastSync": "Última sincronización",
     "noLibraries": "No se encontraron bibliotecas",
-    "connectPlex": "Conecta a Plex en la configuración"
+    "connectPlex": "Conecta a Plex en la configuración",
+    "seriesCount": "series"
   },
   
   "settings": {
@@ -98,7 +99,6 @@
     "browseFolders": "Examinar Carpetas",
     "syncInterval": "Intervalo de Sincronización (minutos)",
     "themeMode": "Modo de Tema",
-    "accentColor": "Color de Acento",
     "logs": "Logs",
     "debug": "Depuración",
     "save": "Guardar",

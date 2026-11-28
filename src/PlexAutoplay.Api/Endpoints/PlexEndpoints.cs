@@ -15,7 +15,25 @@ public static class PlexEndpoints
         {
             var result = await plexClient.GetLibrariesAsync();
             if (result.Failed) return Results.Problem(result.ErrorMessage ?? "Não foi possível consultar as bibliotecas no Plex. Verifique a conexão com o servidor e tente novamente.", statusCode: 502);
-            return Results.Ok(result.Libraries.Where(l => l.Type == "show").ToList());
+
+            var showLibraries = result.Libraries.Where(l => l.Type == "show").ToList();
+            var enriched = new List<object>();
+
+            foreach (var lib in showLibraries)
+            {
+                var seriesResult = await plexClient.GetSeriesAsync(lib.Key, 0, 1);
+                var seriesCount = seriesResult.Failed ? 0 : seriesResult.TotalSize;
+                enriched.Add(new
+                {
+                    key = lib.Key,
+                    title = lib.Title,
+                    type = lib.Type,
+                    agent = lib.Agent,
+                    seriesCount
+                });
+            }
+
+            return Results.Ok(enriched);
         });
 
         app.MapPost("/api/plex/libraries/{id}/scan", async (
