@@ -132,6 +132,46 @@ button:disabled {
   background: var(--danger-text);
 }
 
+/* ===== Dark mode button overrides ===== */
+[data-theme="dark"] .btn-primary {
+  background: var(--btn-primary);
+  color: var(--btn-primary-text);
+}
+
+[data-theme="dark"] .btn-primary:hover:not(:disabled) {
+  background: var(--btn-primary-hover);
+}
+
+[data-theme="dark"] .btn-secondary {
+  background: var(--color-bg-tertiary);
+  color: var(--color-text-primary);
+  border-color: var(--color-border);
+}
+
+[data-theme="dark"] .btn-secondary:hover:not(:disabled) {
+  background: var(--color-border);
+}
+
+[data-theme="dark"] .btn-ghost {
+  background: transparent;
+  color: var(--color-text-secondary);
+}
+
+[data-theme="dark"] .btn-ghost:hover:not(:disabled) {
+  background: var(--color-bg-tertiary);
+  color: var(--color-text-primary);
+}
+
+[data-theme="dark"] .btn-danger {
+  background: var(--danger);
+  color: var(--danger-text);
+}
+
+[data-theme="dark"] .btn-danger:hover:not(:disabled) {
+  background: var(--danger);
+  opacity: 0.9;
+}
+
 /* ===== Input ===== */
 .input {
   width: 100%;

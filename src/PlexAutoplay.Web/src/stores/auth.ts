@@ -63,8 +63,14 @@ export const useAuthStore = defineStore('auth', () => {
     try {
       const response = await api.post('/api/auth/login', { password })
       if (!response.ok) {
-        const err = await response.json()
-        throw new Error(err.message || 'Invalid credentials')
+        let msg = 'Credenciais inválidas'
+        try {
+          const err = await response.json()
+          msg = err.message || msg
+        } catch {
+          // empty body on 401
+        }
+        throw new Error(msg)
       }
       const data = await response.json()
       setToken(data.token)
