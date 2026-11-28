@@ -70,9 +70,9 @@ echo "ℹ️  Configuração do Plex/Token/MediaRoots é feita via UI em /settin
 echo "🔨 Compilando a solução (.NET 10)..."
 dotnet build PlexAutoplay.slnx --nologo -v minimal
 
-echo "📦 Publicando PlexAutoplay.Web (Release)..."
-dotnet publish src/PlexAutoplay.Web/PlexAutoplay.Web.csproj -c Release \
-  -o src/PlexAutoplay.Web/bin/publish --nologo -v minimal
+echo "📦 Publicando PlexAutoplay.Api (Release)..."
+dotnet publish src/PlexAutoplay.Api/PlexAutoplay.Api.csproj -c Release \
+  -o src/PlexAutoplay.Api/bin/publish --nologo -v minimal
 
 if [[ "$BUILD" == true ]]; then
   echo "🔨 Fazendo build da imagem Docker..."

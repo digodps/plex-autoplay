@@ -38,7 +38,7 @@ async function handleSubmit() {
   <div class="min-h-screen flex items-center justify-center bg-bg-primary px-4">
     <div class="w-full max-w-md">
       <div class="text-center mb-8">
-        <div class="p-3 rounded-lg bg-accent/10 text-accent mx-auto mb-4 w-fit">
+        <div class="p-3 rounded-lg bg-text-primary/10 text-text-primary mx-auto mb-4 w-fit">
           <Icon name="PlayCircle" :size="48" />
         </div>
         <h1 class="text-2xl font-bold text-text-primary">{{ t('app.name') }}</h1>

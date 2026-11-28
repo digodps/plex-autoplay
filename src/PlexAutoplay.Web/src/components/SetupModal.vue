@@ -143,7 +143,7 @@ watch(modelValue, (val) => {
     <template #default>
       <div class="space-y-6">
         <div class="text-center mb-4">
-          <div class="p-3 rounded-lg bg-accent/10 text-accent mx-auto mb-4 w-fit">
+          <div class="p-3 rounded-lg bg-text-primary/10 text-text-primary mx-auto mb-4 w-fit">
             <Icon name="PlayCircle" :size="48" />
           </div>
           <h1 class="text-2xl font-bold text-text-primary">{{ t('app.name') }}</h1>
