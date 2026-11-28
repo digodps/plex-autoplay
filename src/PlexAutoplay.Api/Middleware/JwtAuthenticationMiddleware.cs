@@ -62,6 +62,13 @@ public class JwtAuthenticationMiddleware
             return;
         }
 
+        // Allow GET /api/theme for initial load (no auth required)
+        if (path == "/api/theme" && context.Request.Method == "GET")
+        {
+            await _next(context);
+            return;
+        }
+
         // Check for bearer token on API routes
         var authHeader = context.Request.Headers["Authorization"].FirstOrDefault();
         if (authHeader != null && authHeader.StartsWith("Bearer "))

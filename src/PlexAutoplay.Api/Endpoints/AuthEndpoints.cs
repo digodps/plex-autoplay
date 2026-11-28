@@ -18,7 +18,9 @@ public static class AuthEndpoints
             Results.Ok(new { setupRequired = !await credentials.IsConfiguredAsync() }));
 
         app.MapPost("/api/auth/setup", async (
+            HttpContext context,
             [FromServices] CompleteSetupUseCase setupUseCase,
+            [FromServices] LoginUseCase loginUseCase,
             [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] SetupRequest? request) =>
         {
             var result = await setupUseCase.ExecuteAsync(new CompleteSetupRequest(
@@ -27,9 +29,14 @@ public static class AuthEndpoints
                 request?.PlexToken,
                 request?.MediaRoots));
 
+            if (result.Status == SetupStatus.Success)
+            {
+                // After successful setup, auto-login using the provided password
+                return await Login(context, loginUseCase, new LoginRequest { Password = request!.NewPassword });
+            }
+
             return result.Status switch
             {
-                SetupStatus.Success => Results.NoContent(),
                 SetupStatus.InvalidPassword => Results.BadRequest(new { errors = result.Errors }),
                 SetupStatus.InvalidSettings => Results.BadRequest(new { errors = result.Errors }),
                 SetupStatus.AlreadyConfigured => Results.Json(
