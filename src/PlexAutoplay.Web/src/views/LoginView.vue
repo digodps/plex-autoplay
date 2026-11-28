@@ -4,6 +4,8 @@ import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/Icon.vue'
+import SetupModal from '@/components/SetupModal.vue'
+import PasswordInput from '@/components/PasswordInput.vue'
 
 const router = useRouter()
 const authStore = useAuthStore()
@@ -53,8 +55,7 @@ async function handleSubmit() {
             <label class="block text-sm font-medium text-text-secondary mb-1.5">
               {{ t('auth.password') }}
             </label>
-            <input
-              type="password"
+            <PasswordInput
               v-model="password"
               :disabled="loading"
               @keypress.enter="handleSubmit"
@@ -78,5 +79,8 @@ async function handleSubmit() {
         </form>
       </div>
     </div>
+
+    <!-- Setup modal for first-time setup -->
+    <SetupModal v-model="authStore.showSetupModal" />
   </div>
 </template>

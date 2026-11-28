@@ -11,6 +11,7 @@ export const useAuthStore = defineStore('auth', () => {
   const token = ref<string | null>(null)
   const user = ref<User | null>(null)
   const isSetupComplete = ref(false)
+  const showSetupModal = ref(false)
   const loading = ref(false)
   const error = ref<string | null>(null)
 
@@ -92,6 +93,11 @@ export const useAuthStore = defineStore('auth', () => {
         const err = await response.json()
         throw new Error(err.errors?.[0] || 'Setup failed')
       }
+      const result = await response.json()
+      if (result?.token) {
+        setToken(result.token)
+        user.value = { id: 'admin' }
+      }
       isSetupComplete.value = true
       return true
     } catch (e: unknown) {
@@ -155,6 +161,7 @@ export const useAuthStore = defineStore('auth', () => {
     token,
     user,
     isSetupComplete,
+    showSetupModal,
     loading,
     error,
     isAuthenticated,

@@ -6,6 +6,7 @@ import { useI18n } from 'vue-i18n'
 import { useToast } from '@/composables/useToast'
 import { api } from '@/composables/useApi'
 import Icon from '@/components/Icon.vue'
+import PasswordInput from '@/components/PasswordInput.vue'
 
 const router = useRouter()
 const authStore = useAuthStore()
@@ -116,8 +117,7 @@ async function handleSubmit() {
               <label class="block text-sm font-medium text-text-secondary mb-1.5">
                 {{ t('auth.newPassword') }}
               </label>
-              <input
-                type="password"
+              <PasswordInput
                 v-model="form.newPassword"
                 class="input"
                 autocomplete="new-password"
@@ -128,8 +128,7 @@ async function handleSubmit() {
               <label class="block text-sm font-medium text-text-secondary mb-1.5">
                 {{ t('auth.confirmPassword') }}
               </label>
-              <input
-                type="password"
+              <PasswordInput
                 v-model="form.confirmPassword"
                 class="input"
                 autocomplete="new-password"
@@ -163,8 +162,7 @@ async function handleSubmit() {
               <label class="block text-sm font-medium text-text-secondary mb-1.5">
                 {{ t('settings.plexToken') }}
               </label>
-              <input
-                type="password"
+              <PasswordInput
                 v-model="form.plexToken"
                 class="input"
                 :placeholder="t('settings.plexToken')"

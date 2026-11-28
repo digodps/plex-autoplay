@@ -11,12 +11,6 @@ const router = createRouter({
       meta: { public: true },
     },
     {
-      path: '/setup',
-      name: 'setup',
-      component: () => import('@/views/SetupView.vue'),
-      meta: { public: true },
-    },
-    {
       path: '/change-password',
       name: 'change-password',
       component: () => import('@/views/ChangePasswordView.vue'),
@@ -36,22 +30,6 @@ const router = createRouter({
           path: 'libraries',
           name: 'libraries',
           component: () => import('@/views/LibrariesView.vue'),
-        },
-        {
-          path: 'series',
-          name: 'series',
-          component: () => import('@/views/SeriesView.vue'),
-        },
-        {
-          path: 'series/:seriesKey',
-          name: 'series-detail',
-          component: () => import('@/views/SeriesDetailView.vue'),
-          props: true,
-        },
-        {
-          path: 'markers',
-          name: 'markers',
-          component: () => import('@/views/MarkersView.vue'),
         },
         {
           path: 'settings',
@@ -81,10 +59,7 @@ router.beforeEach(async (to, from, next) => {
 
   if (isPublic) {
     // If already authenticated, redirect to dashboard
-    if (authStore.isAuthenticated && (to.name === 'login' || to.name === 'setup')) {
-      if (to.name === 'setup' && !authStore.isSetupComplete) {
-        return next() // Allow setup if not complete
-      }
+    if (authStore.isAuthenticated && to.name === 'login') {
       return next({ name: 'dashboard' })
     }
     return next()
@@ -92,13 +67,18 @@ router.beforeEach(async (to, from, next) => {
 
   if (requiresAuth) {
     if (!authStore.isAuthenticated) {
-      // Check setup status
+      // Check setup status - if setup needed, allow access to dashboard but show modal
       const needsSetup = await authStore.checkSetupStatus()
-      return next({ name: needsSetup ? 'setup' : 'login' })
+      if (needsSetup) {
+        authStore.showSetupModal = true
+        return to.name === 'dashboard' ? next() : next({ name: 'dashboard' })
+      }
+      return next({ name: 'login' })
     }
 
     if (!authStore.isSetupComplete) {
-      return next({ name: 'setup' })
+      authStore.showSetupModal = true
+      return next({ name: 'dashboard' })
     }
 
     return next()
