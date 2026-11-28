@@ -3,21 +3,19 @@ import { ref, computed } from 'vue'
 import { useLocaleStore } from '@/stores/locale'
 import { useI18n } from 'vue-i18n'
 import Icon from './Icon.vue'
+import FlagIcon from './FlagIcon.vue'
 
 const localeStore = useLocaleStore()
 const { t } = useI18n()
 const isOpen = ref(false)
 
 const locales = [
-  { value: 'pt-BR', label: 'locale.pt-BR', flag: '🇧🇷' },
-  { value: 'en', label: 'locale.en', flag: '🇺🇸' },
-  { value: 'es', label: 'locale.es', flag: '🇪🇸' },
+  { value: 'pt-BR', label: 'locale.pt-BR' },
+  { value: 'en', label: 'locale.en' },
+  { value: 'es', label: 'locale.es' },
 ] as const
 
-const currentLocaleFlag = computed(() => {
-  const locale = locales.find(l => l.value === localeStore.currentLocale)
-  return locale?.flag ?? '🇧🇷'
-})
+const currentLocaleFlag = computed(() => localeStore.currentLocale)
 
 function selectLocale(value: 'pt-BR' | 'en' | 'es') {
   localeStore.setLocale(value)
@@ -38,7 +36,7 @@ function closeMenu() {
       :aria-expanded="isOpen"
       aria-haspopup="listbox"
     >
-      <span class="text-lg">{{ currentLocaleFlag }}</span>
+      <FlagIcon :code="currentLocaleFlag" :size="18" class="text-text-secondary" />
       <Icon name="ChevronDown" :size="16" class="text-text-muted" />
     </button>
 
@@ -55,7 +53,7 @@ function closeMenu() {
           class="dropdown-item flex items-center gap-3"
           @click="selectLocale(locale.value)"
         >
-          <span class="text-lg">{{ locale.flag }}</span>
+          <FlagIcon :code="locale.value" :size="18" class="text-text-secondary" />
           <span>{{ t(locale.label) }}</span>
           <Icon
             v-if="localeStore.currentLocale === locale.value"
