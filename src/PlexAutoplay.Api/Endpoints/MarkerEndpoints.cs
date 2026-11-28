@@ -191,5 +191,62 @@ public static class MarkerEndpoints
 
             return Results.Ok(new { processed = processedMarkers, skipped = skippedMarkers, total = totalEpisodes, series = seriesList.Count });
         });
+
+        app.MapPost("/api/markers/sync", async (
+            [FromServices] GetSeriesQuery seriesQuery,
+            [FromServices] IPlexApiClient plexClient,
+            [FromServices] LibraryScanUseCase libraryScan,
+            [FromServices] IMarkerRepository markerRepository,
+            [FromServices] IAppSettingsStore settings) =>
+        {
+            // Busca todas as bibliotecas (seções) de TV
+            var librariesResult = await plexClient.GetLibrariesAsync();
+            if (librariesResult.Failed)
+            {
+                return Results.Problem(librariesResult.ErrorMessage ?? "Falha ao buscar bibliotecas do Plex.", statusCode: 502);
+            }
+
+            var tvLibraries = librariesResult.Libraries.Where(l => l.Type == "show").ToList();
+            if (tvLibraries.Count == 0)
+            {
+                return Results.Ok(new { processed = 0, skipped = 0, total = 0, message = "Nenhuma biblioteca de TV encontrada" });
+            }
+
+            var currentSettings = await settings.GetAsync();
+            int totalEpisodes = 0;
+            int processedMarkers = 0;
+            int skippedMarkers = 0;
+
+            foreach (var lib in tvLibraries)
+            {
+                var (seriesItems, _) = await seriesQuery.ListAsync(lib.Key, 0, int.MaxValue, null);
+                var seriesList = seriesItems.ToList();
+
+                foreach (var series in seriesList)
+                {
+                    var episodesResult = await plexClient.GetSeriesEpisodesAsync(series.RatingKey);
+                    if (episodesResult.Failed)
+                    {
+                        continue;
+                    }
+
+                    var episodes = episodesResult.Episodes.ToList();
+                    totalEpisodes += episodes.Count;
+
+                    foreach (var ep in episodes)
+                    {
+                        await markerRepository.DeleteAsync(ep.RatingKey, "intro");
+                        await markerRepository.DeleteAsync(ep.RatingKey, "credits");
+                    }
+
+                    var seeds = episodes.Select(e => new EpisodeSeed(e.RatingKey, e.FilePath));
+                    var summary = await libraryScan.ScanLibraryAsync(seeds, currentSettings.MediaRoots, origin: "detected");
+                    processedMarkers += summary.Processed;
+                    skippedMarkers += summary.Skipped;
+                }
+            }
+
+            return Results.Ok(new { processed = processedMarkers, skipped = skippedMarkers, total = totalEpisodes, libraries = tvLibraries.Count });
+        });
     }
 }

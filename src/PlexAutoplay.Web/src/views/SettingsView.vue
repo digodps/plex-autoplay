@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useThemeStore } from '@/stores/theme'
 import { useLocaleStore } from '@/stores/locale'
@@ -16,6 +17,8 @@ const themeStore = useThemeStore()
 const localeStore = useLocaleStore()
 const toast = useToast()
 const { t } = useI18n()
+
+const route = useRoute()
 
 const activeTab = ref('general')
 const loading = ref(false)
@@ -58,9 +61,9 @@ async function loadSettings() {
     if (response.ok) {
       const data = await response.json()
       settings.value = {
-        plexUrl: data.plex_url || '',
+        plexUrl: '',
         plexToken: '',
-        mediaRoots: data.media_roots || [],
+        mediaRoots: [],
         syncIntervalMinutes: data.sync_interval_minutes || 60,
         autoPlay: true,
       }
@@ -183,8 +186,11 @@ async function saveTheme() {
 }
 
 onMounted(() => {
-  loadSettings()
-})
+    loadSettings()
+    if (route.query.tab === 'plex') {
+      activeTab.value = 'plex'
+    }
+  })
 </script>
 
 <template>
@@ -194,18 +200,18 @@ onMounted(() => {
       <p class="text-text-secondary">{{ t('settings.advanced') }}</p>
     </div>
 
-    <div class="card overflow-hidden">
+    <div class="bg-bg-primary overflow-hidden">
       <!-- Tab Navigation -->
-      <div class="border-b border-border-faint">
-        <nav class="flex overflow-x-auto px-4 -mb-px" aria-label="Settings tabs">
+      <div class="bg-bg-tertiary rounded-full p-1">
+        <nav class="flex overflow-x-auto px-2" aria-label="Settings tabs">
           <button
             v-for="tab in tabs"
             :key="tab.id"
             :class="[
-              'tab-btn flex items-center gap-2 px-4 py-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap',
+              'tab-btn flex items-center gap-2 px-4 py-2.5 text-sm font-medium rounded-full transition-colors whitespace-nowrap',
               activeTab === tab.id
-                ? 'border-accent text-accent'
-                : 'border-transparent text-text-secondary hover:text-text-primary hover:border-border-faint',
+                ? 'bg-bg-primary text-text-primary shadow-sm'
+                : 'text-text-secondary hover:text-text-primary hover:bg-bg-secondary',
             ]"
             @click="activeTab = tab.id"
           >

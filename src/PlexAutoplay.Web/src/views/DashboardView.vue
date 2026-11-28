@@ -89,8 +89,18 @@ async function scanLibraries() {
 async function syncPlex() {
   toast.info(t('toast.syncStarted'))
   try {
-    // Would need a sync endpoint
+    // Sync Plex libraries
+    const libsRes = await api.plex.libraries()
+    if (libsRes.ok) {
+      const libs = await libsRes.json()
+      for (const lib of libs) {
+        await api.plex.scanLibrary(lib.key)
+      }
+    }
+    // Sync markers
+    await api.markers.sync()
     toast.success(t('toast.syncCompleted'))
+    await loadDashboard()
   } catch {
     toast.error(t('toast.syncFailed'))
   }
@@ -110,21 +120,9 @@ onMounted(() => {
 <template>
   <div class="space-y-6">
     <!-- Page Header -->
-    <div class="flex items-center justify-between">
-      <div>
-        <h1 class="text-2xl font-bold text-text-primary">{{ t('dashboard.title') }}</h1>
-        <p class="text-text-secondary">{{ t('app.tagline') }}</p>
-      </div>
-      <div class="flex gap-2">
-        <button class="btn btn-secondary" @click="scanLibraries">
-          <Icon name="RefreshCw" :size="18" />
-          <span>{{ t('dashboard.scanLibraries') }}</span>
-        </button>
-        <button class="btn btn-primary" @click="syncPlex">
-          <Icon name="Sync" :size="18" />
-          <span>{{ t('dashboard.syncPlex') }}</span>
-        </button>
-      </div>
+    <div>
+      <h1 class="text-2xl font-bold text-text-primary">{{ t('dashboard.title') }}</h1>
+      <p class="text-text-secondary">{{ t('app.tagline') }}</p>
     </div>
 
     <!-- Stats Grid -->
@@ -190,21 +188,31 @@ onMounted(() => {
       </Card>
 
       <Card>
-        <div class="flex items-center gap-4">
-          <div class="p-3 rounded-lg bg-accent/10 text-accent">
-            <Icon name="Clock" :size="24" />
+        <div class="flex items-center justify-between mb-4">
+          <div class="flex items-center gap-4">
+            <div class="p-3 rounded-lg bg-accent/10 text-accent flex-shrink-0">
+              <Icon name="Clock" :size="24" />
+            </div>
+            <div>
+              <p class="text-lg font-bold text-text-primary">
+                {{ lastProcessing ? formatDateTime(lastProcessing.finishedAt) : t('dashboard.neverProcessed') }}
+              </p>
+              <p class="text-text-secondary">{{ t('dashboard.stats.lastProcessing') }}</p>
+            </div>
           </div>
-          <div>
-            <p class="text-lg font-bold text-text-primary">
-              {{ lastProcessing ? formatDateTime(lastProcessing.finishedAt) : t('dashboard.neverProcessed') }}
-            </p>
-            <p class="text-text-secondary">{{ t('dashboard.stats.lastProcessing') }}</p>
-            <p v-if="lastProcessing" class="text-sm text-text-secondary">
-              {{ t('dashboard.processed') }}: {{ lastProcessing.processed }} ·
-              {{ t('dashboard.skipped') }}: {{ lastProcessing.skipped }} ·
-              {{ t('dashboard.errors') }}: {{ lastProcessing.errors }}
-            </p>
-          </div>
+          <button
+            class="btn btn-secondary p-2 hover:bg-accent/10 hover:text-accent transition-colors"
+            @click="syncPlex"
+            :disabled="loading"
+            :title="t('dashboard.syncAll')"
+          >
+            <Icon name="RotateCcw" :size="20" :class="{ 'animate-spin': loading }" />
+          </button>
+        </div>
+        <div v-if="lastProcessing" class="text-sm text-text-secondary">
+          {{ t('dashboard.processed') }}: {{ lastProcessing.processed }} ·
+          {{ t('dashboard.skipped') }}: {{ lastProcessing.skipped }} ·
+          {{ t('dashboard.errors') }}: {{ lastProcessing.errors }}
         </div>
       </Card>
     </div>

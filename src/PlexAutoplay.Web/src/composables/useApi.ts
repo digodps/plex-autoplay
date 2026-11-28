@@ -70,6 +70,7 @@ export function useApi() {
 export const api = {
   auth: {
     login: (password: string) => useApi().post('/api/auth/login', { password }),
+    setupPassword: (password: string) => useApi().post('/api/auth/setup/password', { password }),
     setup: (data: { newPassword: string; plexUrl: string; plexToken: string; mediaRoots: string[] }) =>
       useApi().post('/api/auth/setup', data),
     changePassword: (currentPassword: string, newPassword: string) =>
@@ -108,10 +109,9 @@ export const api = {
 
   theme: {
     get: () => useApi().get('/api/theme'),
-    set: (data: { mode: 'light' | 'dark' | 'auto'; accentColor: string }) =>
+    set: (data: { mode: 'light' | 'dark' | 'auto' }) =>
       useApi().put('/api/theme', {
         mode: data.mode === 'auto' ? 'system' : data.mode,
-        accentColor: data.accentColor,
       }),
   },
 
@@ -125,5 +125,9 @@ export const api = {
 
   filesystem: {
     directories: (path?: string) => useApi().get('/api/filesystem/directories', { path }),
+  },
+
+  markers: {
+    sync: () => useApi().post('/api/markers/sync', {}),
   },
 }

@@ -279,7 +279,7 @@ button:disabled {
 /* ===== Toast ===== */
 .toast-container {
   position: fixed;
-  bottom: 1.5rem;
+  top: 1.5rem;
   right: 1.5rem;
   display: flex;
   flex-direction: column;
@@ -400,9 +400,11 @@ button:disabled {
 
 .layout-main {
   flex: 1;
+  width: 100%;
+  max-width: 80rem; /* 1280px = max-w-7xl */
+  margin: 0 auto;
   padding-top: 4rem; /* offset for fixed navbar */
   padding: 4rem 1.5rem 1.5rem;
-  max-width: 100%;
 }
 
 @media (min-width: 768px) {

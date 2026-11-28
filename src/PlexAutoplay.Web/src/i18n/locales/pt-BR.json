@@ -30,7 +30,10 @@
     "passwordTooShort": "A senha deve ter pelo menos {min} caracteres",
     "wrongCurrentPassword": "Senha atual incorreta",
     "showPassword": "Mostrar senha",
-    "hidePassword": "Ocultar senha"
+    "hidePassword": "Ocultar senha",
+    "setupPasswordTitle": "Definir senha do administrador",
+    "setupPasswordDescription": "Crie a senha para acessar o painel. Depois você será redirecionado para configurar o Plex.",
+    "setupPasswordSuccess": "Senha definida! Redirecionando para configuração do Plex..."
   },
   "theme": {
     "auto": "Automático",
@@ -60,6 +63,7 @@
     "quickActions": "Ações Rápidas",
     "scanLibraries": "Escanear Bibliotecas",
     "syncPlex": "Sincronizar com Plex",
+    "syncAll": "Sincronizar Tudo",
     "noSessions": "Nenhuma sessão ativa",
     "noSkips": "Nenhum skip registrado",
     "neverProcessed": "Nunca processado",
@@ -94,8 +98,8 @@
     "testConnection": "Testar Conexão",
     "connectionSuccess": "Conexão bem-sucedida!",
     "connectionFailed": "Falha na conexão",
-    "mediaRoots": "Raízes de Mídia",
-    "addMediaRoot": "Adicionar Raiz de Mídia",
+    "mediaRoots": "Pastas das bibliotecas",
+    "addMediaRoot": "Adicionar pasta das bibliotecas",
     "browseFolders": "Navegar Pastas",
     "browseError": "Falha ao listar diretório",
     "noFolders": "Nenhuma subpasta",

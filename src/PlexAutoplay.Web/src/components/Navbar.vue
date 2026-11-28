@@ -55,7 +55,7 @@ async function logout() {
       scrolled ? 'bg-bg-primary/95 backdrop-blur-sm shadow-sm' : 'bg-transparent',
     ]"
   >
-    <div class="max-w-screen-2xl mx-auto px-4">
+    <div class="max-w-7xl mx-auto px-4">
       <div class="flex items-center justify-between h-14">
         <!-- Logo -->
         <router-link to="/" class="flex items-center gap-2 text-text-primary hover:opacity-80 transition-opacity">
@@ -64,14 +64,14 @@ async function logout() {
         </router-link>
 
         <!-- Desktop Navigation -->
-        <nav class="hidden md:flex items-center gap-1 px-2 py-1 bg-bg-tertiary/50 rounded-full border border-border-faint">
+        <nav class="hidden md:flex items-center gap-1 px-2 py-1 bg-bg-tertiary rounded-full">
           <template v-for="section in navSections" :key="section.path">
             <router-link
               :to="section.path"
               :class="[
                 'nav-pill flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium transition-all duration-200',
                 isActive(section.path)
-                  ? 'bg-bg-tertiary text-text-primary shadow-sm'
+                  ? 'bg-bg-primary text-text-primary shadow-sm'
                   : 'text-text-secondary hover:text-text-primary hover:bg-bg-secondary',
               ]"
               @click="mobileMenuOpen = false"
@@ -110,7 +110,7 @@ async function logout() {
       <!-- Mobile drawer -->
       <div
         v-show="mobileMenuOpen"
-        class="md:hidden overflow-hidden transition-all duration-200 bg-bg-primary border-t border-border-faint"
+        class="md:hidden overflow-hidden transition-all duration-200 bg-bg-tertiary"
       >
         <nav class="px-4 py-4 space-y-1">
           <template v-for="section in navSections" :key="section.path">
@@ -119,7 +119,7 @@ async function logout() {
               :class="[
                 'flex items-center gap-3 px-3 py-2.5 rounded-lg text-base font-medium transition-colors',
                 isActive(section.path)
-                  ? 'bg-bg-tertiary text-text-primary'
+                  ? 'bg-bg-primary text-text-primary'
                   : 'text-text-secondary hover:text-text-primary hover:bg-bg-secondary',
               ]"
               @click="mobileMenuOpen = false"

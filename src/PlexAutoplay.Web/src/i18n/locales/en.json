@@ -30,7 +30,10 @@
     "passwordTooShort": "Password must be at least {min} characters",
     "wrongCurrentPassword": "Wrong current password",
     "showPassword": "Show password",
-    "hidePassword": "Hide password"
+    "hidePassword": "Hide password",
+    "setupPasswordTitle": "Set admin password",
+    "setupPasswordDescription": "Create the password to access the dashboard. You'll then be redirected to configure Plex.",
+    "setupPasswordSuccess": "Password set! Redirecting to Plex configuration..."
   },
   "theme": {
     "auto": "Auto",
@@ -60,6 +63,7 @@
     "quickActions": "Quick Actions",
     "scanLibraries": "Scan Libraries",
     "syncPlex": "Sync with Plex",
+    "syncAll": "Sync All",
     "noSessions": "No active sessions",
     "noSkips": "No skips recorded",
     "neverProcessed": "Never processed",
@@ -94,8 +98,8 @@
     "testConnection": "Test Connection",
     "connectionSuccess": "Connection successful!",
     "connectionFailed": "Connection failed",
-    "mediaRoots": "Media Roots",
-    "addMediaRoot": "Add Media Root",
+    "mediaRoots": "Library Folders",
+    "addMediaRoot": "Add Library Folder",
     "browseFolders": "Browse Folders",
     "syncInterval": "Sync Interval (minutes)",
     "themeMode": "Theme Mode",
