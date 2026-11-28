@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc.ModelBinding;
 using PlexAutoplay.Application;
 using PlexAutoplay.Application.DTOs;
 using PlexAutoplay.Application.UseCases;
+using PlexAutoplay.Domain.Entities;
 using PlexAutoplay.Domain.Ports;
 
 namespace PlexAutoplay.Api.Endpoints;
@@ -20,7 +21,83 @@ public static class MarkerEndpoints
             return Results.Ok(markers.Select(m => new { m.RatingKey, m.Kind, m.StartMs, m.EndMs, m.Origin }));
         });
 
-        app.MapGet("/api/markers/{ratingKey}", async (string ratingKey, [FromServices] GetMarkersQuery markersQuery) =>
+        // Static routes MUST come before parameterized routes to avoid 405 conflicts
+        app.MapPost("/api/markers/sync", async (
+            [FromServices] GetSeriesQuery seriesQuery,
+            [FromServices] IPlexApiClient plexClient,
+            [FromServices] LibraryScanUseCase libraryScan,
+            [FromServices] IMarkerRepository markerRepository,
+            [FromServices] ISeriesEpisodeRepository episodeRepository,
+            [FromServices] IAppSettingsStore settings) =>
+        {
+            // Busca todas as bibliotecas (seções) de TV
+            var librariesResult = await plexClient.GetLibrariesAsync();
+            if (librariesResult.Failed)
+            {
+                return Results.Problem(librariesResult.ErrorMessage ?? "Falha ao buscar bibliotecas do Plex.", statusCode: 502);
+            }
+
+            var tvLibraries = librariesResult.Libraries.Where(l => l.Type == "show").ToList();
+            if (tvLibraries.Count == 0)
+            {
+                return Results.Ok(new { processed = 0, skipped = 0, total = 0, message = "Nenhuma biblioteca de TV encontrada" });
+            }
+
+            var currentSettings = await settings.GetAsync();
+            int totalEpisodes = 0;
+            int processedMarkers = 0;
+            int skippedMarkers = 0;
+
+            foreach (var lib in tvLibraries)
+            {
+                var (seriesItems, _) = await seriesQuery.ListAsync(lib.Key, 0, int.MaxValue, null);
+                var seriesList = seriesItems.ToList();
+
+                foreach (var series in seriesList)
+                {
+                    var episodesResult = await plexClient.GetSeriesEpisodesAsync(series.RatingKey);
+                    if (episodesResult.Failed)
+                    {
+                        continue;
+                    }
+
+                    var episodes = episodesResult.Episodes.ToList();
+                    totalEpisodes += episodes.Count;
+
+                    // Persist episodes to local DB
+                    foreach (var ep in episodes)
+                    {
+                        await episodeRepository.UpsertAsync(new SeriesEpisode
+                        {
+                            RatingKey = ep.RatingKey,
+                            SeriesRatingKey = series.RatingKey,
+                            SeasonNumber = ep.ParentIndex,
+                            EpisodeNumber = ep.Index,
+                            Title = ep.Title,
+                            Summary = "",
+                            Thumb = ep.Thumb ?? "",
+                            DurationSeconds = 0,
+                            Watched = false,
+                            WatchProgress = 0,
+                            AddedAt = DateTime.UtcNow,
+                            UpdatedAt = DateTime.UtcNow
+                        });
+
+                        await markerRepository.DeleteAsync(ep.RatingKey, "intro");
+                        await markerRepository.DeleteAsync(ep.RatingKey, "credits");
+                    }
+
+                    var seeds = episodes.Select(e => new EpisodeSeed(e.RatingKey, e.FilePath));
+                    var summary = await libraryScan.ScanLibraryAsync(seeds, currentSettings.MediaRoots, origin: "detected");
+                    processedMarkers += summary.Processed;
+                    skippedMarkers += summary.Skipped;
+                }
+            }
+
+            return Results.Ok(new { processed = processedMarkers, skipped = skippedMarkers, total = totalEpisodes, libraries = tvLibraries.Count });
+        });
+
+        app.MapGet("/api/markers/{**ratingKey}", async (string ratingKey, [FromServices] GetMarkersQuery markersQuery) =>
         {
             var markers = await markersQuery.GetByRatingKeyAsync(ratingKey);
             return Results.Ok(markers.Select(m => new { m.RatingKey, m.Kind, m.StartMs, m.EndMs, m.Origin }));
@@ -74,7 +151,7 @@ public static class MarkerEndpoints
             });
         });
 
-        app.MapPut("/api/markers/{ratingKey}/{kind}", async (
+        app.MapPut("/api/markers/{kind}/{**ratingKey}", async (
             string ratingKey,
             string kind,
             HttpContext context,
@@ -108,7 +185,7 @@ public static class MarkerEndpoints
         });
 
         // DELETE removes from SQLite only - custom.json is no longer present
-        app.MapDelete("/api/markers/{ratingKey}/{kind}", async (
+        app.MapDelete("/api/markers/{kind}/{**ratingKey}", async (
             string ratingKey,
             string kind,
             [FromServices] SaveMarkerUseCase saveMarker) =>
@@ -142,6 +219,42 @@ public static class MarkerEndpoints
             var summary = await libraryScan.ScanLibraryAsync(seeds, currentSettings.MediaRoots, origin: "detected");
 
             return Results.Ok(new { processed = summary.Processed, skipped = summary.Skipped, total = episodes.Count });
+        });
+
+        app.MapPost("/api/markers/reprocess/episode/{**ratingKey}", async (
+            string ratingKey,
+            [FromServices] IPlexApiClient plexClient,
+            [FromServices] LibraryScanUseCase libraryScan,
+            [FromServices] IMarkerRepository markerRepository,
+            [FromServices] ISeriesEpisodeRepository episodeRepository,
+            [FromServices] IAppSettingsStore settings) =>
+        {
+            await markerRepository.DeleteAsync(ratingKey, "intro");
+            await markerRepository.DeleteAsync(ratingKey, "credits");
+
+            var localEp = await episodeRepository.GetByRatingKeyAsync(ratingKey);
+            if (localEp == null)
+            {
+                return Results.Problem("Episódio não encontrado localmente. Rode o sync de marcadores primeiro.", statusCode: 404);
+            }
+
+            var episodesResult = await plexClient.GetSeriesEpisodesAsync(localEp.SeriesRatingKey);
+            if (episodesResult.Failed)
+            {
+                return Results.Problem(episodesResult.ErrorMessage ?? "Falha ao buscar episódios da série.", statusCode: 502);
+            }
+
+            var ep = episodesResult.Episodes.FirstOrDefault(e => e.RatingKey == ratingKey);
+            if (ep == null)
+            {
+                return Results.Problem("Episódio não encontrado no Plex.", statusCode: 404);
+            }
+
+            var currentSettings = await settings.GetAsync();
+            var seed = new EpisodeSeed(ep.RatingKey, ep.FilePath);
+            var summary = await libraryScan.ScanLibraryAsync(new[] { seed }, currentSettings.MediaRoots, origin: "detected");
+
+            return Results.Ok(new { processed = summary.Processed, skipped = summary.Skipped, total = 1 });
         });
 
         app.MapPost("/api/markers/reprocess-library/{sectionKey}", async (
@@ -190,63 +303,6 @@ public static class MarkerEndpoints
             }
 
             return Results.Ok(new { processed = processedMarkers, skipped = skippedMarkers, total = totalEpisodes, series = seriesList.Count });
-        });
-
-        app.MapPost("/api/markers/sync", async (
-            [FromServices] GetSeriesQuery seriesQuery,
-            [FromServices] IPlexApiClient plexClient,
-            [FromServices] LibraryScanUseCase libraryScan,
-            [FromServices] IMarkerRepository markerRepository,
-            [FromServices] IAppSettingsStore settings) =>
-        {
-            // Busca todas as bibliotecas (seções) de TV
-            var librariesResult = await plexClient.GetLibrariesAsync();
-            if (librariesResult.Failed)
-            {
-                return Results.Problem(librariesResult.ErrorMessage ?? "Falha ao buscar bibliotecas do Plex.", statusCode: 502);
-            }
-
-            var tvLibraries = librariesResult.Libraries.Where(l => l.Type == "show").ToList();
-            if (tvLibraries.Count == 0)
-            {
-                return Results.Ok(new { processed = 0, skipped = 0, total = 0, message = "Nenhuma biblioteca de TV encontrada" });
-            }
-
-            var currentSettings = await settings.GetAsync();
-            int totalEpisodes = 0;
-            int processedMarkers = 0;
-            int skippedMarkers = 0;
-
-            foreach (var lib in tvLibraries)
-            {
-                var (seriesItems, _) = await seriesQuery.ListAsync(lib.Key, 0, int.MaxValue, null);
-                var seriesList = seriesItems.ToList();
-
-                foreach (var series in seriesList)
-                {
-                    var episodesResult = await plexClient.GetSeriesEpisodesAsync(series.RatingKey);
-                    if (episodesResult.Failed)
-                    {
-                        continue;
-                    }
-
-                    var episodes = episodesResult.Episodes.ToList();
-                    totalEpisodes += episodes.Count;
-
-                    foreach (var ep in episodes)
-                    {
-                        await markerRepository.DeleteAsync(ep.RatingKey, "intro");
-                        await markerRepository.DeleteAsync(ep.RatingKey, "credits");
-                    }
-
-                    var seeds = episodes.Select(e => new EpisodeSeed(e.RatingKey, e.FilePath));
-                    var summary = await libraryScan.ScanLibraryAsync(seeds, currentSettings.MediaRoots, origin: "detected");
-                    processedMarkers += summary.Processed;
-                    skippedMarkers += summary.Skipped;
-                }
-            }
-
-            return Results.Ok(new { processed = processedMarkers, skipped = skippedMarkers, total = totalEpisodes, libraries = tvLibraries.Count });
         });
     }
 }

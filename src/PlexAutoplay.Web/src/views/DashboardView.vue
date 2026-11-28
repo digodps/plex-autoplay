@@ -18,6 +18,17 @@ function formatDateTime(iso: string): string {
   return d.toLocaleString()
 }
 
+function getStatusBadgeClass(status: string): string {
+  const classes: Record<string, string> = {
+    queued: 'badge-info',
+    running: 'badge-warning animate-pulse',
+    completed: 'badge-success',
+    failed: 'badge-error',
+    cancelled: 'badge-ghost',
+  }
+  return classes[status] || 'badge-ghost'
+}
+
 const stats = ref({
   libraries: 0,
   series: 0,
@@ -200,14 +211,23 @@ onMounted(() => {
               <p class="text-text-secondary">{{ t('dashboard.stats.lastProcessing') }}</p>
             </div>
           </div>
-          <button
-            class="btn btn-secondary p-2 hover:bg-accent/10 hover:text-accent transition-colors"
-            @click="syncPlex"
-            :disabled="loading"
-            :title="t('dashboard.syncAll')"
-          >
-            <Icon name="RotateCcw" :size="20" :class="loading ? 'animate-spin' : ''" />
-          </button>
+          <div class="flex items-center gap-2">
+            <span
+              v-if="lastProcessing"
+              class="badge"
+              :class="getStatusBadgeClass(lastProcessing.status)"
+            >
+              {{ t(`dashboard.status.${lastProcessing.status}`) }}
+            </span>
+            <button
+              class="btn btn-secondary p-2 hover:bg-accent/10 hover:text-accent transition-colors"
+              @click="syncPlex"
+              :disabled="loading"
+              :title="t('dashboard.syncAll')"
+            >
+              <Icon name="RotateCcw" :size="20" :class="loading ? 'animate-spin' : ''" />
+            </button>
+          </div>
         </div>
         <div v-if="lastProcessing" class="text-sm text-text-secondary">
           {{ t('dashboard.processed') }}: {{ lastProcessing.processed }} ·

@@ -69,7 +69,14 @@
     "neverProcessed": "Nunca processado",
     "processed": "Processados",
     "skipped": "Pulados",
-    "errors": "Erros"
+    "errors": "Erros",
+    "status": {
+      "queued": "Na fila",
+      "running": "Executando",
+      "completed": "Concluído",
+      "failed": "Falhou",
+      "cancelled": "Cancelado"
+    }
   },
   "libraries": {
     "title": "Bibliotecas",

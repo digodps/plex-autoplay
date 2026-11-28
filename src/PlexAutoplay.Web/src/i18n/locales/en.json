@@ -69,7 +69,14 @@
     "neverProcessed": "Never processed",
     "processed": "Processed",
     "skipped": "Skipped",
-    "errors": "Errors"
+    "errors": "Errors",
+    "status": {
+      "queued": "Queued",
+      "running": "Running",
+      "completed": "Completed",
+      "failed": "Failed",
+      "cancelled": "Cancelled"
+    }
   },
   "libraries": {
     "title": "Libraries",

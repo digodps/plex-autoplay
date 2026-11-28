@@ -84,7 +84,7 @@ public static class SeriesEndpoints
             return Results.Ok(result);
         });
 
-        app.MapPost("/api/series/episodes/{ratingKey}/progress", async (
+        app.MapPost("/api/series/episodes/progress/{**ratingKey}", async (
             string ratingKey,
             [FromBody] WatchProgressRequest request,
             [FromServices] UpdateWatchProgressCommand updateCommand) =>
