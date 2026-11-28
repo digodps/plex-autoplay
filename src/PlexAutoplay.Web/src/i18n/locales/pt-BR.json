@@ -48,8 +48,12 @@
     "title": "Painel",
     "stats": {
       "libraries": "Bibliotecas",
+      "series": "Séries",
+      "episodes": "Episódios",
+      "markers": "Marcadores",
       "activeSessions": "Sessões Ativas",
-      "totalSkips": "Total de Skips"
+      "totalSkips": "Total de Skips",
+      "lastProcessing": "Último Processamento"
     },
     "recentSessions": "Sessões Recentes",
     "recentSkips": "Skips Recentes",
@@ -57,7 +61,11 @@
     "scanLibraries": "Escanear Bibliotecas",
     "syncPlex": "Sincronizar com Plex",
     "noSessions": "Nenhuma sessão ativa",
-    "noSkips": "Nenhum skip registrado"
+    "noSkips": "Nenhum skip registrado",
+    "neverProcessed": "Nunca processado",
+    "processed": "Processados",
+    "skipped": "Pulados",
+    "errors": "Erros"
   },
   "libraries": {
     "title": "Bibliotecas",

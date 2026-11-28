@@ -48,8 +48,12 @@
     "title": "Dashboard",
     "stats": {
       "libraries": "Libraries",
+      "series": "Series",
+      "episodes": "Episodes",
+      "markers": "Markers",
       "activeSessions": "Active Sessions",
-      "totalSkips": "Total Skips"
+      "totalSkips": "Total Skips",
+      "lastProcessing": "Last Processing"
     },
     "recentSessions": "Recent Sessions",
     "recentSkips": "Recent Skips",
@@ -57,7 +61,11 @@
     "scanLibraries": "Scan Libraries",
     "syncPlex": "Sync with Plex",
     "noSessions": "No active sessions",
-    "noSkips": "No skips recorded"
+    "noSkips": "No skips recorded",
+    "neverProcessed": "Never processed",
+    "processed": "Processed",
+    "skipped": "Skipped",
+    "errors": "Errors"
   },
   "libraries": {
     "title": "Libraries",

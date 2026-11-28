@@ -13,6 +13,11 @@ const authStore = useAuthStore()
 const toast = useToast()
 const { t } = useI18n()
 
+function formatDateTime(iso: string): string {
+  const d = new Date(iso)
+  return d.toLocaleString()
+}
+
 const stats = ref({
   libraries: 0,
   series: 0,
@@ -139,12 +144,67 @@ onMounted(() => {
 
       <Card>
         <div class="flex items-center gap-4">
+          <div class="p-3 rounded-lg bg-accent/10 text-accent">
+            <Icon name="ListVideo" :size="24" />
+          </div>
+          <div>
+            <p class="text-3xl font-bold text-text-primary">{{ stats.series }}</p>
+            <p class="text-text-secondary">{{ t('dashboard.stats.series') }}</p>
+          </div>
+        </div>
+      </Card>
+
+      <Card>
+        <div class="flex items-center gap-4">
+          <div class="p-3 rounded-lg bg-accent/10 text-accent">
+            <Icon name="Film" :size="24" />
+          </div>
+          <div>
+            <p class="text-3xl font-bold text-text-primary">{{ stats.episodes }}</p>
+            <p class="text-text-secondary">{{ t('dashboard.stats.episodes') }}</p>
+          </div>
+        </div>
+      </Card>
+
+      <Card>
+        <div class="flex items-center gap-4">
+          <div class="p-3 rounded-lg bg-accent/10 text-accent">
+            <Icon name="Bookmark" :size="24" />
+          </div>
+          <div>
+            <p class="text-3xl font-bold text-text-primary">{{ stats.markers }}</p>
+            <p class="text-text-secondary">{{ t('dashboard.stats.markers') }}</p>
+          </div>
+        </div>
+      </Card>
+
+      <Card>
+        <div class="flex items-center gap-4">
           <div class="p-3 rounded-lg bg-warning-soft text-warning">
             <Icon name="Users" :size="24" />
           </div>
           <div>
             <p class="text-3xl font-bold text-text-primary">{{ stats.activeSessions }}</p>
             <p class="text-text-secondary">{{ t('dashboard.stats.activeSessions') }}</p>
+          </div>
+        </div>
+      </Card>
+
+      <Card>
+        <div class="flex items-center gap-4">
+          <div class="p-3 rounded-lg bg-accent/10 text-accent">
+            <Icon name="Clock" :size="24" />
+          </div>
+          <div>
+            <p class="text-lg font-bold text-text-primary">
+              {{ lastProcessing ? formatDateTime(lastProcessing.finishedAt) : t('dashboard.neverProcessed') }}
+            </p>
+            <p class="text-text-secondary">{{ t('dashboard.stats.lastProcessing') }}</p>
+            <p v-if="lastProcessing" class="text-sm text-text-secondary">
+              {{ t('dashboard.processed') }}: {{ lastProcessing.processed }} ·
+              {{ t('dashboard.skipped') }}: {{ lastProcessing.skipped }} ·
+              {{ t('dashboard.errors') }}: {{ lastProcessing.errors }}
+            </p>
           </div>
         </div>
       </Card>

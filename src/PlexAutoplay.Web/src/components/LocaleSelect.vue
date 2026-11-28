@@ -42,7 +42,7 @@ function closeMenu() {
 
     <div
       v-if="isOpen"
-      class="dropdown w-36"
+      class="dropdown w-48"
       role="listbox"
       aria-label="Language options"
     >
@@ -54,7 +54,7 @@ function closeMenu() {
           @click="selectLocale(locale.value)"
         >
           <FlagIcon :code="locale.value" :size="18" class="text-text-secondary" />
-          <span>{{ t(locale.label) }}</span>
+          <span class="whitespace-nowrap">{{ t(locale.label) }}</span>
           <Icon
             v-if="localeStore.currentLocale === locale.value"
             name="Check"
