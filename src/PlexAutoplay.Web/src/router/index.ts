@@ -11,6 +11,12 @@ const router = createRouter({
       meta: { public: true },
     },
     {
+      path: '/setup',
+      name: 'setup',
+      component: () => import('@/views/SetupView.vue'),
+      meta: { public: true },
+    },
+    {
       path: '/change-password',
       name: 'change-password',
       component: () => import('@/views/ChangePasswordView.vue'),
@@ -35,6 +41,18 @@ const router = createRouter({
           path: 'settings',
           name: 'settings',
           component: () => import('@/views/SettingsView.vue'),
+        },
+        {
+          path: 'libraries/:libraryKey/series',
+          name: 'library-series',
+          component: () => import('@/views/SeriesListView.vue'),
+          props: route => ({ libraryKey: route.params.libraryKey, libraryTitle: route.query.title }),
+        },
+        {
+          path: 'libraries/:libraryKey/series/:seriesKey/markers',
+          name: 'series-markers',
+          component: () => import('@/views/SeriesMarkersView.vue'),
+          props: route => ({ libraryKey: route.params.libraryKey, seriesKey: route.params.seriesKey, seriesTitle: route.query.seriesTitle, libraryTitle: route.query.libraryTitle }),
         },
       ],
     },
@@ -67,18 +85,16 @@ router.beforeEach(async (to, from, next) => {
 
   if (requiresAuth) {
     if (!authStore.isAuthenticated) {
-      // Check setup status - if setup needed, allow access to dashboard but show modal
+      // Check setup status - if setup needed, redirect to setup page
       const needsSetup = await authStore.checkSetupStatus()
       if (needsSetup) {
-        authStore.showSetupModal = true
-        return to.name === 'dashboard' ? next() : next({ name: 'dashboard' })
+        return next({ name: 'setup' })
       }
       return next({ name: 'login' })
     }
 
     if (!authStore.isSetupComplete) {
-      authStore.showSetupModal = true
-      return next({ name: 'dashboard' })
+      return next({ name: 'setup' })
     }
 
     return next()

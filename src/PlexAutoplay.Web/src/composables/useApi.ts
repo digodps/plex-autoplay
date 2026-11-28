@@ -91,6 +91,8 @@ export const api = {
   series: {
     list: (sectionKey: string, params?: { page?: number; pageSize?: number; query?: string }) =>
       useApi().get(`/api/series/${sectionKey}`, params),
+    episodes: (sectionKey: string, seriesKey: string) =>
+      useApi().get(`/api/series/${sectionKey}/${seriesKey}/episodes`),
   },
 
   sessions: {
@@ -134,5 +136,12 @@ export const api = {
 
   markers: {
     sync: () => useApi().post('/api/markers/sync', {}),
+    get: (ratingKey: string) => useApi().get(`/api/markers/${ratingKey}`),
+    create: (data: { RatingKey: string; Kind: string; StartMs: number; EndMs: number }) =>
+      useApi().post('/api/markers', data),
+    update: (ratingKey: string, kind: string, data: { StartMs: number; EndMs: number }) =>
+      useApi().put(`/api/markers/${ratingKey}/${kind}`, data),
+    delete: (ratingKey: string, kind: string) => useApi().delete(`/api/markers/${ratingKey}/${kind}`),
+    reprocessSeries: (seriesKey: string) => useApi().post(`/api/markers/reprocess/${seriesKey}`, {}),
   },
 }

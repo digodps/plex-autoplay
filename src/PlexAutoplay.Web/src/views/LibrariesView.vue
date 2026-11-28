@@ -3,18 +3,17 @@ import { ref, onMounted } from 'vue'
 import { useToast } from '@/composables/useToast'
 import { api } from '@/composables/useApi'
 import { useI18n } from 'vue-i18n'
+import { useRouter } from 'vue-router'
 import Icon from '@/components/Icon.vue'
 import Card from '@/components/Card.vue'
-import SeriesModal from '@/components/SeriesModal.vue'
 
 const toast = useToast()
 const { t } = useI18n()
+const router = useRouter()
 
 const libraries = ref<any[]>([])
 const loading = ref(true)
 const scanning = ref<Record<string, boolean>>({})
-const selectedLibrary = ref<any>(null)
-const modalOpen = ref(false)
 
 async function loadLibraries() {
   loading.value = true
@@ -47,8 +46,7 @@ async function scanLibrary(libraryKey: string) {
 }
 
 function openLibrary(lib: any) {
-  selectedLibrary.value = lib
-  modalOpen.value = true
+  router.push({ name: 'library-series', params: { libraryKey: lib.key }, query: { title: lib.title } })
 }
 
 function formatDate(dateString: string | null) {
@@ -119,11 +117,5 @@ onMounted(() => {
         </div>
       </Card>
     </div>
-
-    <SeriesModal
-      :library="selectedLibrary"
-      :open="modalOpen"
-      @close="modalOpen = false"
-    />
   </div>
 </template>
