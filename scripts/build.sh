@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deploy do branch atual do projeto: git update + frontend + solução .NET + imagem Docker + health.
+# Deploy do branch atual: git update + build Docker (infra/Dockerfile) + health check.
 set -euo pipefail
 
 ROOT=$(git rev-parse --show-toplevel 2>/dev/null) || {
@@ -35,27 +35,7 @@ COMMIT=$(git rev-parse --short HEAD)
 echo "==> branch $BRANCH @ $COMMIT"
 export GIT_COMMIT
 
-export PATH="/app/hermes-agent-src/tools/node-26.12.1-linux-x64/bin:$PATH"
-
-if [ -f infra/docker-compose.override.yml ]; then
-  echo "AVISO: infra/docker-compose.override.yml existe e pode duplicar a porta 8080"
-fi
-
-echo "==> frontend"
-cd vue/plex-frontend
-npm ci
-npm run build
-cd ../..
-
-echo "==> wwwroot"
-rm -rf src/PlexAutoplay.Web/wwwroot
-cp -r vue/plex-frontend/dist src/PlexAutoplay.Web/wwwroot
-echo "bundle: $(grep -o 'index-[A-Za-z0-9_-]*\.js' src/PlexAutoplay.Web/wwwroot/index.html | head -1)"
-
-echo "==> solução"
-dotnet build PlexAutoplay.slnx -c Release --nologo
-
-echo "==> docker build"
+echo "==> docker build (infra/Dockerfile)"
 docker compose -f infra/docker-compose.yml build
 
 IMAGE_REV=$(docker inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' plex-autoplay:latest)
@@ -66,9 +46,10 @@ fi
 echo "imagem: plex-autoplay:latest @ ${IMAGE_REV:0:7}"
 
 echo "==> restart"
-docker compose -f infra/docker-compose.yml down --remove-orphans
-docker compose -f infra/docker-compose.yml up -d --no-build
-docker ps --filter name=plex-autoplay --format 'container: {{.Names}} {{.Status}}'
+COMPOSE=(docker compose -f infra/docker-compose.yml)
+"${COMPOSE[@]}" down --remove-orphans
+"${COMPOSE[@]}" up -d --no-build
+"${COMPOSE[@]}" ps --format 'container: {{.Name}} {{.Status}}'
 
 echo "==> health"
 HEALTH_URL=${DEPLOY_HEALTH_URL:-http://127.0.0.1:8080/settings}
@@ -76,14 +57,13 @@ for _ in $(seq 1 20); do
   code=$(curl -sL -o /dev/null -w '%{http_code}' "$HEALTH_URL" || true)
   if [ "$code" = "200" ]; then
     echo "OK: $HEALTH_URL (200)"
-    PORT=$(docker port plex-autoplay 8081/tcp 2>/dev/null | head -1 | sed 's/.*://')
     IP=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for (i = 1; i < NF; i++) if ($i == "src") { print $(i + 1); exit }}')
     [ -n "$IP" ] || IP=$(hostname -I 2>/dev/null | awk '{print $1}')
-    echo "URL: http://${IP:-127.0.0.1}:${PORT:-8080}"
+    echo "URL: http://${IP:-127.0.0.1}:8080"
     exit 0
   fi
   sleep 2
 done
 echo "FALHOU: $HEALTH_URL não respondeu 200" >&2
-docker logs plex-autoplay --tail 20 >&2
+"${COMPOSE[@]}" logs --tail 20 >&2
 exit 1

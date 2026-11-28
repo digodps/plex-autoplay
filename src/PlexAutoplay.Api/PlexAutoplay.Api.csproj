@@ -31,7 +31,8 @@
     <Exec Command="pnpm --dir $(SpaRoot) install" />
   </Target>
 
-  <Target Name="PublishRunWebpack" AfterTargets="ComputeFilesToPublish">
+  <!-- Skip when SPA dir absent (ex: dotnet stage do Docker, que builda o frontend em stage separado). -->
+  <Target Name="PublishRunWebpack" AfterTargets="ComputeFilesToPublish" Condition="Exists('$(SpaRoot)package.json')">
     <Exec WorkingDirectory="$(SpaRoot)" Command="pnpm install" />
     <Exec WorkingDirectory="$(SpaRoot)" Command="pnpm run build" />
     <ItemGroup>

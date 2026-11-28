@@ -66,14 +66,6 @@ echo "HTTP_PORT:    8080"
 echo ""
 echo "ℹ️  Configuração do Plex/Token/MediaRoots é feita via UI em /settings (salvo no SQLite)"
 
-# Compila e publica antes de tocar no Docker (falha aqui aborta o start)
-echo "🔨 Compilando a solução (.NET 10)..."
-dotnet build PlexAutoplay.slnx --nologo -v minimal
-
-echo "📦 Publicando PlexAutoplay.Api (Release)..."
-dotnet publish src/PlexAutoplay.Api/PlexAutoplay.Api.csproj -c Release \
-  -o src/PlexAutoplay.Api/bin/publish --nologo -v minimal
-
 if [[ "$BUILD" == true ]]; then
   echo "🔨 Fazendo build da imagem Docker..."
   docker compose -f infra/docker-compose.yml build

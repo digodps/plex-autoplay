@@ -6,7 +6,6 @@
 **/bin
 **/obj
 **/node_modules
-vue/plex-frontend/dist
 data
 test-results
 openspec
