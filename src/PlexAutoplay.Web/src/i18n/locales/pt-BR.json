@@ -6,8 +6,6 @@
   "nav": {
     "dashboard": "Painel",
     "libraries": "Bibliotecas",
-    "series": "Séries",
-    "markers": "Marcadores",
     "settings": "Ajustes"
   },
   "auth": {
@@ -30,7 +28,9 @@
     "alreadyConfigured": "Já configurado",
     "passwordMismatch": "As senhas não coincidem",
     "passwordTooShort": "A senha deve ter pelo menos {min} caracteres",
-    "wrongCurrentPassword": "Senha atual incorreta"
+    "wrongCurrentPassword": "Senha atual incorreta",
+    "showPassword": "Mostrar senha",
+    "hidePassword": "Ocultar senha"
   },
   "theme": {
     "auto": "Automático",
@@ -48,8 +48,6 @@
     "title": "Painel",
     "stats": {
       "libraries": "Bibliotecas",
-      "series": "Séries",
-      "markers": "Marcadores",
       "activeSessions": "Sessões Ativas",
       "totalSkips": "Total de Skips"
     },
@@ -72,36 +70,7 @@
     "noLibraries": "Nenhuma biblioteca encontrada",
     "connectPlex": "Conecte ao Plex nas configurações"
   },
-  "series": {
-    "title": "Séries",
-    "search": "Buscar séries...",
-    "noSeries": "Nenhuma série encontrada",
-    "episodes": "Episódios",
-    "season": "Temporada",
-    "episode": "Episódio",
-    "watched": "Assistido",
-    "unwatched": "Não assistido",
-    "duration": "Duração",
-    "progress": "Progresso"
-  },
-  "markers": {
-    "title": "Marcadores",
-    "create": "Criar Marcador",
-    "edit": "Editar",
-    "delete": "Excluir",
-    "type": "Tipo",
-    "episode": "Episódio",
-    "startTime": "Início (ms)",
-    "endTime": "Fim (ms)",
-    "label": "Rótulo",
-    "origin": "Origem",
-    "manual": "Manual",
-    "detected": "Detectado",
-    "confirmDelete": "Tem certeza que deseja excluir este marcador?",
-    "noMarkers": "Nenhum marcador encontrado",
-    "intro": "Intro",
-    "credits": "Créditos"
-  },
+  
   "settings": {
     "title": "Ajustes",
     "general": "Geral",
@@ -117,16 +86,18 @@
     "connectionFailed": "Falha na conexão",
     "mediaRoots": "Raízes de Mídia",
     "addMediaRoot": "Adicionar Raiz de Mídia",
+    "browseFolders": "Navegar Pastas",
+    "browseError": "Falha ao listar diretório",
+    "noFolders": "Nenhuma subpasta",
+    "hiddenFoldersNote": "Pastas ocultas não são exibidas",
     "syncInterval": "Intervalo de Sincronização (minutos)",
     "themeMode": "Modo do Tema",
     "accentColor": "Cor de Destaque",
     "logs": "Logs",
     "debug": "Debug",
     "save": "Salvar",
-    "saved": "Salvo!",
-    "autoPlay": "Auto-play automático",
-    "autoPlayDesc": "Pula marcadores automaticamente durante a reprodução"
-  },
+    "saved": "Salvo!"
+    },
   "common": {
     "loading": "Carregando...",
     "error": "Erro",
@@ -154,7 +125,9 @@
     "actions": "Ações",
     "status": "Status",
     "createdAt": "Criado em",
-    "updatedAt": "Atualizado em"
+    "updatedAt": "Atualizado em",
+    "add": "Adicionar",
+    "select": "Selecionar"
   },
   "toast": {
     "scanStarted": "Scan iniciado",
