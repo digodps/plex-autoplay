@@ -35,7 +35,10 @@ builder.Host.UseSerilog();
 builder.Host.ConfigureServices(s => s.Configure<HostOptions>(o => o.BackgroundServiceExceptionBehavior = BackgroundServiceExceptionBehavior.Ignore));
 
 // HTTP only - TLS handled by infrastructure (reverse proxy, load balancer)
-builder.WebHost.UseUrls(Environment.GetEnvironmentVariable("ASPNETCORE_URLS") ?? "http://+:80");
+// WEB_PORT defines a porta interna do container; ASPNETCORE_URLS tem precedência se definido
+var webPort = Environment.GetEnvironmentVariable("WEB_PORT") ?? "80";
+var urlsEnv = Environment.GetEnvironmentVariable("ASPNETCORE_URLS") ?? $"http://+:{webPort}";
+builder.WebHost.UseUrls(urlsEnv);
 
 // --- Services (DI) ---
 Log.Information("Adicionando serviços de aplicação...");

@@ -206,7 +206,7 @@ onMounted(() => {
             :disabled="loading"
             :title="t('dashboard.syncAll')"
           >
-            <Icon name="RotateCcw" :size="20" :class="{ 'animate-spin': loading }" />
+            <Icon name="RotateCcw" :size="20" :class="loading ? 'animate-spin' : ''" />
           </button>
         </div>
         <div v-if="lastProcessing" class="text-sm text-text-secondary">
