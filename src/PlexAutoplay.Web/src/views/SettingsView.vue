@@ -22,7 +22,7 @@ const route = useRoute()
 const router = useRouter()
 
 const TAB_STORAGE_KEY = 'settings-active-tab'
-const VALID_TABS = ['general', 'plex', 'theme', 'security', 'advanced'] as const
+const VALID_TABS = ['plex', 'theme', 'security', 'advanced'] as const
 
 function getInitialTab(): string {
   const stored = localStorage.getItem(TAB_STORAGE_KEY)
@@ -33,7 +33,7 @@ function getInitialTab(): string {
   if (queryTab && VALID_TABS.includes(queryTab as typeof VALID_TABS[number])) {
     return queryTab
   }
-  return 'general'
+  return 'plex'
 }
 
 const activeTab = ref<string>(getInitialTab())
@@ -63,7 +63,6 @@ const passwordForm = ref({
 const changingPassword = ref(false)
 
 const tabs = [
-  { id: 'general', label: 'settings.general', icon: 'Settings' },
   { id: 'plex', label: 'settings.plex', icon: 'Server' },
   { id: 'theme', label: 'settings.theme', icon: 'Palette' },
   { id: 'security', label: 'settings.security', icon: 'Shield' },
@@ -257,18 +256,6 @@ onMounted(() => {
 
       <!-- Tab Panels -->
       <div class="p-6 space-y-6">
-        <!-- General Tab -->
-        <div v-show="activeTab === 'general'" class="space-y-6">
-          <div>
-            <label class="block text-sm font-medium text-text-secondary mb-1.5">{{ t('settings.language') }}</label>
-            <select v-model="localeStore.currentLocale" class="input select-chevron-custom" @change="(e: Event) => localeStore.setLocale((e.target as HTMLSelectElement).value as any)">
-              <option value="pt-BR">{{ t('locale.pt-BR') }}</option>
-              <option value="en">{{ t('locale.en') }}</option>
-              <option value="es">{{ t('locale.es') }}</option>
-            </select>
-          </div>
-        </div>
-
         <!-- Plex Tab -->
         <div v-show="activeTab === 'plex'" class="space-y-6">
           <div class="space-y-4">
