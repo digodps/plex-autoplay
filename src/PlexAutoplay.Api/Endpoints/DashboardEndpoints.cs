@@ -1,0 +1,42 @@
+using Microsoft.AspNetCore.Mvc;
+using PlexAutoplay.Domain.Ports;
+
+namespace PlexAutoplay.Api.Endpoints;
+
+/// <summary>
+/// Endpoint de resumo do painel: contagens do catálogo (bibliotecas, séries,
+/// episódios e marcadores), sessões ativas e último processamento.
+/// </summary>
+public static class DashboardEndpoints
+{
+    public static void MapDashboardEndpoints(this IEndpointRouteBuilder app)
+    {
+        app.MapGet("/api/dashboard/summary", async (
+            [FromServices] ILibraryRepository libraries,
+            [FromServices] ISeriesRepository series,
+            [FromServices] ISeriesEpisodeRepository episodes,
+            [FromServices] IMarkerRepository markers,
+            [FromServices] ISkipMonitor monitor,
+            [FromServices] IScanJobRepository scanJobs) =>
+        {
+            var last = await scanJobs.GetLatestAsync();
+            return Results.Ok(new
+            {
+                libraries = await libraries.GetCountAsync(),
+                series = await series.GetTotalCountAsync(),
+                episodes = await episodes.GetTotalCountAsync(),
+                markers = await markers.GetCountAsync(),
+                activeSessions = monitor.Sessions.Count,
+                lastProcessing = last is null ? null : new
+                {
+                    status = last.Status,
+                    processed = last.Processed,
+                    skipped = last.Skipped,
+                    errors = last.Errors,
+                    startedAt = last.CreatedAt,
+                    finishedAt = last.UpdatedAt
+                }
+            });
+        });
+    }
+}

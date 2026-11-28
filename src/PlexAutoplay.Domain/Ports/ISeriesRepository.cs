@@ -10,4 +10,5 @@ public interface ISeriesRepository
     Task UpsertAsync(Series series);
     Task DeleteAsync(string ratingKey);
     Task DeleteByLibraryAsync(string libraryRatingKey);
+    Task<int> GetTotalCountAsync();
 }

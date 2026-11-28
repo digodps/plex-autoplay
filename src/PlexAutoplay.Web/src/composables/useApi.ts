@@ -88,7 +88,11 @@ export const api = {
   },
 
   sessions: {
-    list: () => useApi().get('/api/sessions'),
+    list: () => useApi().get('/api/sessions/skip-status'),
+  },
+
+  dashboard: {
+    summary: () => useApi().get('/api/dashboard/summary'),
   },
 
   settings: {

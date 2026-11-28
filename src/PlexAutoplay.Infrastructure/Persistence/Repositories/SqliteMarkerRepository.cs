@@ -66,4 +66,10 @@ public class SqliteMarkerRepository : IMarkerRepository
             new { RatingKey = ratingKey, Kind = kind });
         return count > 0;
     }
+
+    public async Task<int> GetCountAsync()
+    {
+        using var conn = CreateConnection();
+        return await conn.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM Markers");
+    }
 }

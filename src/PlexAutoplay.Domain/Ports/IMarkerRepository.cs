@@ -12,4 +12,5 @@ public interface IMarkerRepository
     Task UpdateAsync(Marker marker);
     Task DeleteAsync(string ratingKey, string kind);
     Task<bool> ExistsAsync(string ratingKey, string kind);
+    Task<int> GetCountAsync();
 }

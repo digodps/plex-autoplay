@@ -55,4 +55,10 @@ public class SqliteLibraryRepository : ILibraryRepository
             "DELETE FROM Library WHERE RatingKey = @RatingKey",
             new { RatingKey = ratingKey });
     }
+
+    public async Task<int> GetCountAsync()
+    {
+        using var conn = CreateConnection();
+        return await conn.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM Library WHERE Type = 'show'");
+    }
 }

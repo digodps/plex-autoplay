@@ -97,6 +97,7 @@ app.MapPlexEndpoints();
 app.MapMarkerEndpoints();
 app.MapSeriesEndpoints();
 app.MapSessionEndpoints();
+app.MapDashboardEndpoints();
 app.MapSettingsEndpoints();
 app.MapThemeEndpoints();
 app.MapLogEndpoints();

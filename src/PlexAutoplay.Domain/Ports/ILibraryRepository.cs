@@ -9,4 +9,5 @@ public interface ILibraryRepository
     Task<Library?> GetByRatingKeyAsync(string ratingKey);
     Task UpsertAsync(Library library);
     Task DeleteAsync(string ratingKey);
+    Task<int> GetCountAsync();
 }

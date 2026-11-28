@@ -15,9 +15,21 @@ const { t } = useI18n()
 
 const stats = ref({
   libraries: 0,
+  series: 0,
+  episodes: 0,
+  markers: 0,
   activeSessions: 0,
   totalSkips: 0,
 })
+
+const lastProcessing = ref<{
+  status: string
+  processed: number
+  skipped: number
+  errors: number
+  startedAt: string
+  finishedAt: string
+} | null>(null)
 
 const recentSessions = ref<any[]>([])
 const recentSkips = ref<any[]>([])
@@ -26,18 +38,23 @@ const loading = ref(true)
 async function loadDashboard() {
   loading.value = true
   try {
-    // Load libraries count
-    const libsRes = await api.plex.libraries()
-    if (libsRes.ok) {
-      const libs = await libsRes.json()
-      stats.value.libraries = libs.length
+    // Summary counts + last processing
+    const summaryRes = await api.dashboard.summary()
+    if (summaryRes.ok) {
+      const data = await summaryRes.json()
+      stats.value.libraries = data.libraries ?? 0
+      stats.value.series = data.series ?? 0
+      stats.value.episodes = data.episodes ?? 0
+      stats.value.markers = data.markers ?? 0
+      stats.value.activeSessions = data.activeSessions ?? 0
+      lastProcessing.value = data.lastProcessing ?? null
     }
 
-    // Load sessions and skips
+    // Sessions and skips
     const sessionsRes = await api.sessions.list()
     if (sessionsRes.ok) {
       const data = await sessionsRes.json()
-      stats.value.activeSessions = data.activeSessions?.length || 0
+      stats.value.activeSessions = data.activeSessions?.length || stats.value.activeSessions
       recentSessions.value = data.activeSessions?.slice(0, 5) || []
       stats.value.totalSkips = data.recentSkips?.length || 0
       recentSkips.value = data.recentSkips?.slice(0, 5) || []
