@@ -71,7 +71,7 @@ async function logout() {
               :class="[
                 'nav-pill flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium transition-all duration-200',
                 isActive(section.path)
-                  ? 'bg-white text-text-primary shadow-sm'
+                  ? 'bg-bg-tertiary text-text-primary shadow-sm'
                   : 'text-text-secondary hover:text-text-primary hover:bg-bg-secondary',
               ]"
               @click="mobileMenuOpen = false"

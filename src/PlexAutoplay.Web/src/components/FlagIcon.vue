@@ -27,9 +27,9 @@ withDefaults(defineProps<Props>(), {
   >
     <!-- pt-BR: Brazil -->
     <template v-if="code === 'pt-BR'">
-      <rect x="3" y="5" width="18" height="14" rx="2" />
-      <path :stroke-width="1.2" d="M12 8.2 18.4 12 12 15.8 5.6 12z" />
-      <circle :stroke-width="1.2" cx="12" cy="12" r="2.3" />
+      <rect x="2" y="4" width="20" height="16" rx="2" />
+      <path :stroke-width="1.2" d="M12 4.8 21.2 12 12 19.2 2.8 12z" />
+      <circle :stroke-width="1.2" cx="12" cy="12" r="3.5" />
     </template>
 
     <!-- en: United States -->

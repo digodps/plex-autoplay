@@ -36,8 +36,7 @@ function closeMenu() {
       :aria-expanded="isOpen"
       aria-haspopup="listbox"
     >
-      <FlagIcon :code="currentLocaleFlag" :size="18" class="text-text-secondary" />
-      <Icon name="ChevronDown" :size="16" class="text-text-muted" />
+      <FlagIcon :code="currentLocaleFlag" :size="20" class="text-text-secondary" />
     </button>
 
     <div
@@ -53,7 +52,7 @@ function closeMenu() {
           class="dropdown-item flex items-center gap-3"
           @click="selectLocale(locale.value)"
         >
-          <FlagIcon :code="locale.value" :size="18" class="text-text-secondary" />
+          <FlagIcon :code="locale.value" :size="20" class="text-text-secondary" />
           <span class="whitespace-nowrap">{{ t(locale.label) }}</span>
           <Icon
             v-if="localeStore.currentLocale === locale.value"
