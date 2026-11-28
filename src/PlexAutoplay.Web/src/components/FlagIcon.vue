@@ -25,31 +25,25 @@ withDefaults(defineProps<Props>(), {
     :class="class"
     aria-hidden="true"
   >
-    <defs>
-      <style>
-        .flag-inner { stroke-width: 1.2; }
-      </style>
-    </defs>
-
     <!-- pt-BR: Brazil -->
     <template v-if="code === 'pt-BR'">
       <rect x="3" y="5" width="18" height="14" rx="2" />
-      <path class="flag-inner" d="M12 8.2 18.4 12 12 15.8 5.6 12z" />
-      <circle class="flag-inner" cx="12" cy="12" r="2.3" />
+      <path :stroke-width="1.2" d="M12 8.2 18.4 12 12 15.8 5.6 12z" />
+      <circle :stroke-width="1.2" cx="12" cy="12" r="2.3" />
     </template>
 
     <!-- en: United States -->
     <template v-else-if="code === 'en'">
       <rect x="3" y="5" width="18" height="14" rx="2" />
-      <path class="flag-inner" d="M11 12h10M11 15h10M3 9h18" />
-      <path class="flag-inner" d="M3 7a2 2 0 0 1 2-2h6v7H3z" />
+      <path :stroke-width="1.2" d="M11 12h10M11 15h10M3 9h18" />
+      <path :stroke-width="1.2" d="M3 7a2 2 0 0 1 2-2h6v7H3z" />
     </template>
 
     <!-- es: Spain -->
     <template v-else-if="code === 'es'">
       <rect x="3" y="5" width="18" height="14" rx="2" />
-      <path class="flag-inner" d="M3 9.5h18M3 14.5h18" />
-      <path class="flag-inner" d="M6.5 9.5v5" />
+      <path :stroke-width="1.2" d="M3 9.5h18M3 14.5h18" />
+      <path :stroke-width="1.2" d="M6.5 9.5v5" />
     </template>
 
     <!-- fallback -->

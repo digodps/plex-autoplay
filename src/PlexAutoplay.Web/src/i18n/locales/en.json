@@ -94,6 +94,7 @@
     "connectionFailed": "Connection failed",
     "mediaRoots": "Media Roots",
     "addMediaRoot": "Add Media Root",
+    "browseFolders": "Browse Folders",
     "syncInterval": "Sync Interval (minutes)",
     "themeMode": "Theme Mode",
     "accentColor": "Accent Color",

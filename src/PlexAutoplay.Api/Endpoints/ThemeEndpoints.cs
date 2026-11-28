@@ -21,7 +21,7 @@ public static class ThemeEndpoints
         app.MapPut("/api/theme", async ([FromServices] SaveThemeCommand themeCommand, UserThemePreference preference) =>
         {
             if (preference.Mode is not ("light" or "dark" or "system") ||
-                preference.AccentColor is not ("#171717" or "#2563eb" or "#16a34a" or "#7c3aed" or "#db2777" or "#4f46e5"))
+                !IsValidHexColor(preference.AccentColor))
             {
                 return Results.ValidationProblem(new Dictionary<string, string[]>
                 {
@@ -32,5 +32,12 @@ public static class ThemeEndpoints
             await themeCommand.SaveAsync(preference);
             return Results.NoContent();
         });
+    }
+
+    private static bool IsValidHexColor(string color)
+    {
+        if (string.IsNullOrEmpty(color) || color.Length != 7 || color[0] != '#')
+            return false;
+        return color.Substring(1).All(c => char.IsDigit(c) || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'));
     }
 }

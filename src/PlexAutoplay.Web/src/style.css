@@ -95,12 +95,12 @@ button:disabled {
 }
 
 .btn-primary {
-  background: var(--color-accent);
+  background: var(--btn-primary);
   color: var(--btn-primary-text);
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: var(--color-accent-hover);
+  background: var(--btn-primary-hover);
 }
 
 .btn-secondary {

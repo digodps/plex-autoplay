@@ -94,6 +94,7 @@
     "connectionFailed": "Falló la conexión",
     "mediaRoots": "Raíces de Medios",
     "addMediaRoot": "Agregar Raíz de Medios",
+    "browseFolders": "Examinar Carpetas",
     "syncInterval": "Intervalo de Sincronización (minutos)",
     "themeMode": "Modo de Tema",
     "accentColor": "Color de Acento",
