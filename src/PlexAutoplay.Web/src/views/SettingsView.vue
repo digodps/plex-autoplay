@@ -8,6 +8,7 @@ import { api } from '@/composables/useApi'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/Icon.vue'
 import Card from '@/components/Card.vue'
+import PasswordInput from '@/components/PasswordInput.vue'
 
 const authStore = useAuthStore()
 const themeStore = useThemeStore()
@@ -199,7 +200,12 @@ onMounted(() => {
 
             <div>
               <label class="block text-sm font-medium text-text-secondary mb-1.5">{{ t('settings.plexToken') }}</label>
-              <input v-model="settings.plexToken" type="password" class="input" placeholder="••••••••••" autocomplete="off" />
+              <PasswordInput
+                v-model="settings.plexToken"
+                class="input"
+                placeholder="••••••••••"
+                autocomplete="off"
+              />
               <p class="text-xs text-text-muted mt-1">Leave blank to keep current token</p>
             </div>
 

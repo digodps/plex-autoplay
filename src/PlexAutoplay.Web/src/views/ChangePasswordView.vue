@@ -5,6 +5,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useToast } from '@/composables/useToast'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/Icon.vue'
+import PasswordInput from '@/components/PasswordInput.vue'
 
 const router = useRouter()
 const authStore = useAuthStore()
@@ -68,8 +69,7 @@ function goBack() {
             <label class="block text-sm font-medium text-text-secondary mb-1.5">
               {{ t('auth.currentPassword') }}
             </label>
-            <input
-              type="password"
+            <PasswordInput
               v-model="form.currentPassword"
               class="input"
               autocomplete="current-password"
@@ -81,8 +81,7 @@ function goBack() {
             <label class="block text-sm font-medium text-text-secondary mb-1.5">
               {{ t('auth.newPassword') }}
             </label>
-            <input
-              type="password"
+            <PasswordInput
               v-model="form.newPassword"
               class="input"
               autocomplete="new-password"
@@ -94,8 +93,7 @@ function goBack() {
             <label class="block text-sm font-medium text-text-secondary mb-1.5">
               {{ t('auth.confirmPassword') }}
             </label>
-            <input
-              type="password"
+            <PasswordInput
               v-model="form.confirmPassword"
               class="input"
               autocomplete="new-password"
