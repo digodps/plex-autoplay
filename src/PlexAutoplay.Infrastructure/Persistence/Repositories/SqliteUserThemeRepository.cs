@@ -21,15 +21,15 @@ public class SqliteUserThemeRepository : IUserThemeRepository
     {
         using var connection = CreateConnection();
         return await connection.QuerySingleOrDefaultAsync<UserThemePreference>(
-            "SELECT UserId, AccentColor, Mode FROM UserThemePreferences WHERE UserId = @UserId",
+            "SELECT UserId, Mode FROM UserThemePreferences WHERE UserId = @UserId",
             new { UserId = userId });
     }
 
     public async Task UpsertAsync(UserThemePreference preference)
     {
         using var connection = CreateConnection();
-        await connection.ExecuteAsync(@"INSERT INTO UserThemePreferences (UserId, AccentColor, Mode)
-            VALUES (@UserId, @AccentColor, @Mode)
-            ON CONFLICT(UserId) DO UPDATE SET AccentColor = excluded.AccentColor, Mode = excluded.Mode", preference);
+        await connection.ExecuteAsync(@"INSERT INTO UserThemePreferences (UserId, Mode)
+            VALUES (@UserId, @Mode)
+            ON CONFLICT(UserId) DO UPDATE SET Mode = excluded.Mode", preference);
     }
 }

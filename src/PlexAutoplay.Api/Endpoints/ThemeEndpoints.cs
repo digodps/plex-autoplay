@@ -13,15 +13,13 @@ public static class ThemeEndpoints
             var preference = await themeQuery.GetAsync();
             return Results.Ok(preference ?? new UserThemePreference
             {
-                AccentColor = "#171717",
                 Mode = "system"
             });
         });
 
         app.MapPut("/api/theme", async ([FromServices] SaveThemeCommand themeCommand, UserThemePreference preference) =>
         {
-            if (preference.Mode is not ("light" or "dark" or "system") ||
-                !IsValidHexColor(preference.AccentColor))
+            if (preference.Mode is not ("light" or "dark" or "system"))
             {
                 return Results.ValidationProblem(new Dictionary<string, string[]>
                 {
@@ -32,12 +30,5 @@ public static class ThemeEndpoints
             await themeCommand.SaveAsync(preference);
             return Results.NoContent();
         });
-    }
-
-    private static bool IsValidHexColor(string color)
-    {
-        if (string.IsNullOrEmpty(color) || color.Length != 7 || color[0] != '#')
-            return false;
-        return color.Substring(1).All(c => char.IsDigit(c) || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'));
     }
 }

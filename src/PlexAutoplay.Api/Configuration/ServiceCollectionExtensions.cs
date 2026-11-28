@@ -55,6 +55,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IPasswordHasher>(new Pbkdf2PasswordHasher());
         services.AddSingleton<LoginUseCase>();
         services.AddTransient<CompleteSetupUseCase>();
+        services.AddTransient<SetInitialPasswordUseCase>();
         services.AddSingleton<ChangePasswordUseCase>();
 
         // JWT token service - lê segredo do banco (gerado no primeiro start via AppSettingsSeeder)

@@ -11,7 +11,6 @@ export const useAuthStore = defineStore('auth', () => {
   const token = ref<string | null>(null)
   const user = ref<User | null>(null)
   const isSetupComplete = ref(false)
-  const showSetupModal = ref(false)
   const loading = ref(false)
   const error = ref<string | null>(null)
 
@@ -79,6 +78,36 @@ export const useAuthStore = defineStore('auth', () => {
       return true
     } catch (e: unknown) {
       error.value = e instanceof Error ? e.message : 'Login failed'
+      return false
+    } finally {
+      loading.value = false
+    }
+  }
+
+  async function setupPassword(password: string) {
+    loading.value = true
+    error.value = null
+    try {
+      const response = await api.post('/api/auth/setup/password', { password })
+      if (!response.ok) {
+        let msg = 'Setup failed'
+        try {
+          const err = await response.json()
+          msg = err.errors?.[0] || err.message || msg
+        } catch {
+          // empty body
+        }
+        throw new Error(msg)
+      }
+      const result = await response.json()
+      if (result?.token) {
+        setToken(result.token)
+        user.value = { id: 'admin' }
+      }
+      isSetupComplete.value = true
+      return true
+    } catch (e: unknown) {
+      error.value = e instanceof Error ? e.message : 'Setup failed'
       return false
     } finally {
       loading.value = false
@@ -167,7 +196,6 @@ export const useAuthStore = defineStore('auth', () => {
     token,
     user,
     isSetupComplete,
-    showSetupModal,
     loading,
     error,
     isAuthenticated,
@@ -177,6 +205,7 @@ export const useAuthStore = defineStore('auth', () => {
     setSetupComplete,
     checkAuth,
     login,
+    setupPassword,
     setup,
     changePassword,
     checkSetupStatus,

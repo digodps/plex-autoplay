@@ -76,9 +76,9 @@ async function loadSettings() {
     if (response.ok) {
       const data = await response.json()
       settings.value = {
-        plexUrl: '',
+        plexUrl: data.plex_url || '',
         plexToken: '',
-        mediaRoots: [],
+        mediaRoots: data.media_roots || [],
         syncIntervalMinutes: data.sync_interval_minutes || 60,
         autoPlay: true,
       }

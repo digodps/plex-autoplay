@@ -275,13 +275,19 @@
   --color-text-secondary: var(--text-secondary);
   --color-text-muted: var(--text-muted);
   --color-border: var(--border-faint);
-  --color-accent: var(--btn-primary);
-  --color-accent-hover: var(--btn-primary-hover);
+  --color-accent: rgb(var(--palette-black));
+  --color-accent-hover: rgb(var(--palette-neutral-800));
   --font-sans: 'Inter Variable', system-ui, sans-serif;
   --radius-card: 0.75rem;
   --radius-button: 0.5rem;
   --shadow-card: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
   --shadow-dropdown: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+}
+
+/* accent follows theme: black on light, white on dark (overrides :root alias) */
+[data-theme="dark"] {
+  --color-accent: rgb(var(--palette-white));
+  --color-accent-hover: rgb(var(--palette-zinc-300));
 }
 
 /* ===== Native select controls ===== */

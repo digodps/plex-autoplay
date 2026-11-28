@@ -141,7 +141,8 @@ export const api = {
       useApi().post('/api/markers', data),
     update: (ratingKey: string, kind: string, data: { StartMs: number; EndMs: number }) =>
       useApi().put(`/api/markers/${ratingKey}/${kind}`, data),
-    delete: (ratingKey: string, kind: string) => useApi().delete(`/api/markers/${ratingKey}/${kind}`),
+    delete: (ratingKey: string, kind: string) => useApi().delete(`/api/markers/${kind}/${ratingKey}`),
     reprocessSeries: (seriesKey: string) => useApi().post(`/api/markers/reprocess/${seriesKey}`, {}),
+    reprocessEpisode: (ratingKey: string) => useApi().post(`/api/markers/reprocess/episode/${ratingKey}`, {}),
   },
 }

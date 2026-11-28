@@ -1,6 +1,7 @@
 namespace PlexAutoplay.Api.Middleware;
 
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc.Infrastructure;
 using PlexAutoplay.Application;
 using System.Threading.Tasks;
 
@@ -26,23 +27,15 @@ public class JwtAuthenticationMiddleware
             return;
         }
 
-        // Allow non-API paths (SPA routes, static files fallback) - these are served by static files or fallback
+        // Allow non-API paths (SPA routes, static files fallback)
         if (!path.StartsWith("/api/"))
         {
             await _next(context);
             return;
         }
 
-        // Public auth endpoints: login, setup e status do setup.
-        if (path is "/api/auth/login" or "/api/auth/setup" or "/api/auth/setup/status")
-        {
-            await _next(context);
-            return;
-        }
-
-        // Passos do setup inicial: liberados apenas enquanto não existe credencial de operador.
-        if ((path is "/api/filesystem/directories" or "/api/plex/identity") &&
-            !await credentials.IsConfiguredAsync())
+        // Public auth endpoints (always allowed without auth)
+        if (path is "/api/auth/login" or "/api/auth/setup" or "/api/auth/setup/status" or "/api/auth/setup/password")
         {
             await _next(context);
             return;
@@ -64,6 +57,15 @@ public class JwtAuthenticationMiddleware
 
         // Allow GET /api/theme for initial load (no auth required)
         if (path == "/api/theme" && context.Request.Method == "GET")
+        {
+            await _next(context);
+            return;
+        }
+
+        // Conditional: allow filesystem & Plex identity only while not configured
+        // (for initial setup wizard)
+        if ((path is "/api/filesystem/directories" or "/api/plex/identity") &&
+            !await credentials.IsConfiguredAsync())
         {
             await _next(context);
             return;

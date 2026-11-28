@@ -17,6 +17,39 @@ public static class AuthEndpoints
         app.MapGet("/api/auth/setup/status", async ([FromServices] IAuthCredentialStore credentials) =>
             Results.Ok(new { setupRequired = !await credentials.IsConfiguredAsync() }));
 
+        app.MapPost("/api/auth/setup/password", async (
+            HttpContext context,
+            [FromServices] SetInitialPasswordUseCase setupPasswordUseCase,
+            [FromServices] LoginUseCase loginUseCase,
+            [FromServices] IAuthCredentialStore credentials,
+            [FromServices] IPasswordHasher hasher,
+            [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] SetupPasswordRequest? request) =>
+        {
+            var password = request?.Password ?? "";
+            
+            if (!PasswordPolicy.IsValid(password))
+            {
+                return Results.BadRequest(new { errors = new[] { $"A senha deve ter entre {PasswordPolicy.MinLength} e {PasswordPolicy.MaxLength} caracteres" } });
+            }
+
+            var result = await setupPasswordUseCase.ExecuteAsync(password);
+            
+            if (result.Status == SetInitialPasswordStatus.Success)
+            {
+                return await Login(context, loginUseCase, new LoginRequest { Password = password });
+            }
+            
+            if (result.Status == SetInitialPasswordStatus.AlreadyConfigured)
+            {
+                // Always allow password reset via setup - update directly and auto-login
+                await credentials.UpdateAsync(hasher.Hash(password));
+                return await Login(context, loginUseCase, new LoginRequest { Password = password });
+            }
+            
+            return Results.BadRequest(new { errors = new[] { result.Error } });
+        })
+        .AllowAnonymous();
+
         app.MapPost("/api/auth/setup", async (
             HttpContext context,
             [FromServices] CompleteSetupUseCase setupUseCase,
@@ -104,3 +137,5 @@ public static class AuthEndpoints
         }
     }
 }
+
+public sealed record SetupPasswordRequest(string Password);

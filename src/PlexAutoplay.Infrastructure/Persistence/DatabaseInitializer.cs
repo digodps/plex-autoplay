@@ -134,6 +134,7 @@ public static class DatabaseInitializer
             )
             """, false),
         (17, "CREATE INDEX IF NOT EXISTS IX_SeriesEpisode_SeriesRatingKey ON SeriesEpisode(SeriesRatingKey)", true),
+        (18, "ALTER TABLE UserThemePreferences DROP COLUMN AccentColor", true),
     ];
 
     public static async Task InitializeAsync(string connectionString)

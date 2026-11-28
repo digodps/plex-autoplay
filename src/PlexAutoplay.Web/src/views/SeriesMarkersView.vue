@@ -23,6 +23,7 @@ const episodes = ref<any[]>([])
 const loading = ref(true)
 const saving = ref<Record<string, boolean>>({})
 const reprocessing = ref(false)
+const reprocessingEpisode = ref<string | null>(null)
 
 interface Marker {
   kind: string
@@ -171,6 +172,25 @@ async function reprocessSeries() {
   }
 }
 
+async function reprocessEpisode(ep: any) {
+  reprocessingEpisode.value = ep.rating_key
+  try {
+    const response = await api.markers.reprocessEpisode(ep.rating_key)
+    if (response.ok) {
+      const data = await response.json()
+      toast.success(`${data.processed} processados, ${data.skipped} pulados`)
+      await loadEpisodes()
+    } else {
+      toast.error('Falha ao reprocessar')
+    }
+  } catch (e) {
+    console.error('Failed to reprocess:', e)
+    toast.error('Erro ao reprocessar')
+  } finally {
+    reprocessingEpisode.value = null
+  }
+}
+
 function goBack() {
   router.push({ name: 'library-series', params: { libraryKey: libraryKey.value } })
 }
@@ -196,25 +216,9 @@ watch(() => seriesKey.value, () => {
     />
 
     <!-- Header -->
-    <div class="flex items-center justify-between flex-wrap gap-4">
-      <div>
-        <h1 class="text-2xl font-bold text-text-primary">{{ seriesTitle }}</h1>
-        <p class="text-text-secondary">{{ episodes.length }} {{ t('dashboard.stats.episodes') }}</p>
-      </div>
-      <button
-        class="btn btn-primary"
-        @click="reprocessSeries"
-        :disabled="reprocessing"
-      >
-        <span v-if="reprocessing" class="flex items-center gap-2">
-          <span class="loading-spinner" :style="{ width: '16px', height: '16px', borderWidth: '2px' }" />
-          {{ t('common.loading') }}
-        </span>
-        <span v-else class="flex items-center gap-2">
-          <Icon name="RefreshCw" :size="16" />
-          <span>{{ t('common.refresh') }}</span>
-        </span>
-      </button>
+    <div>
+      <h1 class="text-2xl font-bold text-text-primary">{{ seriesTitle }}</h1>
+      <p class="text-text-secondary">{{ episodes.length }} {{ t('dashboard.stats.episodes') }}</p>
     </div>
 
     <!-- Episodes List -->
@@ -251,7 +255,7 @@ watch(() => seriesKey.value, () => {
           <!-- Episode Info + Markers -->
           <div class="flex-1 min-w-0 space-y-3">
             <div class="flex items-center gap-4">
-              <div class="min-w-0">
+              <div class="min-w-0 flex-1">
                 <h4 class="font-medium text-text-primary truncate">
                   S{{ ep.season?.toString().padStart(2, '0') }}E{{ ep.episode?.toString().padStart(2, '0') }} - {{ ep.title }}
                 </h4>
@@ -261,6 +265,15 @@ watch(() => seriesKey.value, () => {
                   {{ ep.watch_progress > 0 && ep.watch_progress < 100 ? ' • ' + ep.watch_progress + '%' : '' }}
                 </p>
               </div>
+              <button
+                class="btn btn-ghost p-2"
+                @click.stop="reprocessEpisode(ep)"
+                :disabled="reprocessingEpisode === ep.rating_key"
+                :title="t('common.sync')"
+              >
+                <span v-if="reprocessingEpisode === ep.rating_key" class="loading-spinner" :style="{ width: '16px', height: '16px', borderWidth: '2px' }" />
+                <Icon v-else name="RotateCw" :size="16" />
+              </button>
             </div>
 
             <!-- Markers stacked vertically -->

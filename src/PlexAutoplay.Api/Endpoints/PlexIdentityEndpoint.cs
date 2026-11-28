@@ -62,7 +62,8 @@ public static class PlexIdentityEndpoint
                 log.LogError(ex, "Erro ao validar identidade do Plex");
                 return Results.Problem($"Erro interno: {ex.Message}", statusCode: 500);
             }
-        });
+        })
+        .AllowAnonymous();
     }
 
     /// <summary>

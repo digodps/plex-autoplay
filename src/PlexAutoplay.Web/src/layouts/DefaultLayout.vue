@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import Navbar from '@/components/Navbar.vue'
-import SetupModal from '@/components/SetupModal.vue'
 import Icon from '@/components/Icon.vue'
 import Modal from '@/components/Modal.vue'
 import { useAuthStore } from '@/stores/auth'
@@ -56,8 +55,5 @@ const { isOpen: confirmOpen, options: confirmOptions, close: confirmClose } = us
         </button>
       </template>
     </Modal>
-
-    <!-- Setup modal -->
-    <SetupModal v-model="authStore.showSetupModal" />
   </div>
 </template>

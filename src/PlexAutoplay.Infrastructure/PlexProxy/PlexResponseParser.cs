@@ -42,7 +42,8 @@ public static class PlexResponseParser
                 ExtractSectionId(item.Key),
                 item.Title ?? "",
                 item.Type ?? "",
-                item.Agent ?? ""));
+                item.Agent ?? "",
+                item.UpdatedAt));
         }
 
         return libraries;
@@ -164,6 +165,7 @@ public static class PlexResponseParser
         public string? Title { get; set; }
         public string? Type { get; set; }
         public string? Agent { get; set; }
+        public long? UpdatedAt { get; set; }
     }
 
     private sealed class PlexMetadataItem

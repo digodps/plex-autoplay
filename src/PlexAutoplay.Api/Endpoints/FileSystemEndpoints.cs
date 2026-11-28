@@ -59,6 +59,7 @@ public static class FileSystemEndpoints
                     new { message = $"Falha ao listar {full}: {ex.Message}" },
                     statusCode: StatusCodes.Status500InternalServerError);
             }
-        });
+        })
+        .AllowAnonymous();
     }
 }

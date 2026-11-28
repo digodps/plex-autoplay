@@ -101,18 +101,15 @@ onMounted(() => {
         <div class="flex items-center gap-3 flex-wrap">
           <span class="badge badge-neutral">{{ t('libraries.lastScan') }}: {{ formatDate(lib.lastScan) }}</span>
           <button
-            class="btn btn-secondary"
+            class="btn btn-secondary p-2"
             @click.stop="scanLibrary(lib.key)"
             :disabled="scanning[lib.key]"
+            :title="t('libraries.scan')"
           >
             <span v-if="scanning[lib.key]" class="flex items-center gap-2">
               <span class="loading-spinner" :style="{ width: '16px', height: '16px', borderWidth: '2px' }" />
-              {{ t('libraries.scanning') }}
             </span>
-            <span v-else class="flex items-center gap-2">
-              <Icon name="RefreshCw" :size="16" />
-              <span>{{ t('libraries.scan') }}</span>
-            </span>
+            <Icon v-else name="RefreshCw" :size="16" />
           </button>
         </div>
       </Card>

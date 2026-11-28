@@ -29,7 +29,10 @@ public static class PlexEndpoints
                     title = lib.Title,
                     type = lib.Type,
                     agent = lib.Agent,
-                    seriesCount
+                    seriesCount,
+                    lastScan = lib.UpdatedAt.HasValue
+                        ? DateTimeOffset.FromUnixTimeSeconds(lib.UpdatedAt.Value).ToString("o")
+                        : null
                 });
             }
 

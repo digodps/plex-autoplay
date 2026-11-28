@@ -4,7 +4,6 @@ import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/Icon.vue'
-import SetupModal from '@/components/SetupModal.vue'
 import PasswordInput from '@/components/PasswordInput.vue'
 
 const router = useRouter()
@@ -81,8 +80,5 @@ async function handleSubmit() {
         </form>
       </div>
     </div>
-
-    <!-- Setup modal for first-time setup -->
-    <SetupModal v-model="authStore.showSetupModal" />
   </div>
 </template>

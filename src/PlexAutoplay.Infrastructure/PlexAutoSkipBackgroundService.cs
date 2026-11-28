@@ -101,29 +101,30 @@ public class PlexAutoSkipBackgroundService : BackgroundService
         }
 
         var xml = await resp.Content.ReadAsStringAsync(ct);
-        var session = ParsePlayingSession(xml);
-        if (session is null)
+        var sessions = ParsePlayingSessions(xml);
+        if (sessions.Count == 0)
         {
-            _logger.LogDebug("No playable video session found in Plex /status/sessions response");
+            _logger.LogDebug("No playable video sessions found in Plex /status/sessions response");
             _monitor.UpdateSessions(System.Array.Empty<SessionStatus>());
             return;
         }
 
-        var markers = (await _markerRepository.GetByRatingKeyAsync(session.RatingKey.ToString()))
-            .Select(m => new MarkerInfo(m.Kind, m.StartMs, m.EndMs))
-            .ToList();
-
-        var upcoming = markers.Where(m => session.PositionMs < m.StartMs)
-            .OrderBy(m => m.StartMs)
-            .ToList();
-        var target = upcoming.Count > 0
-            ? new MarkerTarget(upcoming[0].Kind, upcoming[0].StartMs, upcoming[0].EndMs,
-                Math.Max(0, upcoming[0].StartMs - session.PositionMs))
-            : null;
-
-        _monitor.UpdateSessions(new[]
+        var sessionStatuses = new List<SessionStatus>();
+        foreach (var session in sessions)
         {
-            new SessionStatus(
+            var markers = (await _markerRepository.GetByRatingKeyAsync(session.RatingKey.ToString()))
+                .Select(m => new MarkerInfo(m.Kind, m.StartMs, m.EndMs))
+                .ToList();
+
+            var upcoming = markers.Where(m => session.PositionMs < m.StartMs)
+                .OrderBy(m => m.StartMs)
+                .ToList();
+            var target = upcoming.Count > 0
+                ? new MarkerTarget(upcoming[0].Kind, upcoming[0].StartMs, upcoming[0].EndMs,
+                    Math.Max(0, upcoming[0].StartMs - session.PositionMs))
+                : null;
+
+            sessionStatuses.Add(new SessionStatus(
                 session.MachineIdentifier,
                 session.Product,
                 session.Platform,
@@ -131,91 +132,110 @@ public class PlexAutoSkipBackgroundService : BackgroundService
                 session.PositionMs,
                 session.DurationMs,
                 "playing",
-                target)
-        });
+                target));
+        }
 
-        foreach (var marker in markers)
+        _monitor.UpdateSessions(sessionStatuses);
+
+        // Auto-skip logic for each active session
+        foreach (var session in sessions)
         {
-            var cooldownKey = $"{session.RatingKey}|{marker.Kind}";
-            var inMarker = session.PositionMs >= marker.StartMs && session.PositionMs <= marker.EndMs;
+            var sessionMarkers = (await _markerRepository.GetByRatingKeyAsync(session.RatingKey.ToString()))
+                .Select(m => new MarkerInfo(m.Kind, m.StartMs, m.EndMs))
+                .ToList();
 
-            if (!inMarker)
+            foreach (var marker in sessionMarkers)
             {
-                // Fora do marcador (passou do fim ou voltou antes do início) → nova passagem permitida
-                _lastSkipEndMs.TryRemove(cooldownKey, out _);
-                continue;
-            }
+                var cooldownKey = $"{session.RatingKey}|{marker.Kind}";
+                var inMarker = session.PositionMs >= marker.StartMs && session.PositionMs <= marker.EndMs;
 
-            // Cooldown: já pulamos este marcador nesta passagem → não re-seeka
-            if (_lastSkipEndMs.ContainsKey(cooldownKey))
-            {
-                continue;
-            }
-
-            _logger.LogInformation("Auto-skip trigger: pos={Pos}ms in marker [{Start},{End}] {Kind} ratingKey={RK}",
-                session.PositionMs, marker.StartMs, marker.EndMs, marker.Kind, session.RatingKey);
-            var success = await SeekToEndOfMarkerAsync(session, marker, plexUrl, settings.PlexToken, ct);
-            if (success)
-            {
-                _lastSkipEndMs[cooldownKey] = marker.EndMs;
-                var entry = new SkipHistoryEntry(
-                    DateTime.UtcNow,
-                    session.MachineIdentifier,
-                    session.Product,
-                    session.Platform,
-                    session.RatingKey,
-                    marker.Kind,
-                    session.PositionMs,
-                    marker.EndMs);
-                _monitor.RecordSkip(entry);
-                try
+                if (!inMarker)
                 {
-                    await _skipHistory.AddAsync(entry);
+                    // Fora do marcador (passou do fim ou voltou antes do início) → nova passagem permitida
+                    _lastSkipEndMs.TryRemove(cooldownKey, out _);
+                    continue;
                 }
-                catch (Exception ex)
+
+                // Cooldown: já pulamos este marcador nesta passagem → não re-seeka
+                if (_lastSkipEndMs.ContainsKey(cooldownKey))
                 {
-                    _logger.LogWarning(ex, "Falha ao persistir histórico de skip ratingKey={RK}", session.RatingKey);
+                    continue;
                 }
-                break; // apenas um skip por ciclo
+
+                _logger.LogInformation("Auto-skip trigger: pos={Pos}ms in marker [{Start},{End}] {Kind} ratingKey={RK}",
+                    session.PositionMs, marker.StartMs, marker.EndMs, marker.Kind, session.RatingKey);
+                var success = await SeekToEndOfMarkerAsync(session, marker, plexUrl, settings.PlexToken, ct);
+                if (success)
+                {
+                    _lastSkipEndMs[cooldownKey] = marker.EndMs;
+                    var entry = new SkipHistoryEntry(
+                        DateTime.UtcNow,
+                        session.MachineIdentifier,
+                        session.Product,
+                        session.Platform,
+                        session.RatingKey,
+                        marker.Kind,
+                        session.PositionMs,
+                        marker.EndMs);
+                    _monitor.RecordSkip(entry);
+                    try
+                    {
+                        await _skipHistory.AddAsync(entry);
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogWarning(ex, "Falha ao persistir histórico de skip ratingKey={RK}", session.RatingKey);
+                    }
+                    break; // apenas um skip por ciclo
+                }
             }
         }
     }
 
-    private PlexSessionInfo? ParsePlayingSession(string xml)
+    private IReadOnlyList<PlexSessionInfo> ParsePlayingSessions(string xml)
     {
+        var sessions = new List<PlexSessionInfo>();
         try
         {
             var doc = System.Xml.Linq.XDocument.Parse(xml);
-            var video = doc.Descendants("Video").FirstOrDefault(v =>
-                v.Attribute("viewOffset") != null &&
-                v.Attribute("ratingKey") != null);
+            var videos = doc.Descendants("Video")
+                .Where(v => v.Attribute("viewOffset") != null && v.Attribute("ratingKey") != null)
+                .ToList();
 
-            if (video == null) return null;
-
-            int viewOffset = int.Parse(video.Attribute("viewOffset")!.Value);
-            int ratingKey = int.Parse(video.Attribute("ratingKey")!.Value);
-            long durationMs = long.TryParse(video.Attribute("duration")?.Value, out var d) ? d : 0;
-
-            var player = video.Elements("Player").FirstOrDefault(p => p.Attribute("state")?.Value == "playing");
-            if (player == null) return null;
-
-            return new PlexSessionInfo
+            foreach (var video in videos)
             {
-                PositionMs = viewOffset,
-                DurationMs = durationMs,
-                RatingKey = ratingKey,
-                ClientIp = player.Attribute("address")?.Value ?? string.Empty,
-                MachineIdentifier = player.Attribute("machineIdentifier")?.Value ?? string.Empty,
-                Product = player.Attribute("product")?.Value ?? string.Empty,
-                Platform = player.Attribute("platform")?.Value ?? string.Empty,
-                Version = player.Attribute("version")?.Value ?? string.Empty,
-            };
+                try
+                {
+                    int viewOffset = int.Parse(video.Attribute("viewOffset")!.Value);
+                    int ratingKey = int.Parse(video.Attribute("ratingKey")!.Value);
+                    long durationMs = long.TryParse(video.Attribute("duration")?.Value, out var d) ? d : 0;
+
+                    var player = video.Elements("Player").FirstOrDefault(p => p.Attribute("state")?.Value == "playing");
+                    if (player == null) continue;
+
+                    sessions.Add(new PlexSessionInfo
+                    {
+                        PositionMs = viewOffset,
+                        DurationMs = durationMs,
+                        RatingKey = ratingKey,
+                        ClientIp = player.Attribute("address")?.Value ?? string.Empty,
+                        MachineIdentifier = player.Attribute("machineIdentifier")?.Value ?? string.Empty,
+                        Product = player.Attribute("product")?.Value ?? string.Empty,
+                        Platform = player.Attribute("platform")?.Value ?? string.Empty,
+                        Version = player.Attribute("version")?.Value ?? string.Empty,
+                    });
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogDebug(ex, "Failed to parse individual video session");
+                }
+            }
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"ParsePlayingSession error: {ex.Message}");
-            return null;
+            _logger.LogDebug(ex, "ParsePlayingSessions error");
         }
+        return sessions;
     }
 
     /// <summary>
