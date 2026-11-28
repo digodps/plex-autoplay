@@ -1,0 +1,87 @@
+namespace PlexAutoplay.Api.Middleware;
+
+using Microsoft.AspNetCore.Http;
+using PlexAutoplay.Application;
+using System.Threading.Tasks;
+
+public class JwtAuthenticationMiddleware
+{
+    private readonly RequestDelegate _next;
+    private readonly ITokenService _tokenService;
+
+    public JwtAuthenticationMiddleware(RequestDelegate next, ITokenService tokenService)
+    {
+        _next = next;
+        _tokenService = tokenService;
+    }
+
+    public async Task InvokeAsync(HttpContext context, IAuthCredentialStore credentials)
+    {
+        var path = context.Request.Path.Value?.ToLowerInvariant() ?? "";
+
+        // Allow WebSocket upgrade requests
+        if (context.WebSockets.IsWebSocketRequest)
+        {
+            await _next(context);
+            return;
+        }
+
+        // Allow non-API paths (SPA routes, static files fallback) - these are served by static files or fallback
+        if (!path.StartsWith("/api/"))
+        {
+            await _next(context);
+            return;
+        }
+
+        // Public auth endpoints: login, setup e status do setup.
+        if (path is "/api/auth/login" or "/api/auth/setup" or "/api/auth/setup/status")
+        {
+            await _next(context);
+            return;
+        }
+
+        // Passos do setup inicial: liberados apenas enquanto não existe credencial de operador.
+        if ((path is "/api/filesystem/directories" or "/api/plex/identity") &&
+            !await credentials.IsConfiguredAsync())
+        {
+            await _next(context);
+            return;
+        }
+
+        // Allow health check
+        if (path is "/health")
+        {
+            await _next(context);
+            return;
+        }
+
+        // Allow image proxy requests (public content)
+        if (path.StartsWith("/api/images/"))
+        {
+            await _next(context);
+            return;
+        }
+
+        // Check for bearer token on API routes
+        var authHeader = context.Request.Headers["Authorization"].FirstOrDefault();
+        if (authHeader != null && authHeader.StartsWith("Bearer "))
+        {
+            var token = authHeader.Substring("Bearer ".Length);
+            if (_tokenService.ValidateToken(token))
+            {
+                await _next(context);
+                return;
+            }
+        }
+
+        // Also accept token from auth cookie (needed for EventSource/SSE)
+        var cookieToken = context.Request.Cookies["auth_token"];
+        if (!string.IsNullOrEmpty(cookieToken) && _tokenService.ValidateToken(cookieToken))
+        {
+            await _next(context);
+            return;
+        }
+
+        context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+    }
+}

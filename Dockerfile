@@ -1,21 +1,27 @@
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS base
-WORKDIR /app
-RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg openssl && rm -rf /var/lib/apt/lists/*
+# Build stage - Node + .NET SDK
+FROM node:20-alpine AS node-builder
+WORKDIR /app/frontend
+COPY frontend/package.json frontend/pnpm-lock.yaml ./
+RUN corepack enable pnpm && pnpm install --frozen-lockfile
+COPY frontend/ ./
+RUN pnpm run build
 
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS dotnet-builder
 WORKDIR /src
-COPY PlexAutoplay.slnx .
-COPY src/PlexAutoplay.Domain/ ./src/PlexAutoplay.Domain/
-COPY src/PlexAutoplay.Application/ ./src/PlexAutoplay.Application/
-COPY src/PlexAutoplay.Infrastructure/ ./src/PlexAutoplay.Infrastructure/
-COPY src/PlexAutoplay.Web/ ./src/PlexAutoplay.Web/
-COPY tests/unit/ ./tests/unit/
-RUN dotnet restore PlexAutoplay.slnx
-RUN dotnet publish src/PlexAutoplay.Web/PlexAutoplay.Web.csproj -c Release -o /app/publish
+COPY . .
+WORKDIR /src/PlexAutoplay.Api
+RUN dotnet publish -c Release -o /app/publish
 
-FROM base AS final
+# Runtime stage - ASP.NET Core
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
 WORKDIR /app
-COPY --from=build /app/publish .
-EXPOSE 80
-ENV ASPNETCORE_URLS=http://+:80
-ENTRYPOINT ["dotnet", "PlexAutoplay.Web.dll"]
+EXPOSE 8000
+
+# Copy published app
+COPY --from=dotnet-builder /app/publish ./
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=10s --start-period=10s --retries=3 \
+    CMD wget --no-verbose --tries=1 --spider http://localhost:8000/health || exit 1
+
+ENTRYPOINT ["dotnet", "PlexAutoplay.Api.dll"]

@@ -3,6 +3,6 @@
     <Project Path="src/PlexAutoplay.Application/PlexAutoplay.Application.csproj" />
     <Project Path="src/PlexAutoplay.Domain/PlexAutoplay.Domain.csproj" />
     <Project Path="src/PlexAutoplay.Infrastructure/PlexAutoplay.Infrastructure.csproj" />
-    <Project Path="src/PlexAutoplay.Web/PlexAutoplay.Web.csproj" />
+    <Project Path="src/PlexAutoplay.Api/PlexAutoplay.Api.csproj" />
   </Folder>
 </Solution>

@@ -1,0 +1,153 @@
+<script setup lang="ts">
+import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { useRouter, useRoute } from 'vue-router'
+import { useAuthStore } from '@/stores/auth'
+import { useThemeStore } from '@/stores/theme'
+import { useLocaleStore } from '@/stores/locale'
+import { useI18n } from 'vue-i18n'
+import Icon from './Icon.vue'
+import ThemeSelect from './ThemeSelect.vue'
+import LocaleSelect from './LocaleSelect.vue'
+import UserMenu from './UserMenu.vue'
+
+const router = useRouter()
+const route = useRoute()
+const authStore = useAuthStore()
+const themeStore = useThemeStore()
+const localeStore = useLocaleStore()
+const { t } = useI18n()
+
+const mobileMenuOpen = ref(false)
+const scrolled = ref(false)
+
+const navSections = [
+  { path: '/', label: 'nav.dashboard', icon: 'LayoutDashboard' },
+  { path: '/libraries', label: 'nav.libraries', icon: 'Database' },
+  { path: '/series', label: 'nav.series', icon: 'Tv' },
+  { path: '/markers', label: 'nav.markers', icon: 'Tag' },
+  { path: '/settings', label: 'nav.settings', icon: 'Settings' },
+] as const
+
+const isActive = (path: string) => {
+  if (path === '/') return route.path === '/'
+  return route.path.startsWith(path)
+}
+
+function handleScroll() {
+  scrolled.value = window.scrollY > 8
+}
+
+onMounted(() => {
+  window.addEventListener('scroll', handleScroll)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('scroll', handleScroll)
+})
+
+async function logout() {
+  await authStore.logout()
+  await router.push('/login')
+}
+</script>
+
+<template>
+  <header
+    :class="[
+      'navbar fixed top-0 left-0 right-0 z-50 transition-all duration-200',
+      scrolled ? 'bg-bg-primary/95 backdrop-blur-sm shadow-sm' : 'bg-transparent',
+    ]"
+  >
+    <div class="max-w-screen-2xl mx-auto px-4">
+      <div class="flex items-center justify-between h-14">
+        <!-- Logo -->
+        <router-link to="/" class="flex items-center gap-2 text-text-primary hover:opacity-80 transition-opacity">
+          <Icon name="PlayCircle" :size="28" class="text-accent" />
+          <span class="font-semibold text-lg hidden sm:block">{{ t('app.name') }}</span>
+        </router-link>
+
+        <!-- Desktop Navigation -->
+        <nav class="hidden md:flex items-center gap-1 px-2 py-1 bg-bg-tertiary/50 rounded-full border border-border-faint">
+          <template v-for="section in navSections" :key="section.path">
+            <router-link
+              :to="section.path"
+              :class="[
+                'nav-pill flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium transition-all duration-200',
+                isActive(section.path)
+                  ? 'bg-white text-text-primary shadow-sm'
+                  : 'text-text-secondary hover:text-text-primary hover:bg-bg-secondary',
+              ]"
+              @click="mobileMenuOpen = false"
+            >
+              <Icon :name="section.icon" :size="18" />
+              <span>{{ t(section.label) }}</span>
+            </router-link>
+          </template>
+        </nav>
+
+        <!-- Right side: Theme, Locale, User -->
+        <div class="flex items-center gap-2">
+          <ThemeSelect />
+          <LocaleSelect />
+          <UserMenu :logout="logout" />
+        </div>
+
+        <!-- Mobile menu button -->
+        <button
+          class="md:hidden p-2 rounded-lg text-text-secondary hover:text-text-primary hover:bg-bg-tertiary transition-colors"
+          @click="mobileMenuOpen = !mobileMenuOpen"
+          aria-label="Menu"
+          :aria-expanded="mobileMenuOpen"
+        >
+          <Icon :name="mobileMenuOpen ? 'X' : 'Menu'" :size="24" />
+        </button>
+      </div>
+
+      <!-- Mobile drawer -->
+      <div
+        v-show="mobileMenuOpen"
+        class="md:hidden overflow-hidden transition-all duration-200 bg-bg-primary border-t border-border-faint"
+      >
+        <nav class="px-4 py-4 space-y-1">
+          <template v-for="section in navSections" :key="section.path">
+            <router-link
+              :to="section.path"
+              :class="[
+                'flex items-center gap-3 px-3 py-2.5 rounded-lg text-base font-medium transition-colors',
+                isActive(section.path)
+                  ? 'bg-bg-tertiary text-text-primary'
+                  : 'text-text-secondary hover:text-text-primary hover:bg-bg-secondary',
+              ]"
+              @click="mobileMenuOpen = false"
+            >
+              <Icon :name="section.icon" :size="22" />
+              <span>{{ t(section.label) }}</span>
+            </router-link>
+          </template>
+        </nav>
+      </div>
+    </div>
+  </header>
+</template>
+
+<style scoped>
+.nav-pill {
+  position: relative;
+}
+
+.nav-pill::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: inherit;
+  z-index: -1;
+}
+
+@media (max-width: 767px) {
+  .navbar {
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+  }
+}
+</style>

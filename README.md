@@ -12,8 +12,8 @@
 | **Geração de marcadores** | ✅ Scanner manual via UI: grava marcadores no `SQLite marker database` (formato PlexAutoSkip). |
 | **Edição manual de marcadores** | ✅ UI para criar/editar/remover marcadores de intro e créditos por episódio. |
 | **PlexAutoSkip embutido** | ✅ Lê `SQLite marker database` e serve WebSocket na porta 8081 para players compatíveis. |
-| **Interface Web** | ✅ Dashboard único (auth + CSRF): config Plex, bibliotecas, scan manual, logs tempo real. |
-| **Infraestrutura** | ✅ Container único (.NET 10): ASP.NET Core Web API + Vue SPA + SQLite. |
+| **Interface Web** | ✅ Dashboard web (Vue 3 + Tailwind, oMLX style): auth JWT, Plex config, bibliotecas, scan, logs. |
+| **Infraestrutura** | ✅ Container único (.NET 10): ASP.NET Core Web API + Vue SPA (Vite build) + SQLite. |
 | **Testes E2E** | ✅ Executor de testes dentro do Docker com Playwright + captura de artefatos de falha. |
 | **Observabilidade** | ✅ OpenTelemetry (traces + métricas Prometheus) + Serilog. |
 

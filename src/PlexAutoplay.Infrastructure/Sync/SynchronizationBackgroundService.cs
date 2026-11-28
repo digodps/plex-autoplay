@@ -35,7 +35,14 @@ public class SynchronizationBackgroundService : BackgroundService
         _logger.LogInformation("SynchronizationBackgroundService iniciado");
 
         // Initial delay before first sync cycle
-        await Task.Delay(TimeSpan.FromMinutes(1), stoppingToken);
+        try
+        {
+            await Task.Delay(TimeSpan.FromMinutes(1), stoppingToken);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
 
         while (!stoppingToken.IsCancellationRequested)
         {

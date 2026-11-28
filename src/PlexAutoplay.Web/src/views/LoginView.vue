@@ -1,0 +1,82 @@
+<script setup lang="ts">
+import { ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { useAuthStore } from '@/stores/auth'
+import { useI18n } from 'vue-i18n'
+import Icon from '@/components/Icon.vue'
+
+const router = useRouter()
+const authStore = useAuthStore()
+const { t } = useI18n()
+
+const password = ref('')
+const loading = ref(false)
+const error = ref('')
+
+async function handleSubmit() {
+  if (!password.value.trim()) {
+    error.value = t('auth.passwordTooShort', { min: 1 })
+    return
+  }
+
+  loading.value = true
+  error.value = ''
+
+  const success = await authStore.login(password.value)
+  if (success) {
+    await router.push('/')
+  } else {
+    error.value = authStore.error || t('auth.invalidCredentials')
+  }
+  loading.value = false
+}
+</script>
+
+<template>
+  <div class="min-h-screen flex items-center justify-center bg-bg-primary px-4">
+    <div class="w-full max-w-md">
+      <div class="text-center mb-8">
+        <Icon name="PlayCircle" :size="48" class="text-accent mx-auto mb-4" />
+        <h1 class="text-2xl font-bold text-text-primary">{{ t('app.name') }}</h1>
+        <p class="text-text-secondary mt-1">{{ t('app.tagline') }}</p>
+      </div>
+
+      <div class="card p-6">
+        <h2 class="text-xl font-semibold text-text-primary mb-6 text-center">{{ t('auth.login') }}</h2>
+
+        <div v-if="error" class="mb-4 p-3 bg-danger-soft border border-danger-line rounded-lg text-danger text-sm">
+          {{ error }}
+        </div>
+
+        <form @submit.prevent="handleSubmit" class="space-y-4">
+          <div>
+            <label class="block text-sm font-medium text-text-secondary mb-1.5">
+              {{ t('auth.password') }}
+            </label>
+            <input
+              type="password"
+              v-model="password"
+              :disabled="loading"
+              @keypress.enter="handleSubmit"
+              class="input"
+              :placeholder="t('auth.passwordPlaceholder')"
+              autocomplete="current-password"
+            />
+          </div>
+
+          <button
+            type="submit"
+            class="btn btn-primary w-full py-2.5"
+            :disabled="loading"
+          >
+            <span v-if="loading" class="flex items-center justify-center gap-2">
+              <span class="loading-spinner" />
+              {{ t('common.loading') }}
+            </span>
+            <span v-else>{{ t('auth.submit') }}</span>
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+</template>

@@ -55,12 +55,23 @@ public class PlexAutoSkipBackgroundService : BackgroundService
             {
                 await PollAndSkipAsync(stoppingToken);
             }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error in PollAndSkipAsync cycle");
             }
 
-            await Task.Delay(2000, stoppingToken);
+            try
+            {
+                await Task.Delay(2000, stoppingToken);
+            }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
         }
     }
 

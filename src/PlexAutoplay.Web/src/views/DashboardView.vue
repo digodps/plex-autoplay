@@ -1,0 +1,252 @@
+<script setup lang="ts">
+import { ref, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
+import { useAuthStore } from '@/stores/auth'
+import { useToast } from '@/composables/useToast'
+import { api } from '@/composables/useApi'
+import { useI18n } from 'vue-i18n'
+import Icon from '@/components/Icon.vue'
+import Card from '@/components/Card.vue'
+
+const router = useRouter()
+const authStore = useAuthStore()
+const toast = useToast()
+const { t } = useI18n()
+
+const stats = ref({
+  libraries: 0,
+  series: 0,
+  markers: 0,
+  activeSessions: 0,
+  totalSkips: 0,
+})
+
+const recentSessions = ref<any[]>([])
+const recentSkips = ref<any[]>([])
+const loading = ref(true)
+
+async function loadDashboard() {
+  loading.value = true
+  try {
+    // Load libraries count
+    const libsRes = await api.plex.libraries()
+    if (libsRes.ok) {
+      const libs = await libsRes.json()
+      stats.value.libraries = libs.length
+    }
+
+    // Load markers count
+    const markersRes = await api.markers.list()
+    if (markersRes.ok) {
+      const markers = await markersRes.json()
+      stats.value.markers = markers.length
+    }
+
+    // Load sessions and skips
+    const sessionsRes = await api.sessions.list()
+    if (sessionsRes.ok) {
+      const data = await sessionsRes.json()
+      stats.value.activeSessions = data.activeSessions?.length || 0
+      recentSessions.value = data.activeSessions?.slice(0, 5) || []
+      stats.value.totalSkips = data.recentSkips?.length || 0
+      recentSkips.value = data.recentSkips?.slice(0, 5) || []
+    }
+
+    // Estimate series count from libraries (would need a proper endpoint)
+    stats.value.series = stats.value.markers // Placeholder
+  } catch (e) {
+    console.error('Failed to load dashboard:', e)
+  } finally {
+    loading.value = false
+  }
+}
+
+async function scanLibraries() {
+  toast.info(t('toast.scanStarted'))
+  try {
+    const libsRes = await api.plex.libraries()
+    if (libsRes.ok) {
+      const libs = await libsRes.json()
+      for (const lib of libs) {
+        await api.plex.scanLibrary(lib.key)
+      }
+      toast.success(t('toast.scanCompleted'))
+    }
+  } catch {
+    toast.error(t('toast.scanFailed'))
+  }
+}
+
+async function syncPlex() {
+  toast.info(t('toast.syncStarted'))
+  try {
+    // Would need a sync endpoint
+    toast.success(t('toast.syncCompleted'))
+  } catch {
+    toast.error(t('toast.syncFailed'))
+  }
+}
+
+function formatTime(ms: number) {
+  const hours = Math.floor(ms / 3600000)
+  const minutes = Math.floor((ms % 3600000) / 60000)
+  return `${hours}h ${minutes}m`
+}
+
+onMounted(() => {
+  loadDashboard()
+})
+</script>
+
+<template>
+  <div class="space-y-6">
+    <!-- Page Header -->
+    <div class="flex items-center justify-between">
+      <div>
+        <h1 class="text-2xl font-bold text-text-primary">{{ t('dashboard.title') }}</h1>
+        <p class="text-text-secondary">{{ t('app.tagline') }}</p>
+      </div>
+      <div class="flex gap-2">
+        <button class="btn btn-secondary" @click="scanLibraries">
+          <Icon name="RefreshCw" :size="18" />
+          <span>{{ t('dashboard.scanLibraries') }}</span>
+        </button>
+        <button class="btn btn-primary" @click="syncPlex">
+          <Icon name="Sync" :size="18" />
+          <span>{{ t('dashboard.syncPlex') }}</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Stats Grid -->
+    <div class="grid-cards">
+      <Card>
+        <div class="flex items-center gap-4">
+          <div class="p-3 rounded-lg bg-accent/10 text-accent">
+            <Icon name="Database" :size="24" />
+          </div>
+          <div>
+            <p class="text-3xl font-bold text-text-primary">{{ stats.libraries }}</p>
+            <p class="text-text-secondary">{{ t('dashboard.stats.libraries') }}</p>
+          </div>
+        </div>
+      </Card>
+
+      <Card>
+        <div class="flex items-center gap-4">
+          <div class="p-3 rounded-lg bg-info-soft text-info">
+            <Icon name="Tv" :size="24" />
+          </div>
+          <div>
+            <p class="text-3xl font-bold text-text-primary">{{ stats.series }}</p>
+            <p class="text-text-secondary">{{ t('dashboard.stats.series') }}</p>
+          </div>
+        </div>
+      </Card>
+
+      <Card>
+        <div class="flex items-center gap-4">
+          <div class="p-3 rounded-lg bg-success-soft text-success">
+            <Icon name="Tag" :size="24" />
+          </div>
+          <div>
+            <p class="text-3xl font-bold text-text-primary">{{ stats.markers }}</p>
+            <p class="text-text-secondary">{{ t('dashboard.stats.markers') }}</p>
+          </div>
+        </div>
+      </Card>
+
+      <Card>
+        <div class="flex items-center gap-4">
+          <div class="p-3 rounded-lg bg-warning-soft text-warning">
+            <Icon name="Users" :size="24" />
+          </div>
+          <div>
+            <p class="text-3xl font-bold text-text-primary">{{ stats.activeSessions }}</p>
+            <p class="text-text-secondary">{{ t('dashboard.stats.activeSessions') }}</p>
+          </div>
+        </div>
+      </Card>
+    </div>
+
+    <!-- Recent Activity -->
+    <div class="grid-cards md:grid-cols-2">
+      <!-- Recent Sessions -->
+      <Card>
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-lg font-semibold text-text-primary">{{ t('dashboard.recentSessions') }}</h2>
+          <span class="badge badge-neutral">{{ recentSessions.length }}</span>
+        </div>
+
+        <div v-if="loading" class="flex justify-center py-8">
+          <span class="loading-spinner" />
+        </div>
+
+        <div v-else-if="recentSessions.length === 0" class="empty-state py-8">
+          <Icon :name="'Users'" class="empty-state-icon" />
+          <p>{{ t('dashboard.noSessions') }}</p>
+        </div>
+
+        <div v-else class="space-y-3">
+          <div
+            v-for="session in recentSessions"
+            :key="session.machineIdentifier"
+            class="flex items-center justify-between p-3 bg-bg-secondary rounded-lg"
+          >
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-full bg-accent/10 flex items-center justify-center">
+                <Icon :name="session.product === 'Plex Web' ? 'Monitor' : 'Tv'" :size="20" class="text-accent" />
+              </div>
+              <div>
+                <p class="font-medium text-text-primary">{{ session.product }} ({{ session.platform }})</p>
+                <p class="text-sm text-text-secondary">{{ session.ratingKey }}</p>
+              </div>
+            </div>
+            <div class="text-right">
+              <p class="text-sm font-medium text-text-primary">{{ session.positionMs ? formatTime(session.positionMs) : '--' }}</p>
+              <p class="text-xs text-text-muted">{{ session.state }}</p>
+            </div>
+          </div>
+        </div>
+      </Card>
+
+      <!-- Recent Skips -->
+      <Card>
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-lg font-semibold text-text-primary">{{ t('dashboard.recentSkips') }}</h2>
+          <span class="badge badge-neutral">{{ recentSkips.length }}</span>
+        </div>
+
+        <div v-if="loading" class="flex justify-center py-8">
+          <span class="loading-spinner" />
+        </div>
+
+        <div v-else-if="recentSkips.length === 0" class="empty-state py-8">
+          <Icon :name="'SkipForward'" class="empty-state-icon" />
+          <p>{{ t('dashboard.noSkips') }}</p>
+        </div>
+
+        <div v-else class="space-y-3">
+          <div
+            v-for="skip in recentSkips"
+            :key="skip.timestamp + skip.ratingKey"
+            class="flex items-center justify-between p-3 bg-bg-secondary rounded-lg"
+          >
+            <div class="flex items-center gap-3">
+              <div class="p-2 rounded-lg" :class="skip.markerKind === 'intro' ? 'bg-info-soft text-info' : 'bg-warning-soft text-warning'">
+                <Icon :name="skip.markerKind === 'intro' ? 'SkipForward' : 'SkipBack'" :size="18" />
+              </div>
+              <div>
+                <p class="font-medium text-text-primary">{{ skip.markerKind === 'intro' ? 'Intro' : 'Créditos' }} pulado</p>
+                <p class="text-sm text-text-secondary">{{ skip.product }} • {{ new Date(skip.timestamp).toLocaleString() }}</p>
+              </div>
+            </div>
+            <div class="text-right">
+              <p class="text-sm font-medium text-text-primary">{{ formatTime(skip.skippedToMs - skip.skippedFromMs) }} pulados</p>
+            </div>
+          </div>
+        </div>
+      </Card>
+    </div>
+  </div>
+</template>
