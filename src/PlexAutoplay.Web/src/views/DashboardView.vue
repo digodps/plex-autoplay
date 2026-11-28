@@ -45,26 +45,25 @@ async function loadDashboard() {
   try {
     // Summary counts + last processing
     const summaryRes = await api.dashboard.summary()
-    if (summaryRes.ok) {
-      const data = await summaryRes.json()
-      stats.value.libraries = data.libraries ?? 0
-      stats.value.series = data.series ?? 0
-      stats.value.episodes = data.episodes ?? 0
-      stats.value.markers = data.markers ?? 0
-      stats.value.activeSessions = data.activeSessions ?? 0
-      lastProcessing.value = data.lastProcessing ?? null
-    }
+    if (!summaryRes.ok) throw new Error('Falha ao carregar resumo')
+    const data = await summaryRes.json()
+    stats.value.libraries = data.libraries ?? 0
+    stats.value.series = data.series ?? 0
+    stats.value.episodes = data.episodes ?? 0
+    stats.value.markers = data.markers ?? 0
+    stats.value.activeSessions = data.activeSessions ?? 0
+    lastProcessing.value = data.lastProcessing ?? null
 
     // Sessions and skips
     const sessionsRes = await api.sessions.list()
-    if (sessionsRes.ok) {
-      const data = await sessionsRes.json()
-      stats.value.activeSessions = data.activeSessions?.length || stats.value.activeSessions
-      recentSessions.value = data.activeSessions?.slice(0, 5) || []
-      stats.value.totalSkips = data.recentSkips?.length || 0
-      recentSkips.value = data.recentSkips?.slice(0, 5) || []
-    }
-  } catch (e) {
+    if (!sessionsRes.ok) throw new Error('Falha ao carregar sessões')
+    const sessionsData = await sessionsRes.json()
+    stats.value.activeSessions = sessionsData.activeSessions?.length || stats.value.activeSessions
+    recentSessions.value = sessionsData.activeSessions?.slice(0, 5) || []
+    stats.value.totalSkips = sessionsData.recentSkips?.length || 0
+    recentSkips.value = sessionsData.recentSkips?.slice(0, 5) || []
+  } catch (e: unknown) {
+    toast.error(e instanceof Error ? e.message : 'Erro ao carregar dashboard')
     console.error('Failed to load dashboard:', e)
   } finally {
     loading.value = false
@@ -180,7 +179,7 @@ onMounted(() => {
 
       <Card>
         <div class="flex items-center gap-4">
-          <div class="p-3 rounded-lg bg-warning-soft text-warning">
+          <div class="p-3 rounded-lg bg-accent/10 text-accent">
             <Icon name="Users" :size="24" />
           </div>
           <div>

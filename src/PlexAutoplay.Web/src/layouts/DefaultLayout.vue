@@ -17,7 +17,7 @@ const { isOpen: confirmOpen, options: confirmOptions, close: confirmClose } = us
     <Navbar />
 
     <main class="layout-main">
-      <slot />
+      <router-view />
     </main>
 
     <!-- Toast container -->

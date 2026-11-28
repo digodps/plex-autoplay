@@ -85,6 +85,7 @@
     "plex": "Plex",
     "theme": "Tema",
     "advanced": "Avanzado",
+    "security": "Seguridad",
     "appName": "Nombre de la App",
     "language": "Idioma",
     "plexUrl": "URL de Plex",
@@ -101,7 +102,13 @@
     "logs": "Logs",
     "debug": "Depuración",
     "save": "Guardar",
-    "saved": "¡Guardado!"
+    "saved": "¡Guardado!",
+    "currentPassword": "Contraseña actual",
+    "newPassword": "Nueva contraseña",
+    "confirmPassword": "Confirmar nueva contraseña",
+    "changePassword": "Cambiar contraseña",
+    "passwordChanged": "Contraseña cambiada exitosamente",
+    "wrongCurrentPassword": "Contraseña actual incorrecta"
     },
   "common": {
     "loading": "Cargando...",

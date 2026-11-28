@@ -9,6 +9,7 @@ import { useI18n } from 'vue-i18n'
 import Icon from '@/components/Icon.vue'
 import Card from '@/components/Card.vue'
 import PasswordInput from '@/components/PasswordInput.vue'
+import FileBrowserModal from '@/components/FileBrowserModal.vue'
 
 const authStore = useAuthStore()
 const themeStore = useThemeStore()
@@ -34,10 +35,20 @@ const connectionTesting = ref(false)
 const connectionSuccess = ref(false)
 const connectionError = ref('')
 
+// Password change form
+const showFileBrowser = ref(false)
+const passwordForm = ref({
+  currentPassword: '',
+  newPassword: '',
+  confirmPassword: '',
+})
+const changingPassword = ref(false)
+
 const tabs = [
   { id: 'general', label: 'settings.general', icon: 'Settings' },
   { id: 'plex', label: 'settings.plex', icon: 'Server' },
   { id: 'theme', label: 'settings.theme', icon: 'Palette' },
+  { id: 'security', label: 'settings.security', icon: 'Shield' },
   { id: 'advanced', label: 'settings.advanced', icon: 'Terminal' },
 ] as const
 
@@ -102,6 +113,43 @@ function addMediaRoot() {
 
 function removeMediaRoot(index: number) {
   settings.value.mediaRoots.splice(index, 1)
+}
+
+function onFolderSelect(path: string) {
+  if (!settings.value.mediaRoots.includes(path)) {
+    settings.value.mediaRoots.push(path)
+  }
+  showFileBrowser.value = false
+}
+
+async function changePassword() {
+  if (passwordForm.value.newPassword !== passwordForm.value.confirmPassword) {
+    toast.error(t('auth.passwordMismatch'))
+    return
+  }
+
+  if (passwordForm.value.newPassword.length < 8) {
+    toast.error(t('auth.passwordTooShort', { min: 8 }))
+    return
+  }
+
+  changingPassword.value = true
+  try {
+    const success = await authStore.changePassword(
+      passwordForm.value.currentPassword,
+      passwordForm.value.newPassword
+    )
+    if (success) {
+      toast.success(t('settings.passwordChanged'))
+      passwordForm.value = { currentPassword: '', newPassword: '', confirmPassword: '' }
+    } else {
+      toast.error(t('settings.wrongCurrentPassword'))
+    }
+  } catch {
+    toast.error(t('common.error'))
+  } finally {
+    changingPassword.value = false
+  }
 }
 
 async function saveSettings() {
@@ -244,6 +292,9 @@ onMounted(() => {
                   :placeholder="t('settings.addMediaRoot')"
                   @keypress.enter="addMediaRoot"
                 />
+                <button type="button" class="btn btn-secondary" @click="showFileBrowser = true" :title="t('settings.browseFolders')" aria-label="Browse folders">
+                  <Icon name="FolderSearch" :size="18" />
+                </button>
                 <button type="button" class="btn btn-secondary" @click="addMediaRoot">
                   <Icon name="Plus" :size="16" class="mr-1" />
                   {{ t('common.add') }}
@@ -263,6 +314,16 @@ onMounted(() => {
           <div class="border-t border-border-faint pt-6">
             <label class="block text-sm font-medium text-text-secondary mb-1.5">{{ t('settings.syncInterval') }}</label>
             <input v-model.number="settings.syncIntervalMinutes" type="number" class="input w-32" min="5" max="1440" step="5" />
+          </div>
+
+          <div class="border-t border-border-faint pt-6">
+            <button class="btn btn-primary w-full md:w-auto" @click="saveSettings" :disabled="saving">
+              <span v-if="saving" class="flex items-center gap-2">
+                <span class="loading-spinner" :style="{ width: '16px', height: '16px', borderWidth: '2px' }" />
+                {{ t('common.loading') }}
+              </span>
+              <span v-else>{{ t('settings.save') }}</span>
+            </button>
           </div>
         </div>
 
@@ -308,6 +369,56 @@ onMounted(() => {
           </div>
         </div>
 
+        <!-- Security Tab -->
+        <div v-show="activeTab === 'security'" class="space-y-6">
+          <div class="space-y-4">
+            <h3 class="text-lg font-medium text-text-primary flex items-center gap-2">
+              <Icon name="Shield" :size="20" />
+              {{ t('settings.changePassword') }}
+            </h3>
+
+            <div>
+              <label class="block text-sm font-medium text-text-secondary mb-1.5">{{ t('settings.currentPassword') }}</label>
+              <PasswordInput
+                v-model="passwordForm.currentPassword"
+                class="input"
+                autocomplete="current-password"
+                :placeholder="t('settings.currentPassword')"
+              />
+            </div>
+
+            <div>
+              <label class="block text-sm font-medium text-text-secondary mb-1.5">{{ t('settings.newPassword') }}</label>
+              <PasswordInput
+                v-model="passwordForm.newPassword"
+                class="input"
+                autocomplete="new-password"
+                :placeholder="t('settings.newPassword')"
+              />
+            </div>
+
+            <div>
+              <label class="block text-sm font-medium text-text-secondary mb-1.5">{{ t('settings.confirmPassword') }}</label>
+              <PasswordInput
+                v-model="passwordForm.confirmPassword"
+                class="input"
+                autocomplete="new-password"
+                :placeholder="t('settings.confirmPassword')"
+              />
+            </div>
+          </div>
+
+          <div class="border-t border-border-faint pt-6">
+            <button class="btn btn-primary w-full md:w-auto" @click="changePassword" :disabled="changingPassword">
+              <span v-if="changingPassword" class="flex items-center gap-2">
+                <span class="loading-spinner" :style="{ width: '16px', height: '16px', borderWidth: '2px' }" />
+                {{ t('common.loading') }}
+              </span>
+              <span v-else>{{ t('settings.changePassword') }}</span>
+            </button>
+          </div>
+        </div>
+
         <!-- Advanced Tab -->
         <div v-show="activeTab === 'advanced'" class="space-y-6">
           <div class="border border-border-faint rounded-lg p-4">
@@ -345,5 +456,12 @@ onMounted(() => {
         <span v-else>{{ t('settings.save') }}</span>
       </button>
     </div>
+
+    <!-- File Browser Modal -->
+    <FileBrowserModal
+      v-model="showFileBrowser"
+      :initial-path="mediaRootInput || '/'"
+      @select="onFolderSelect"
+    />
   </div>
 </template>
