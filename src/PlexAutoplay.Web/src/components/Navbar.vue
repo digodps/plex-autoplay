@@ -8,7 +8,6 @@ import { useI18n } from 'vue-i18n'
 import Icon from './Icon.vue'
 import ThemeSelect from './ThemeSelect.vue'
 import LocaleSelect from './LocaleSelect.vue'
-import UserMenu from './UserMenu.vue'
 
 const router = useRouter()
 const route = useRoute()
@@ -23,8 +22,6 @@ const scrolled = ref(false)
 const navSections = [
   { path: '/', label: 'nav.dashboard', icon: 'LayoutDashboard' },
   { path: '/libraries', label: 'nav.libraries', icon: 'Database' },
-  { path: '/series', label: 'nav.series', icon: 'Tv' },
-  { path: '/markers', label: 'nav.markers', icon: 'Tag' },
   { path: '/settings', label: 'nav.settings', icon: 'Settings' },
 ] as const
 
@@ -85,11 +82,18 @@ async function logout() {
           </template>
         </nav>
 
-        <!-- Right side: Theme, Locale, User -->
+        <!-- Right side: Theme, Locale, Logout -->
         <div class="flex items-center gap-2">
           <ThemeSelect />
           <LocaleSelect />
-          <UserMenu :logout="logout" />
+          <button
+            class="btn btn-ghost p-2 rounded-lg flex items-center gap-2"
+            @click="logout"
+            :aria-label="t('auth.logout')"
+          >
+            <Icon name="LogOut" :size="18" class="text-text-secondary" />
+            <span class="hidden sm:block">{{ t('auth.logout') }}</span>
+          </button>
         </div>
 
         <!-- Mobile menu button -->

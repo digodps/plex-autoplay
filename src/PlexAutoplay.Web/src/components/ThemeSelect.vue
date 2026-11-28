@@ -18,10 +18,14 @@ function selectTheme(value: 'auto' | 'light' | 'dark') {
   themeStore.setMode(value)
   isOpen.value = false
 }
+
+function closeMenu() {
+  isOpen.value = false
+}
 </script>
 
 <template>
-  <div class="relative" v-click-outside="isOpen = false">
+  <div class="relative" v-click-outside="closeMenu">
     <button
       class="btn btn-ghost p-2 rounded-lg"
       @click="isOpen = !isOpen"
