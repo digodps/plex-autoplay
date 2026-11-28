@@ -22,7 +22,6 @@ const loading = ref(false)
 const saving = ref(false)
 
 const settings = ref({
-  appName: 'Plex Autoplay',
   plexUrl: '',
   plexToken: '',
   mediaRoots: [] as string[],
@@ -59,7 +58,6 @@ async function loadSettings() {
     if (response.ok) {
       const data = await response.json()
       settings.value = {
-        appName: 'Plex Autoplay',
         plexUrl: data.plex_url || '',
         plexToken: '',
         mediaRoots: data.media_roots || [],
@@ -222,11 +220,6 @@ onMounted(() => {
         <!-- General Tab -->
         <div v-show="activeTab === 'general'" class="space-y-6">
           <div>
-            <label class="block text-sm font-medium text-text-secondary mb-1.5">{{ t('settings.appName') }}</label>
-            <input v-model="settings.appName" class="input" />
-          </div>
-
-          <div>
             <label class="block text-sm font-medium text-text-secondary mb-1.5">{{ t('settings.language') }}</label>
             <select v-model="localeStore.currentLocale" class="input select-chevron-custom" @change="(e: Event) => localeStore.setLocale((e.target as HTMLSelectElement).value as any)">
               <option value="pt-BR">{{ t('locale.pt-BR') }}</option>
@@ -352,21 +345,7 @@ onMounted(() => {
                 </div>
               </label>
             </div>
-          </div>
-
-          <div>
-            <label class="block text-sm font-medium text-text-secondary mb-1.5">{{ t('settings.accentColor') }}</label>
-            <div class="flex items-center gap-4">
-              <input
-                type="color"
-                v-model="themeStore.accentColor"
-                class="w-10 h-10 rounded-lg border border-border-faint cursor-pointer"
-                @change="(e: Event) => themeStore.setAccentColor((e.target as HTMLInputElement).value)"
-              />
-              <input v-model="themeStore.accentColor" class="input w-32 font-mono" />
-              <button class="btn btn-secondary" @click="saveTheme">{{ t('common.save') }}</button>
-            </div>
-          </div>
+        </div>
         </div>
 
         <!-- Security Tab -->
