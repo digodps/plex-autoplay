@@ -98,7 +98,12 @@ export const api = {
   settings: {
     get: () => useApi().get('/api/settings'),
     update: (data: { plexUrl?: string; plexToken?: string; mediaRoots?: string[]; syncIntervalMinutes?: number }) =>
-      useApi().put('/api/settings', data),
+      useApi().put('/api/settings', {
+        plex_url: data.plexUrl,
+        plex_token: data.plexToken,
+        media_roots: data.mediaRoots,
+        sync_interval_minutes: data.syncIntervalMinutes,
+      }),
   },
 
   theme: {

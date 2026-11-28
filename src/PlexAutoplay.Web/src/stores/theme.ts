@@ -11,7 +11,7 @@ interface ThemePreference {
 
 export const useThemeStore = defineStore('theme', () => {
   const mode = ref<ThemeMode>('auto')
-  const accentColor = ref('#171717')
+  const accentColor = ref<string | null>(null)
   const loading = ref(false)
 
   const api = useApi()
@@ -28,7 +28,13 @@ export const useThemeStore = defineStore('theme', () => {
   function applyTheme() {
     document.documentElement.setAttribute('data-theme', currentMode.value)
     localStorage.setItem('theme_mode', mode.value)
-    localStorage.setItem('theme_accent', accentColor.value)
+    if (accentColor.value) {
+      document.documentElement.style.setProperty('--color-accent', accentColor.value)
+      localStorage.setItem('theme_accent', accentColor.value)
+    } else {
+      document.documentElement.style.removeProperty('--color-accent')
+      localStorage.removeItem('theme_accent')
+    }
   }
 
   function setMode(newMode: ThemeMode) {
@@ -37,10 +43,15 @@ export const useThemeStore = defineStore('theme', () => {
     syncWithApi()
   }
 
-  function setAccentColor(color: string) {
+  function setAccentColor(color: string | null) {
     accentColor.value = color
-    document.documentElement.style.setProperty('--color-accent', color)
-    localStorage.setItem('theme_accent', color)
+    if (color) {
+      document.documentElement.style.setProperty('--color-accent', color)
+      localStorage.setItem('theme_accent', color)
+    } else {
+      document.documentElement.style.removeProperty('--color-accent')
+      localStorage.removeItem('theme_accent')
+    }
     syncWithApi()
   }
 
@@ -48,10 +59,9 @@ export const useThemeStore = defineStore('theme', () => {
     if (loading.value) return
     loading.value = true
     try {
-      await api.put('/api/theme', {
-        mode: mode.value,
-        accentColor: accentColor.value,
-      })
+      const payload: { mode: ThemeMode; accentColor?: string } = { mode: mode.value }
+      if (accentColor.value) payload.accentColor = accentColor.value
+      await api.put('/api/theme', payload)
     } catch {
       // Silently fail - local storage is source of truth
     } finally {
@@ -68,6 +78,9 @@ export const useThemeStore = defineStore('theme', () => {
         if (data.accentColor) {
           accentColor.value = data.accentColor
           document.documentElement.style.setProperty('--color-accent', data.accentColor)
+        } else {
+          accentColor.value = null
+          document.documentElement.style.removeProperty('--color-accent')
         }
       }
     } catch {
@@ -83,6 +96,8 @@ export const useThemeStore = defineStore('theme', () => {
     if (storedAccent) {
       accentColor.value = storedAccent
       document.documentElement.style.setProperty('--color-accent', storedAccent)
+    } else {
+      accentColor.value = null
     }
     applyTheme()
 

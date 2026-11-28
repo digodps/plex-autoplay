@@ -70,16 +70,11 @@ public static class AuthEndpoints
             };
         });
 
-        app.MapGet("/api/auth/me", async (
-            [FromServices] IAuthCredentialStore credentials,
-            HttpContext context) =>
+        app.MapGet("/api/auth/me", async ([FromServices] IAuthCredentialStore credentials) =>
         {
-            var userId = context.User.FindFirst("sub")?.Value;
-            if (string.IsNullOrEmpty(userId))
-                return Results.Unauthorized();
-
+            // Só chega aqui com token válido (JWT middleware). App é single-admin.
             var isConfigured = await credentials.IsConfiguredAsync();
-            return Results.Ok(new { userId, isConfigured });
+            return Results.Ok(new { userId = "admin", isConfigured });
         });
 
         async Task<IResult> Login(

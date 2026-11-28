@@ -21,6 +21,26 @@ export default {
         border: 'var(--color-border)',
         accent: 'var(--color-accent)',
         'accent-hover': 'var(--color-accent-hover)',
+        success: {
+          DEFAULT: 'var(--success-text)',
+          soft: 'var(--success-soft)',
+          line: 'var(--success-line)',
+        },
+        warning: {
+          DEFAULT: 'var(--warning-text)',
+          soft: 'var(--warning-soft)',
+          line: 'var(--warning-line)',
+        },
+        danger: {
+          DEFAULT: 'var(--danger-text)',
+          soft: 'var(--danger-soft)',
+          line: 'var(--danger-line)',
+        },
+        info: {
+          DEFAULT: 'var(--info-text)',
+          soft: 'var(--info-soft)',
+          line: 'var(--info-line)',
+        },
       },
       fontFamily: {
         sans: ['var(--font-sans)', 'system-ui', 'sans-serif'],
