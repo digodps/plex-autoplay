@@ -15,8 +15,6 @@ const { t } = useI18n()
 
 const stats = ref({
   libraries: 0,
-  series: 0,
-  markers: 0,
   activeSessions: 0,
   totalSkips: 0,
 })
@@ -35,13 +33,6 @@ async function loadDashboard() {
       stats.value.libraries = libs.length
     }
 
-    // Load markers count
-    const markersRes = await api.markers.list()
-    if (markersRes.ok) {
-      const markers = await markersRes.json()
-      stats.value.markers = markers.length
-    }
-
     // Load sessions and skips
     const sessionsRes = await api.sessions.list()
     if (sessionsRes.ok) {
@@ -51,9 +42,6 @@ async function loadDashboard() {
       stats.value.totalSkips = data.recentSkips?.length || 0
       recentSkips.value = data.recentSkips?.slice(0, 5) || []
     }
-
-    // Estimate series count from libraries (would need a proper endpoint)
-    stats.value.series = stats.value.markers // Placeholder
   } catch (e) {
     console.error('Failed to load dashboard:', e)
   } finally {
@@ -128,30 +116,6 @@ onMounted(() => {
           <div>
             <p class="text-3xl font-bold text-text-primary">{{ stats.libraries }}</p>
             <p class="text-text-secondary">{{ t('dashboard.stats.libraries') }}</p>
-          </div>
-        </div>
-      </Card>
-
-      <Card>
-        <div class="flex items-center gap-4">
-          <div class="p-3 rounded-lg bg-info-soft text-info">
-            <Icon name="Tv" :size="24" />
-          </div>
-          <div>
-            <p class="text-3xl font-bold text-text-primary">{{ stats.series }}</p>
-            <p class="text-text-secondary">{{ t('dashboard.stats.series') }}</p>
-          </div>
-        </div>
-      </Card>
-
-      <Card>
-        <div class="flex items-center gap-4">
-          <div class="p-3 rounded-lg bg-success-soft text-success">
-            <Icon name="Tag" :size="24" />
-          </div>
-          <div>
-            <p class="text-3xl font-bold text-text-primary">{{ stats.markers }}</p>
-            <p class="text-text-secondary">{{ t('dashboard.stats.markers') }}</p>
           </div>
         </div>
       </Card>

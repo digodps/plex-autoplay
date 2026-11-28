@@ -87,27 +87,6 @@ export const api = {
     identity: (plexUrl: string, plexToken: string) => useApi().post('/api/plex/identity', { plexUrl, plexToken }),
   },
 
-  markers: {
-    list: () => useApi().get('/api/markers'),
-    get: (ratingKey: string) => useApi().get(`/api/markers/${ratingKey}`),
-    create: (data: { ratingKey: string; kind: string; startMs: number; endMs: number }) =>
-      useApi().post('/api/markers', data),
-    update: (ratingKey: string, kind: string, data: { startMs: number; endMs: number }) =>
-      useApi().put(`/api/markers/${ratingKey}/${kind}`, data),
-    delete: (ratingKey: string, kind: string) => useApi().delete(`/api/markers/${ratingKey}/${kind}`),
-  },
-
-  series: {
-    list: (params: { page?: number; pageSize?: number; query?: string }) => useApi().get('/api/series', params),
-    episodes: (seriesKey: string) => useApi().get(`/api/series/${seriesKey}/episodes`),
-    updateProgress: (ratingKey: string, watched: boolean, watchProgress: number) =>
-      useApi().post(`/api/series/episodes/${ratingKey}/progress`, { watched, watchProgress }),
-    autoPlay: {
-      get: () => useApi().get('/api/user/preferences/autoplay'),
-      set: (enabled: boolean) => useApi().put('/api/user/preferences/autoplay', { enabled }),
-    },
-  },
-
   sessions: {
     list: () => useApi().get('/api/sessions'),
   },
