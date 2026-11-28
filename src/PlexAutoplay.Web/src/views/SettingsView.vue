@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useThemeStore } from '@/stores/theme'
 import { useLocaleStore } from '@/stores/locale'
@@ -19,8 +19,24 @@ const toast = useToast()
 const { t } = useI18n()
 
 const route = useRoute()
+const router = useRouter()
 
-const activeTab = ref('general')
+const TAB_STORAGE_KEY = 'settings-active-tab'
+const VALID_TABS = ['general', 'plex', 'theme', 'security', 'advanced'] as const
+
+function getInitialTab(): string {
+  const stored = localStorage.getItem(TAB_STORAGE_KEY)
+  if (stored && VALID_TABS.includes(stored as typeof VALID_TABS[number])) {
+    return stored
+  }
+  const queryTab = route.query.tab as string
+  if (queryTab && VALID_TABS.includes(queryTab as typeof VALID_TABS[number])) {
+    return queryTab
+  }
+  return 'general'
+}
+
+const activeTab = ref<string>(getInitialTab())
 const loading = ref(false)
 const saving = ref(false)
 
@@ -187,10 +203,28 @@ async function saveTheme() {
 
 onMounted(() => {
     loadSettings()
-    if (route.query.tab === 'plex') {
-      activeTab.value = 'plex'
-    }
   })
+
+  watch(
+    () => activeTab.value,
+    (newTab) => {
+      localStorage.setItem(TAB_STORAGE_KEY, newTab)
+      if (route.query.tab !== newTab) {
+        router.replace({ query: { ...route.query, tab: newTab } })
+      }
+    },
+    { immediate: false }
+  )
+
+  watch(
+    () => route.query.tab,
+    (newTab) => {
+      const tabStr = Array.isArray(newTab) ? newTab[0] : newTab
+      if (typeof tabStr === 'string' && VALID_TABS.includes(tabStr as typeof VALID_TABS[number]) && activeTab.value !== tabStr) {
+        activeTab.value = tabStr
+      }
+    }
+  )
 </script>
 
 <template>
@@ -203,7 +237,7 @@ onMounted(() => {
     <div class="bg-bg-primary overflow-hidden">
       <!-- Tab Navigation -->
       <div class="bg-bg-tertiary rounded-full p-1">
-        <nav class="flex overflow-x-auto px-2" aria-label="Settings tabs">
+        <nav class="flex justify-center overflow-x-auto px-2" aria-label="Settings tabs">
           <button
             v-for="tab in tabs"
             :key="tab.id"
@@ -247,26 +281,25 @@ onMounted(() => {
 
             <div>
               <label class="block text-sm font-medium text-text-secondary mb-1.5">{{ t('settings.plexToken') }}</label>
-              <PasswordInput
-                v-model="settings.plexToken"
-                class="input"
-                placeholder="••••••••••"
-                autocomplete="off"
-              />
+              <div class="flex gap-2">
+                <PasswordInput
+                  v-model="settings.plexToken"
+                  class="flex-1"
+                  placeholder="••••••••••"
+                  autocomplete="off"
+                />
+                <button class="btn btn-secondary px-3 py-2 text-sm whitespace-nowrap" @click="testPlexConnection" :disabled="connectionTesting || !settings.plexUrl || !settings.plexToken" :title="t('settings.testConnection')">
+                  <span v-if="connectionTesting" class="flex items-center gap-1.5">
+                    <span class="loading-spinner" :style="{ width: '14px', height: '14px', borderWidth: '2px' }" />
+                    {{ t('common.loading') }}
+                  </span>
+                  <span v-else class="flex items-center gap-1.5">
+                    <Icon name="Wifi" :size="14" />
+                    {{ t('settings.test') }}
+                  </span>
+                </button>
+              </div>
               <p class="text-xs text-text-muted mt-1">Leave blank to keep current token</p>
-            </div>
-
-            <div class="flex gap-2">
-              <button class="btn btn-secondary" @click="testPlexConnection" :disabled="connectionTesting || !settings.plexUrl || !settings.plexToken">
-                <span v-if="connectionTesting" class="flex items-center gap-2">
-                  <span class="loading-spinner" :style="{ width: '16px', height: '16px', borderWidth: '2px' }" />
-                  {{ t('common.loading') }}
-                </span>
-                <span v-else>
-                  <Icon name="Wifi" :size="16" class="mr-1" />
-                  {{ t('settings.testConnection') }}
-                </span>
-              </button>
             </div>
 
             <div v-if="connectionSuccess" class="p-3 bg-success-soft border border-success-line rounded-lg text-success text-sm flex items-center gap-2">

@@ -13,9 +13,8 @@ function toggle() {
 </script>
 
 <template>
-  <div class="relative">
+  <div class="relative" v-bind="$attrs">
     <input
-      v-bind="$attrs"
       :type="show ? 'text' : 'password'"
       v-model="model"
       class="input"

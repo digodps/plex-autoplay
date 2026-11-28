@@ -96,6 +96,7 @@
     "plexUrl": "URL do Plex",
     "plexToken": "Token do Plex",
     "testConnection": "Testar Conexão",
+    "test": "Testar",
     "connectionSuccess": "Conexão bem-sucedida!",
     "connectionFailed": "Falha na conexão",
     "mediaRoots": "Pastas das bibliotecas",

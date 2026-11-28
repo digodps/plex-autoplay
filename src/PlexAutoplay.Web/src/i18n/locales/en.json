@@ -96,6 +96,7 @@
     "plexUrl": "Plex URL",
     "plexToken": "Plex Token",
     "testConnection": "Test Connection",
+    "test": "Test",
     "connectionSuccess": "Connection successful!",
     "connectionFailed": "Connection failed",
     "mediaRoots": "Library Folders",
