@@ -81,7 +81,10 @@
     "lastSync": "Last sync",
     "noLibraries": "No libraries found",
     "connectPlex": "Connect to Plex in settings",
-    "seriesCount": "series"
+    "seriesCount": "series",
+    "searchSeries": "Search series...",
+    "noSeriesFound": "No series found",
+    "tryDifferentSearch": "Try a different search"
   },
   
   "settings": {

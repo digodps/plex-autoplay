@@ -12,10 +12,11 @@ const props = withDefaults(defineProps<Props>(), {
 
 <template>
   <div
-    class="card"
+    class="card transition-colors duration-150"
     :class="{
       'p-6': padded,
-      'hover:shadow-md transition-shadow cursor-pointer': hover,
+      'hover:bg-[var(--color-bg-tertiary)] cursor-pointer': hover,
+      'hover:shadow-md transition-shadow': hover,
     }"
   >
     <slot />

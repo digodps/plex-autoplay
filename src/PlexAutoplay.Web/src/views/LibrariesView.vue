@@ -5,6 +5,7 @@ import { api } from '@/composables/useApi'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/Icon.vue'
 import Card from '@/components/Card.vue'
+import SeriesModal from '@/components/SeriesModal.vue'
 
 const toast = useToast()
 const { t } = useI18n()
@@ -12,6 +13,8 @@ const { t } = useI18n()
 const libraries = ref<any[]>([])
 const loading = ref(true)
 const scanning = ref<Record<string, boolean>>({})
+const selectedLibrary = ref<any>(null)
+const modalOpen = ref(false)
 
 async function loadLibraries() {
   loading.value = true
@@ -41,6 +44,11 @@ async function scanLibrary(libraryKey: string) {
   } finally {
     scanning.value[libraryKey] = false
   }
+}
+
+function openLibrary(lib: any) {
+  selectedLibrary.value = lib
+  modalOpen.value = true
 }
 
 function formatDate(dateString: string | null) {
@@ -77,8 +85,10 @@ onMounted(() => {
         v-for="lib in libraries"
         :key="lib.key"
         class="p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4"
+        hover
+        @click="openLibrary(lib)"
       >
-        <div class="flex items-center gap-4 flex-1 min-w-0">
+        <div class="flex items-center gap-4 flex-1 min-w-0 cursor-pointer">
           <div class="w-12 h-12 rounded-lg bg-accent/10 flex items-center justify-center flex-shrink-0">
             <Icon name="Tv" :size="24" class="text-accent" />
           </div>
@@ -94,7 +104,7 @@ onMounted(() => {
           <span class="badge badge-neutral">{{ t('libraries.lastScan') }}: {{ formatDate(lib.lastScan) }}</span>
           <button
             class="btn btn-secondary"
-            @click="scanLibrary(lib.key)"
+            @click.stop="scanLibrary(lib.key)"
             :disabled="scanning[lib.key]"
           >
             <span v-if="scanning[lib.key]" class="flex items-center gap-2">
@@ -109,5 +119,11 @@ onMounted(() => {
         </div>
       </Card>
     </div>
+
+    <SeriesModal
+      :library="selectedLibrary"
+      :open="modalOpen"
+      @close="modalOpen = false"
+    />
   </div>
 </template>

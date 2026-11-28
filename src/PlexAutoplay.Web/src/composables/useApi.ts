@@ -88,6 +88,11 @@ export const api = {
     identity: (plexUrl: string, plexToken: string) => useApi().post('/api/plex/identity', { plexUrl, plexToken }),
   },
 
+  series: {
+    list: (sectionKey: string, params?: { page?: number; pageSize?: number; query?: string }) =>
+      useApi().get(`/api/series/${sectionKey}`, params),
+  },
+
   sessions: {
     list: () => useApi().get('/api/sessions/skip-status'),
   },
