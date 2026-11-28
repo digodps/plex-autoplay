@@ -59,7 +59,7 @@ async function logout() {
       <div class="flex items-center justify-between h-14">
         <!-- Logo -->
         <router-link to="/" class="flex items-center gap-2 text-text-primary hover:opacity-80 transition-opacity">
-          <Icon name="PlayCircle" :size="28" class="text-accent" />
+          <Icon name="PlayCircle" :size="28" />
           <span class="font-semibold text-lg hidden sm:block">{{ t('app.name') }}</span>
         </router-link>
 
