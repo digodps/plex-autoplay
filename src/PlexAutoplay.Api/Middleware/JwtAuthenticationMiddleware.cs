@@ -42,7 +42,7 @@ public class JwtAuthenticationMiddleware
         }
 
         // Allow health check
-        if (path is "/health")
+        if (path is "/health" or "/api/health")
         {
             await _next(context);
             return;
@@ -71,6 +71,13 @@ public class JwtAuthenticationMiddleware
 
         // Allow job status polling (no auth required for own job status)
         if (path.StartsWith("/api/sync/jobs/") && context.Request.Method == "GET")
+        {
+            await _next(context);
+            return;
+        }
+
+        // Allow trace endpoints (real-time sync progress)
+        if (path.StartsWith("/api/sync/trace/") && context.Request.Method == "GET")
         {
             await _next(context);
             return;

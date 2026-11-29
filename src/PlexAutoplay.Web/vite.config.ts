@@ -32,7 +32,7 @@ export default defineConfig({
     port: parseInt(process.env.WEB_PORT || '5173'),
     proxy: {
       '/api': {
-        target: `http://localhost:${process.env.API_PORT || '8081'}`,
+        target: 'http://127.0.0.1:8080',
         changeOrigin: true,
       },
     },

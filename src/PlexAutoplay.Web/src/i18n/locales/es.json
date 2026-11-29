@@ -6,6 +6,7 @@
   "nav": {
     "dashboard": "Panel",
     "libraries": "Bibliotecas",
+    "trace": "Trace",
     "logs": "Logs",
     "settings": "Configurações"
   },

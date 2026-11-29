@@ -1,5 +1,12 @@
 namespace PlexAutoplay.Application.UseCases;
 
+public enum LoginResult
+{
+    Success,
+    InvalidPassword,
+    NotConfigured
+}
+
 public class LoginUseCase
 {
     private readonly ITokenService _tokenService;
@@ -13,14 +20,20 @@ public class LoginUseCase
         _hasher = hasher;
     }
 
-    public async Task<(bool Success, string? Token)> TryGenerateAsync(string password)
+    public async Task<(LoginResult Result, string? Token)> TryGenerateAsync(string password)
     {
+        var isConfigured = await _credentials.IsConfiguredAsync();
+        if (!isConfigured)
+        {
+            return (LoginResult.NotConfigured, null);
+        }
+
         var hash = await _credentials.GetHashAsync();
         if (hash is null || !_hasher.Verify(password, hash))
         {
-            return (false, null);
+            return (LoginResult.InvalidPassword, null);
         }
 
-        return (true, _tokenService.GenerateToken());
+        return (LoginResult.Success, _tokenService.GenerateToken());
     }
 }

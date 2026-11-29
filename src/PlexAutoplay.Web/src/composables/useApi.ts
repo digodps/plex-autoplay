@@ -38,8 +38,10 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<R
     headers,
   })
 
-  if (response.status === 401) {
-    authStore.setRedirectPath(router.currentRoute.value.fullPath)
+  // Skip 401 redirect for login endpoint - let caller handle it
+  if (response.status === 401 && !path.includes('/api/auth/login')) {
+    const currentPath = router.currentRoute?.value?.fullPath || '/'
+    authStore.setRedirectPath(currentPath)
     authStore.logout()
     await router.push({ name: 'login' })
     return response
@@ -127,6 +129,12 @@ export const api = {
 
   images: {
     proxy: (path: string) => `${API_BASE}/api/images/${path}`,
+  },
+
+  sync: {
+    run: (scope: string) => useApi().post('/api/sync/run', { scope }),
+    traceActive: () => useApi().get('/api/sync/trace/active'),
+    trace: (jobId: string) => useApi().get(`/api/sync/trace/${jobId}`),
   },
 
   filesystem: {

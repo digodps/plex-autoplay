@@ -66,6 +66,12 @@ const router = createRouter({
           props: (route: RouteLocationNormalizedGeneric) => ({ libraryKey: route.params.libraryKey, seriesKey: route.params.seriesKey, seriesTitle: route.query.seriesTitle, libraryTitle: route.query.libraryTitle }),
           meta: { title: (route: RouteLocationNormalizedGeneric) => route.query.seriesTitle ? 'series.markersTitle' : 'nav.libraries' },
         },
+        {
+          path: 'trace',
+          name: 'trace',
+          component: () => import('@/views/TraceView.vue'),
+          meta: { title: 'nav.trace' },
+        },
       ],
     },
     // Catch-all redirect
@@ -89,8 +95,11 @@ router.beforeEach(async (to, from, next) => {
   const requiresAuth = to.matched.some(record => record.meta.requiresAuth)
 
   if (isPublic) {
-    // If already authenticated, redirect to dashboard
+    // If already authenticated, check setup status before allowing login page
     if (authStore.isAuthenticated && to.name === 'login') {
+      if (!authStore.isSetupComplete) {
+        return next({ name: 'setup' })
+      }
       return next({ name: 'dashboard' })
     }
     return next()

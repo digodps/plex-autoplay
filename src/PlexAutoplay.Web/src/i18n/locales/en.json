@@ -6,6 +6,7 @@
   "nav": {
     "dashboard": "Dashboard",
     "libraries": "Libraries",
+    "trace": "Trace",
     "logs": "Logs",
     "settings": "Settings"
   },

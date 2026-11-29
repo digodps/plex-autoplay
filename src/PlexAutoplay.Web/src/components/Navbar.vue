@@ -22,6 +22,7 @@ const scrolled = ref(false)
 const navSections = [
   { path: '/', label: 'nav.dashboard', icon: 'LayoutDashboard' },
   { path: '/libraries', label: 'nav.libraries', icon: 'Database' },
+  { path: '/trace', label: 'nav.trace', icon: 'Activity' },
   { path: '/logs', label: 'nav.logs', icon: 'FileText' },
   { path: '/settings', label: 'nav.settings', icon: 'Settings' },
 ] as const

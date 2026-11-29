@@ -61,6 +61,33 @@ public sealed class SqliteScanJobRepository : IScanJobRepository
         return row != null ? MapJob(row) : null;
     }
 
+    public async Task<ScanJob?> GetActiveOrLatestAsync()
+    {
+        const string sql = """
+            SELECT * FROM ScanJob
+            WHERE Status IN ('running', 'queued')
+            ORDER BY CASE WHEN Status = 'running' THEN 0 ELSE 1 END,
+                     CASE WHEN Trigger = 'manual' THEN 0 ELSE 1 END,
+                     CreatedAt DESC
+            LIMIT 1
+            """;
+
+        await using var conn = CreateConnection();
+        await conn.OpenAsync();
+        var row = await conn.QueryFirstOrDefaultAsync(sql);
+        if (row != null) return MapJob(row);
+
+        // Fallback: latest non-completed job
+        const string fallbackSql = """
+            SELECT * FROM ScanJob
+            WHERE Status NOT IN ('completed', 'failed', 'cancelled', 'interrupted')
+            ORDER BY UpdatedAt DESC
+            LIMIT 1
+            """;
+        var fallbackRow = await conn.QueryFirstOrDefaultAsync(fallbackSql);
+        return fallbackRow != null ? MapJob(fallbackRow) : null;
+    }
+
     public async Task<List<ScanJob>> GetHistoryAsync(int page = 1, int pageSize = 100)
     {
         var offset = (page - 1) * pageSize;

@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useI18n } from 'vue-i18n'
+import { useApi } from '@/composables/useApi'
 import Icon from '@/components/Icon.vue'
 import PasswordInput from '@/components/PasswordInput.vue'
 
@@ -14,6 +15,16 @@ const password = ref('')
 const loading = ref(false)
 const error = ref('')
 
+// Check setup status on mount - redirect to setup if not configured
+onMounted(async () => {
+  if (authStore.isAuthenticated) {
+    await authStore.checkAuth()
+    if (!authStore.isSetupComplete) {
+      await router.push({ name: 'setup' })
+    }
+  }
+})
+
 async function handleSubmit() {
   if (!password.value.trim()) {
     error.value = t('auth.passwordTooShort', { min: 1 })
@@ -23,14 +34,36 @@ async function handleSubmit() {
   loading.value = true
   error.value = ''
 
-  const success = await authStore.login(password.value)
-  if (success) {
+  try {
+    const response = await useApi().post('/api/auth/login', { password: password.value })
+    if (!response.ok) {
+      if (response.status === 409) {
+        // Setup not complete - redirect to setup
+        await router.push({ name: 'setup' })
+        return
+      }
+      if (response.status === 401) {
+        // Invalid password
+        const err = await response.json()
+        error.value = err.message || t('auth.invalidCredentials')
+        return
+      }
+      error.value = t('auth.invalidCredentials')
+      return
+    }
+    
+    const data = await response.json()
+    authStore.setToken(data.token)
+    authStore.setUser({ id: 'admin' })
+    authStore.setSetupComplete(true)
+    
     const redirect = authStore.consumeRedirectPath()
     await router.push(redirect || '/')
-  } else {
-    error.value = authStore.error || t('auth.invalidCredentials')
+  } catch (e) {
+    error.value = t('auth.invalidCredentials')
+  } finally {
+    loading.value = false
   }
-  loading.value = false
 }
 </script>
 

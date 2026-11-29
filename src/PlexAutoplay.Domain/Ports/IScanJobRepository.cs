@@ -30,6 +30,9 @@ public interface IScanJobRepository
     /// <summary>Obtém job por ID.</summary>
     Task<ScanJob?> GetByIdAsync(string jobId);
 
+    /// <summary>Obtém job ativo (running/queued) ou o mais recente não finalizado.</summary>
+    Task<ScanJob?> GetActiveOrLatestAsync();
+
     /// <summary>Atualiza campos de trace do job (fire-and-forget otimizado).</summary>
     Task UpdateTraceAsync(string jobId, string step, string? libraryKey = null, string? libraryTitle = null,
         string? seriesKey = null, string? seriesTitle = null,

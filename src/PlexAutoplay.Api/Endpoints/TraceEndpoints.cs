@@ -11,6 +11,44 @@ public static class TraceEndpoints
 {
     public static void MapTraceEndpoints(this IEndpointRouteBuilder app)
     {
+        // Job ativo ou mais recente
+        app.MapGet("/api/sync/trace/active", async (
+            [FromServices] IScanJobRepository scanJobs) =>
+        {
+            var job = await scanJobs.GetActiveOrLatestAsync();
+            if (job == null)
+            {
+                return Results.NotFound(new { error = "No active or recent job found" });
+            }
+
+            var trace = new
+            {
+                jobId = job.JobId,
+                status = job.Status,
+                currentStep = job.CurrentStep,
+                currentLibraryKey = job.CurrentLibraryKey,
+                currentLibraryTitle = job.CurrentLibraryTitle,
+                currentSeriesKey = job.CurrentSeriesKey,
+                currentSeriesTitle = job.CurrentSeriesTitle,
+                currentEpisodeKey = job.CurrentEpisodeKey,
+                currentEpisodeTitle = job.CurrentEpisodeTitle,
+                currentSeasonNumber = job.CurrentSeasonNumber,
+                currentEpisodeNumber = job.CurrentEpisodeNumber,
+                stepStartedAt = job.StepStartedAt?.ToString("o"),
+                currentMarkerStatus = job.CurrentMarkerStatus,
+                currentMarkerDetails = job.CurrentMarkerDetails,
+                currentMarkerError = job.CurrentMarkerError,
+                processed = job.Processed,
+                skipped = job.Skipped,
+                errors = job.Errors,
+                startedAt = job.CreatedAt.ToString("o"),
+                updatedAt = job.UpdatedAt.ToString("o"),
+                durationSeconds = job.DurationSeconds
+            };
+
+            return Results.Json(trace);
+        }).AllowAnonymous();
+
         // Snapshot atual do trace
         app.MapGet("/api/sync/trace/{jobId}", async (
             string jobId,
@@ -48,7 +86,7 @@ public static class TraceEndpoints
             };
 
             return Results.Json(trace);
-        });
+        }).AllowAnonymous();
 
         // Streaming de trace via Server-Sent Events (SSE)
         app.MapGet("/api/sync/trace/{jobId}/stream", async (HttpContext context) =>
@@ -117,7 +155,7 @@ public static class TraceEndpoints
                     break;
                 }
             }
-        });
+        }).AllowAnonymous();
     }
 
     private static async Task SendTraceEvent(HttpContext context, ScanJob job, CancellationToken ct)

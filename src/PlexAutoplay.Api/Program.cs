@@ -115,6 +115,11 @@ app.MapGet("/health", () => Results.Ok(new { status = "healthy", timestamp = Dat
     .WithTags("Health")
     .AllowAnonymous();
 
+app.MapGet("/api/health", () => Results.Ok(new { status = "healthy", timestamp = DateTime.UtcNow }))
+    .WithName("HealthCheckApi")
+    .WithTags("Health")
+    .AllowAnonymous();
+
 // SPA fallback (for production - serves index.html for non-API routes)
 app.MapFallbackToFile("index.html").AllowAnonymous();
 

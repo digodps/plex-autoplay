@@ -115,25 +115,35 @@ public static class AuthEndpoints
             [FromServices] LoginUseCase loginUseCase,
             [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] LoginRequest? request)
         {
-            var (success, token) = await loginUseCase.TryGenerateAsync(request?.Password ?? "");
-            if (!success)
+            var (result, token) = await loginUseCase.TryGenerateAsync(request?.Password ?? "");
+
+            if (result == LoginResult.Success)
             {
-                return Results.Unauthorized();
+                var cookieOptions = new CookieOptions
+                {
+                    HttpOnly = false,
+                    Secure = false,
+                    SameSite = SameSiteMode.Lax,
+                    Path = "/",
+                    IsEssential = true,
+                    MaxAge = TimeSpan.FromMinutes(30)
+                };
+                context.Response.Cookies.Delete("auth_token", cookieOptions);
+                context.Response.Cookies.Append("auth_token", token!, cookieOptions);
+                return Results.Ok(new { success = true, token });
             }
 
-            var cookieOptions = new CookieOptions
+            if (result == LoginResult.InvalidPassword)
             {
-                HttpOnly = false,
-                Secure = false,
-                SameSite = SameSiteMode.Lax,
-                Path = "/",
-                IsEssential = true,
-                MaxAge = TimeSpan.FromMinutes(30)
-            };
-            context.Response.Cookies.Delete("auth_token", cookieOptions);
-            context.Response.Cookies.Append("auth_token", token!, cookieOptions);
+                return Results.Json(new { message = "Senha incorreta" }, statusCode: StatusCodes.Status401Unauthorized);
+            }
 
-            return Results.Ok(new { success = true, token });
+            if (result == LoginResult.NotConfigured)
+            {
+                return Results.Json(new { message = "Configuração inicial não concluída" }, statusCode: StatusCodes.Status409Conflict);
+            }
+
+            return Results.Unauthorized();
         }
     }
 }

@@ -50,10 +50,10 @@ public class SynchronizationBackgroundService : BackgroundService
             _logger.LogWarning(ex, "Falha ao marcar jobs travados no startup");
         }
 
-        // Initial delay before first sync cycle
+        // Small initial delay to let services stabilize
         try
         {
-            await Task.Delay(TimeSpan.FromMinutes(1), stoppingToken);
+            await Task.Delay(TimeSpan.FromSeconds(5), stoppingToken);
         }
         catch (OperationCanceledException)
         {
@@ -69,7 +69,7 @@ public class SynchronizationBackgroundService : BackgroundService
                 continue; // Job processado, volta pro loop pra checar se há mais
             }
 
-            // 2. Nenhum job na fila → espera intervalo configurado
+            // 2. Nenhum job na fila → espera intervalo configurado, mas checa fila a cada 10s
             int intervalMinutes = 5;
             using (var scope = _serviceProvider.CreateScope())
             {
@@ -79,13 +79,25 @@ public class SynchronizationBackgroundService : BackgroundService
             }
 
             _logger.LogInformation("Aguardando {IntervalMinutes} min até próximo ciclo de sincronização", intervalMinutes);
-            try
+            var intervalEnd = DateTime.UtcNow.AddMinutes(intervalMinutes);
+            while (DateTime.UtcNow < intervalEnd && !stoppingToken.IsCancellationRequested)
             {
-                await Task.Delay(TimeSpan.FromMinutes(intervalMinutes), stoppingToken);
-            }
-            catch (OperationCanceledException)
-            {
-                break;
+                try
+                {
+                    await Task.Delay(TimeSpan.FromSeconds(10), stoppingToken);
+                }
+                catch (OperationCanceledException)
+                {
+                    break;
+                }
+
+                // Checa fila durante o intervalo para processar jobs manuais imediatamente
+                var queuedDuringInterval = await TryProcessQueuedJobAsync(stoppingToken);
+                if (queuedDuringInterval)
+                {
+                    // Job processado, reseta o timer do intervalo
+                    intervalEnd = DateTime.UtcNow.AddMinutes(intervalMinutes);
+                }
             }
 
             if (stoppingToken.IsCancellationRequested)
@@ -158,8 +170,8 @@ public class SynchronizationBackgroundService : BackgroundService
         try
         {
             using var scope = _serviceProvider.CreateScope();
-            var syncUseCase = scope.ServiceProvider.GetRequiredService<SynchronizationUseCase>();
-            await syncUseCase.RunAsync(jobId, stoppingToken);
+            var syncUseCase = scope.ServiceProvider.GetRequiredService<UnifiedSyncUseCase>();
+            await syncUseCase.RunAsync(stoppingToken, jobId);
 
             SyncCounter.Add(1, new KeyValuePair<string, object?>("status", "success"));
         }

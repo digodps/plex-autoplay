@@ -8,7 +8,6 @@ import { useI18n } from 'vue-i18n'
 import { useSyncStatus } from '@/composables/useSyncStatus'
 import Icon from '@/components/Icon.vue'
 import Card from '@/components/Card.vue'
-import SyncButton from '@/components/SyncButton.vue'
 
 const router = useRouter()
 const authStore = useAuthStore()
@@ -141,22 +140,6 @@ async function scanLibraries() {
   }
 }
 
-async function syncPlex() {
-  toast.info(t('toast.syncStarted'))
-  try {
-    // Single synchronous sync: libraries → episodes → markers
-    const response = await api.markers.sync('All')
-    if (response.ok) {
-      toast.success(t('toast.syncCompleted'))
-      await loadDashboard()
-      await refreshSyncStatus()
-    } else {
-      toast.error(t('toast.syncFailed'))
-    }
-  } catch {
-    toast.error(t('toast.syncFailed'))
-  }
-}
 </script>
 
 <template>
@@ -251,15 +234,6 @@ async function syncPlex() {
             >
               {{ t(`dashboard.status.${lastProcessing.status}`) }}
             </span>
-            <SyncButton
-            :action="syncPlex"
-            icon="RotateCcw"
-            label=""
-            variant="secondary"
-            size="sm"
-            :title="t('dashboard.syncAll')"
-            test-id="sync-btn"
-          />
           </div>
         </div>
         <div v-if="lastProcessing" class="text-sm text-text-secondary">
