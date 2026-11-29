@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, onMounted, onUnmounted, computed } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { useToast } from '@/composables/useToast'
 import { api } from '@/composables/useApi'
@@ -36,6 +36,42 @@ function getMarkerBadgeClass(status: string): string {
     none: 'badge-ghost',
   }
   return classes[status] || 'badge-ghost'
+}
+
+function parseMarkerDetails(details: string | undefined): { markerType: string; introStartMs: number | null; introEndMs: number | null; creditsStartMs: number | null; creditsEndMs: number | null } | null {
+  if (!details) return null
+  // Aceita string JSON ou objeto já parseado (caso o backend envie direto)
+  if (typeof details === 'object') return details as any
+  try {
+    return JSON.parse(details)
+  } catch {
+    console.warn('Falha ao parsear markerDetails:', details)
+    return null
+  }
+}
+
+const markerDetails = computed(() => parseMarkerDetails(trace.value?.currentMarkerDetails))
+const parseFailed = computed(() => trace.value?.currentMarkerDetails && !markerDetails.value)
+
+const hasIntro = computed(() => markerDetails.value && markerDetails.value.introStartMs !== null && markerDetails.value.introEndMs !== null)
+const hasCredits = computed(() => markerDetails.value && markerDetails.value.creditsStartMs !== null && markerDetails.value.creditsEndMs !== null)
+const creditsDuration = computed(() => hasCredits.value ? markerDetails.value!.creditsEndMs! - markerDetails.value!.creditsStartMs! : 0)
+const introDuration = computed(() => hasIntro.value ? markerDetails.value!.introEndMs! - markerDetails.value!.introStartMs! : 0)
+
+function formatMs(ms: number): string {
+  const seconds = Math.floor(ms / 1000)
+  const mins = Math.floor(seconds / 60)
+  const secs = seconds % 60
+  return `${mins}:${secs.toString().padStart(2, '0')}`
+}
+
+function formatDurationMs(ms: number): string {
+  if (ms < 1000) return `${ms}ms`
+  const seconds = ms / 1000
+  if (seconds < 60) return `${seconds.toFixed(1)}s`
+  const mins = Math.floor(seconds / 60)
+  const secs = (seconds % 60).toFixed(1)
+  return `${mins}m ${secs}s`
 }
 
 async function startSync() {
@@ -177,6 +213,56 @@ onUnmounted(() => {
               {{ trace.currentEpisodeTitle || '--' }}
             </p>
           </div>
+          
+          <!-- Individual Markers -->
+          <div v-if="markerDetails" class="space-y-3 pt-2 border-t border-border">
+            <div v-if="hasIntro" class="p-3 bg-success/10 border border-success/30 rounded-lg">
+              <div class="flex items-center justify-between mb-1">
+                <span class="badge badge-success">Intro</span>
+                <span class="text-xs text-text-muted">{{ markerDetails.markerType }}</span>
+              </div>
+              <div class="grid grid-cols-3 gap-2 text-sm">
+                <div>
+                  <p class="text-xs text-text-muted">Início</p>
+                  <p class="font-mono text-text-primary">{{ formatMs(markerDetails.introStartMs!) }}</p>
+                </div>
+                <div>
+                  <p class="text-xs text-text-muted">Fim</p>
+                  <p class="font-mono text-text-primary">{{ formatMs(markerDetails.introEndMs!) }}</p>
+                </div>
+                <div>
+                  <p class="text-xs text-text-muted">Duração</p>
+                  <p class="font-mono text-text-primary">{{ formatDurationMs(introDuration) }}</p>
+                </div>
+              </div>
+            </div>
+            
+            <div v-if="hasCredits" class="p-3 bg-info/10 border border-info/30 rounded-lg">
+              <div class="flex items-center justify-between mb-1">
+                <span class="badge badge-info">Créditos</span>
+                <span class="text-xs text-text-muted">{{ markerDetails.markerType }}</span>
+              </div>
+              <div class="grid grid-cols-3 gap-2 text-sm">
+                <div>
+                  <p class="text-xs text-text-muted">Início</p>
+                  <p class="font-mono text-text-primary">{{ formatMs(markerDetails.creditsStartMs!) }}</p>
+                </div>
+                <div>
+                  <p class="text-xs text-text-muted">Fim</p>
+                  <p class="font-mono text-text-primary">{{ formatMs(markerDetails.creditsEndMs!) }}</p>
+                </div>
+                <div>
+                  <p class="text-xs text-text-muted">Duração</p>
+                  <p class="font-mono text-text-primary">{{ formatDurationMs(creditsDuration) }}</p>
+                </div>
+              </div>
+            </div>
+            
+            <div v-if="!hasIntro && !hasCredits" class="p-3 bg-bg-tertiary rounded-lg text-center text-text-muted text-sm">
+              Nenhum marcador detectado ({{ markerDetails.markerType || 'none' }})
+            </div>
+          </div>
+          
           <div class="flex items-center justify-between">
             <div>
               <p class="text-xs text-text-muted">Status do Marcador:</p>
@@ -184,9 +270,14 @@ onUnmounted(() => {
                 {{ trace.currentMarkerStatus || 'none' }}
               </span>
             </div>
-            <div v-if="trace.currentMarkerDetails" class="text-right">
-              <p class="text-xs text-text-muted">Detalhes:</p>
+            <!-- Detalhes brutos só se parse falhou E não for status "detected" -->
+            <div v-if="parseFailed && trace.currentMarkerStatus !== 'detected'" class="text-right">
+              <p class="text-xs text-text-muted">Detalhes brutos (parse falhou):</p>
               <p class="text-sm font-mono text-text-primary">{{ trace.currentMarkerDetails }}</p>
+            </div>
+            <!-- Parse falhou mas status é detected -> aviso amigável -->
+            <div v-if="parseFailed && trace.currentMarkerStatus === 'detected'" class="text-right text-warning text-xs">
+              Falha ao parsear detalhes do marcador detectado
             </div>
           </div>
           <div v-if="trace.currentMarkerError" class="p-2 bg-error/10 text-error text-xs rounded">
