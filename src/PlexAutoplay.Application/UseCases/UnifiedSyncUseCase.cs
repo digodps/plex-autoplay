@@ -181,7 +181,7 @@ public sealed class UnifiedSyncUseCase
                     }
 
                     // Obtém episódios do Plex para esta série
-                    var episodesResult = await _plexClient.GetEpisodesAsync(plexSerie.RatingKey);
+                    var episodesResult = await _plexClient.GetSeriesEpisodesAsync(plexSerie.RatingKey);
                     if (episodesResult.Failed)
                     {
                         episodesErrors++;
@@ -240,6 +240,33 @@ public sealed class UnifiedSyncUseCase
                                 {
                                     markersDetected++;
                                 }
+
+                                // Trace individual markers (intro/credits)
+                                if (detectionResult.IntroStartMs.HasValue && detectionResult.IntroEndMs.HasValue)
+                                {
+                                    _scanJobs.UpdateTrace(jobId, "markers:intro",
+                                        lib.Key, lib.Title,
+                                        plexSerie.RatingKey, plexSerie.Title,
+                                        plexEp.RatingKey, plexEp.Title,
+                                        plexEp.ParentIndex, plexEp.Index,
+                                        "detected",
+                                        $"intro: {detectionResult.IntroStartMs}ms - {detectionResult.IntroEndMs}ms",
+                                        null);
+                                    Log(jobId, "info", $"[EP {plexEp.RatingKey}] 🎬 INTRO: {detectionResult.IntroStartMs}ms - {detectionResult.IntroEndMs}ms");
+                                }
+                                if (detectionResult.CreditsStartMs.HasValue && detectionResult.CreditsEndMs.HasValue)
+                                {
+                                    _scanJobs.UpdateTrace(jobId, "markers:credits",
+                                        lib.Key, lib.Title,
+                                        plexSerie.RatingKey, plexSerie.Title,
+                                        plexEp.RatingKey, plexEp.Title,
+                                        plexEp.ParentIndex, plexEp.Index,
+                                        "detected",
+                                        $"credits: {detectionResult.CreditsStartMs}ms - {detectionResult.CreditsEndMs}ms",
+                                        null);
+                                    Log(jobId, "info", $"[EP {plexEp.RatingKey}] 🎬 CREDITS: {detectionResult.CreditsStartMs}ms - {detectionResult.CreditsEndMs}ms");
+                                }
+
                                 _scanJobs.UpdateTrace(jobId, "markers:episode",
                                     lib.Key, lib.Title,
                                     plexSerie.RatingKey, plexSerie.Title,
