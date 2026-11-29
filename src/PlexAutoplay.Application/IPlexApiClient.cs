@@ -61,9 +61,11 @@ public record PlexEpisodeDto(string RatingKey, string Title, int ParentIndex, in
 public record PlexSeriesPage(
     IReadOnlyList<PlexSeriesDto> Items,
     int TotalSize,
-    bool Failed = false)
+    bool Failed = false,
+    string? ErrorMessage = null)
 {
     public static readonly PlexSeriesPage Empty = new([], 0);
+    public static PlexSeriesPage FailedResult(string errorMessage) => new([], 0, true, errorMessage);
 }
 
 /// <summary>

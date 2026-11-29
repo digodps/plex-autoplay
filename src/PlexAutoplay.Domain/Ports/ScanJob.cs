@@ -20,5 +20,6 @@ public class ScanJob
     public string? ErrorMessage { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
+    public long DurationSeconds { get; set; }
     public List<ScanLogEntry> Logs { get; } = [];
 }

@@ -43,7 +43,7 @@ public partial class PlexApiClient
                 activity?.SetTag("http.status_code", (int)response.StatusCode);
                 activity?.SetTag("error", true);
                 _logger.LogWarning("Plex API returned {StatusCode} for GetSeries", (int)response.StatusCode);
-                return new PlexSeriesPage([], 0, Failed: true);
+                return PlexSeriesPage.FailedResult($"Plex API retornou status {(int)response.StatusCode} ao buscar séries da biblioteca {sectionKey}");
             }
 
             activity?.SetTag("http.status_code", (int)response.StatusCode);

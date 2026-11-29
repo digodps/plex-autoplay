@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using PlexAutoplay.Application;
 using PlexAutoplay.Application.UseCases;
@@ -33,10 +34,15 @@ public sealed class EpisodeMarkerSyncUseCase
     /// <returns>Contagens: processed, skipped, errors.</returns>
     public async Task<MarkerSyncResult> RunAsync(CancellationToken ct)
     {
+        var overallStopwatch = Stopwatch.StartNew();
+        _logger.LogInformation("═══ INÍCIO MARCADORES ═══");
+
         var librariesResult = await _plexClient.GetLibrariesAsync();
         if (librariesResult.Failed)
         {
             _logger.LogWarning("Falha ao buscar bibliotecas do Plex (marcadores): {ErrorMessage}", librariesResult.ErrorMessage);
+            overallStopwatch.Stop();
+            _logger.LogInformation("═══ FIM MARCADORES (FALHA) - {Duration} ═══", FormatDuration(overallStopwatch.Elapsed));
             return MarkerSyncResult.Fail(librariesResult.ErrorMessage ?? "Falha ao buscar bibliotecas do Plex");
         }
 
@@ -47,9 +53,12 @@ public sealed class EpisodeMarkerSyncUseCase
         int skipped = 0;
         int errors = 0;
 
+        _logger.LogInformation("Encontradas {Count} bibliotecas de séries para varredura de marcadores", seriesLibraries.Count);
+
         foreach (var lib in seriesLibraries)
         {
             ct.ThrowIfCancellationRequested();
+            var libStopwatch = Stopwatch.StartNew();
 
             try
             {
@@ -57,10 +66,15 @@ public sealed class EpisodeMarkerSyncUseCase
                 if (episodesResult.Failed)
                 {
                     errors++;
-                    _logger.LogWarning("Falha ao buscar episódios da biblioteca {LibKey}: {ErrorMessage}", lib.Key, episodesResult.ErrorMessage);
+                    _logger.LogWarning("  [BIBLIOTECA {LibKey}] Falha ao buscar episódios: {ErrorMessage} - {Duration}", 
+                        lib.Key, episodesResult.ErrorMessage, FormatDuration(libStopwatch.Elapsed));
                     continue;
                 }
 
+                _logger.LogInformation("  [BIBLIOTECA {LibKey}] \"{LibTitle}\" - {EpisodeCount} episódios encontrados - {Duration}", 
+                    lib.Key, lib.Title, episodesResult.Episodes.Count, FormatDuration(libStopwatch.Elapsed));
+
+                var episodeStopwatch = Stopwatch.StartNew();
                 var seeds = episodesResult.Episodes.Select(e => new EpisodeSeed(
                     e.RatingKey,
                     e.ParentRatingKey,
@@ -69,20 +83,38 @@ public sealed class EpisodeMarkerSyncUseCase
                     e.Title,
                     e.FilePath));
                 var summary = await _libraryScan.ScanLibraryAsync(seeds, settings.MediaRoots, origin: "detected");
+                episodeStopwatch.Stop();
 
                 processed += summary.Processed;
                 skipped += summary.Skipped;
+
+                _logger.LogInformation("  [BIBLIOTECA {LibKey}] Concluída: processados={Processed} pulados={Skipped} - {Duration}", 
+                    lib.Key, summary.Processed, summary.Skipped, FormatDuration(episodeStopwatch.Elapsed));
+                _logger.LogInformation("  [BIBLIOTECA {LibKey}] Total - {Duration}", lib.Key, FormatDuration(libStopwatch.Elapsed));
             }
             catch (Exception ex)
             {
-                _logger.LogWarning(ex, "Erro ao escanear biblioteca {LibKey}", lib.Key);
                 errors++;
+                _logger.LogWarning(ex, "  [BIBLIOTECA {LibKey}] Erro ao escanear - {Duration}", lib.Key, FormatDuration(libStopwatch.Elapsed));
             }
         }
 
-        _logger.LogInformation("Varredura de marcadores concluída: {Processed} processados, {Skipped} pulados, {Errors} erros", processed, skipped, errors);
+        overallStopwatch.Stop();
+        _logger.LogInformation("Varredura de marcadores concluída: {Processed} processados, {Skipped} pulados, {Errors} erros - Duração total: {TotalDuration}", processed, skipped, errors, FormatDuration(overallStopwatch.Elapsed));
+        _logger.LogInformation("═══ FIM MARCADORES - {Duration} ═══", FormatDuration(overallStopwatch.Elapsed));
 
         return MarkerSyncResult.Ok(processed, skipped, errors);
+    }
+
+    private static string FormatDuration(TimeSpan ts)
+    {
+        if (ts.TotalSeconds < 1)
+            return $"{ts.TotalMilliseconds:F0}ms";
+        if (ts.TotalMinutes < 1)
+            return $"{ts.TotalSeconds:F1}s";
+        if (ts.TotalHours < 1)
+            return $"{ts.TotalMinutes:F1}min";
+        return $"{ts.TotalHours:F1}h";
     }
 }
 
