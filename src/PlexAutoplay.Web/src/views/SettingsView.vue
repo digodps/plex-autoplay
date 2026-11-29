@@ -426,17 +426,6 @@ onMounted(() => {
       </div>
     </div>
 
-    <!-- Save Button (sticky for Plex tab) -->
-    <div v-if="activeTab === 'plex'" class="fixed bottom-0 left-0 right-0 bg-bg-primary/95 backdrop-blur-sm border-t border-border-faint p-4 md:hidden">
-      <button class="btn btn-primary w-full py-3" @click="saveSettings" :disabled="saving">
-        <span v-if="saving" class="flex items-center justify-center gap-2">
-          <span class="loading-spinner" />
-          {{ t('common.loading') }}
-        </span>
-        <span v-else>{{ t('settings.save') }}</span>
-      </button>
-    </div>
-
     <!-- File Browser Modal -->
     <FileBrowserModal
       v-model="showFileBrowser"
