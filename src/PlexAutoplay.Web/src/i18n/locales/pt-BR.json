@@ -140,7 +140,21 @@
   },
   "series": {
     "description": "Navegue e gerencie as séries desta biblioteca",
-    "markersDescription": "Gerencie marcadores de abertura e encerramento desta série"
+    "markersDescription": "Gerencie marcadores de abertura e encerramento desta série",
+    "noEpisodes": "Nenhum episódio encontrado",
+    "marker": {
+      "intro": "Abertura",
+      "credits": "Créditos",
+      "existing": "Existente",
+      "new": "Novo",
+      "startLabel": "Início",
+      "endLabel": "Fim",
+      "startPlaceholder": "MM:SS",
+      "endPlaceholder": "MM:SS",
+      "saveBtn": "Salvar",
+      "save": "Salvar",
+      "delete": "Excluir"
+    }
   },
   "settings": {
     "title": "Configurações",

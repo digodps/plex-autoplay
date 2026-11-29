@@ -140,7 +140,21 @@
   },
   "series": {
     "description": "Explora y gestiona las series de esta biblioteca",
-    "markersDescription": "Gestiona marcadores de intro y outro de esta serie"
+    "markersDescription": "Gestiona marcadores de intro y outro de esta serie",
+    "noEpisodes": "No se encontraron episodios",
+    "marker": {
+      "intro": "Intro",
+      "credits": "Créditos",
+      "existing": "Existente",
+      "new": "Nuevo",
+      "startLabel": "Inicio",
+      "endLabel": "Fin",
+      "startPlaceholder": "MM:SS",
+      "endPlaceholder": "MM:SS",
+      "saveBtn": "Guardar",
+      "save": "Guardar",
+      "delete": "Eliminar"
+    }
   },
   "settings": {
     "title": "Configuración",

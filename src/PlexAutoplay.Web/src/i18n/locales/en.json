@@ -140,7 +140,21 @@
   },
   "series": {
     "description": "Browse and manage series in this library",
-    "markersDescription": "Manage intro and outro markers for this series"
+    "markersDescription": "Manage intro and outro markers for this series",
+    "noEpisodes": "No episodes found",
+    "marker": {
+      "intro": "Intro",
+      "credits": "Credits",
+      "existing": "Existing",
+      "new": "New",
+      "startLabel": "Start",
+      "endLabel": "End",
+      "startPlaceholder": "MM:SS",
+      "endPlaceholder": "MM:SS",
+      "saveBtn": "Save",
+      "save": "Save",
+      "delete": "Delete"
+    }
   },
   "settings": {
     "title": "Settings",

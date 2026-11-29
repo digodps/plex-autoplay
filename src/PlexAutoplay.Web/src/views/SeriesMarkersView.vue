@@ -171,7 +171,7 @@ watch(() => seriesKey.value, () => {
 </script>
 
 <template>
-  <div class="space-y-6">
+  <div class="space-y-4 px-3 sm:px-6 pb-8">
     <!-- Breadcrumb -->
     <Breadcrumb
       :items="[
@@ -179,13 +179,14 @@ watch(() => seriesKey.value, () => {
         { label: libraryTitle || '', to: { name: 'library-series', params: { libraryKey: libraryKey }, query: { title: libraryTitle } }, disabled: false },
         { label: seriesTitle, disabled: true }
       ]"
+      class="mb-2"
     />
 
     <!-- Header -->
-    <div class="flex items-center justify-between flex-wrap gap-4">
-      <div>
-        <h1 class="text-2xl font-bold text-text-primary">{{ seriesTitle }}</h1>
-        <p class="text-text-secondary">{{ t('series.markersDescription') }}</p>
+    <div class="flex items-center justify-between flex-wrap gap-3">
+      <div class="min-w-0">
+        <h1 class="text-xl sm:text-2xl font-bold text-text-primary truncate">{{ seriesTitle }}</h1>
+        <p class="text-sm text-text-secondary">{{ t('series.markersDescription') }}</p>
       </div>
     </div>
 
@@ -194,139 +195,153 @@ watch(() => seriesKey.value, () => {
       <span class="loading-spinner" :style="{ width: '32px', height: '32px', borderWidth: '3px' }" />
     </div>
 
-    <div v-else-if="episodes.length === 0" class="card p-12 text-center">
-      <Icon name="Film" :size="48" class="text-text-muted mx-auto mb-4" />
-      <h3 class="text-lg font-medium text-text-primary mb-2">Nenhum episódio encontrado</h3>
+    <div v-else-if="episodes.length === 0" class="card p-8 text-center">
+      <Icon name="Film" :size="40" class="text-text-muted mx-auto mb-3" />
+      <h3 class="text-base font-medium text-text-primary">{{ t('series.noEpisodes') }}</h3>
     </div>
 
-    <div v-else class="space-y-3">
+    <div v-else class="space-y-2.5">
       <Card
         v-for="ep in episodes"
         :key="ep.rating_key"
-        class="p-4"
+        :padded="false"
+        class="overflow-hidden"
         data-testid="episode-row"
       >
-        <div class="flex gap-4">
-          <!-- Episode Image -->
-          <div class="relative aspect-video w-24 sm:w-32 flex-shrink-0 rounded-lg overflow-hidden bg-[var(--color-bg-tertiary)]">
-            <img
-              v-if="ep.thumb"
-              :src="ep.thumb"
-              :alt="ep.title"
-              class="w-full h-full object-cover"
-              loading="lazy"
-            />
-            <div v-else class="w-full h-full flex items-center justify-center">
-              <Icon name="Film" :size="24" class="text-text-muted" />
-            </div>
-          </div>
-
-          <!-- Episode Info + Markers -->
-          <div class="flex-1 min-w-0 space-y-3">
-            <div class="flex items-center gap-4">
-              <div class="min-w-0 flex-1">
-                <h4 class="font-medium text-text-primary truncate">
-                  S{{ ep.season?.toString().padStart(2, '0') }}E{{ ep.episode?.toString().padStart(2, '0') }} - {{ ep.title }}
-                </h4>
-                <p class="text-sm text-text-secondary">
-                  {{ ep.duration_seconds ? (ep.duration_seconds / 60).toFixed(0) + ' min' : '' }}
-                  {{ ep.watched ? ' • Assistido' : '' }}
-                  {{ ep.watch_progress > 0 && ep.watch_progress < 100 ? ' • ' + ep.watch_progress + '%' : '' }}
-                </p>
+        <div class="p-3 sm:p-4">
+          <div class="flex gap-3 sm:gap-4">
+            <!-- Episode Image -->
+            <div class="relative aspect-video w-20 sm:w-24 flex-shrink-0 rounded-lg overflow-hidden bg-[var(--color-bg-tertiary)]">
+              <img
+                v-if="ep.thumb"
+                :src="ep.thumb"
+                :alt="ep.title"
+                class="w-full h-full object-cover"
+                loading="lazy"
+              />
+              <div v-else class="w-full h-full flex items-center justify-center">
+                <Icon name="Film" :size="20" class="text-text-muted" />
               </div>
             </div>
 
-            <!-- Markers stacked vertically -->
-            <div class="space-y-1.5">
-              <div
-                v-for="kind in ['intro', 'credits']"
-                :key="kind"
-                class="flex items-center gap-2 p-2 rounded-lg bg-[var(--color-bg-tertiary)]"
-              >
-                <Icon
-                  :name="kind === 'intro' ? 'SkipForward' : 'SkipBack'"
-                  :size="18"
-                  :class="kind === 'intro' ? 'text-info' : 'text-warning'"
-                  class="flex-shrink-0 w-5"
-                />
-                <span class="text-xs font-medium capitalize w-14 flex-shrink-0">{{ kind }}</span>
-
-                <div v-if="getMarker(ep.rating_key, kind)" class="flex-1 min-w-0">
-                  <div class="flex items-center gap-1.5">
-                    <label class="text-xs text-text-muted shrink-0">Início</label>
-                    <input
-                      type="text"
-                      :value="formatMs(getMarker(ep.rating_key, kind)!.startMs)"
-                      class="input marker-input text-center py-1 text-xs"
-                      @blur="saveMarker(ep, kind)"
-                      @input="handleInput"
-                      @keydown="handleKeydown"
-                      @paste="handlePaste"
-                      :data-testid="`marker-start-${kind}`"
-                    />
-                    <label class="text-xs text-text-muted shrink-0">Fim</label>
-                    <input
-                      type="text"
-                      :value="formatMs(getMarker(ep.rating_key, kind)!.endMs)"
-                      class="input marker-input text-center py-1 text-xs"
-                      @blur="saveMarker(ep, kind)"
-                      @input="handleInput"
-                      @keydown="handleKeydown"
-                      @paste="handlePaste"
-                      :data-testid="`marker-end-${kind}`"
-                    />
-                  </div>
+            <!-- Episode Info + Markers -->
+            <div class="flex-1 min-w-0 space-y-2.5">
+              <div class="flex items-center gap-2 sm:gap-3">
+                <div class="min-w-0 flex-1">
+                  <h4 class="font-medium text-text-primary truncate text-sm sm:text-base">
+                    S{{ ep.season?.toString().padStart(2, '0') }}E{{ ep.episode?.toString().padStart(2, '0') }} - {{ ep.title }}
+                  </h4>
+                  <p class="text-xs text-text-secondary truncate">
+                    {{ ep.duration_seconds ? (ep.duration_seconds / 60).toFixed(0) + ' min' : '' }}
+                    {{ ep.watched ? ' • Assistido' : '' }}
+                    {{ ep.watch_progress > 0 && ep.watch_progress < 100 ? ' • ' + ep.watch_progress + '%' : '' }}
+                  </p>
                 </div>
+              </div>
 
-                <div v-else class="flex-1 min-w-0">
-                  <div class="flex items-center gap-1.5">
-                    <label class="text-xs text-text-muted shrink-0">Início</label>
-                    <input
-                      type="text"
-                      placeholder="MM:SS"
-                      class="input marker-input text-center py-1 text-xs"
-                      v-model="newStartMs[ep.rating_key + '-' + kind]"
-                      @input="handleInput"
-                      @keydown="handleKeydown"
-                      @paste="handlePaste"
-                      :data-testid="`marker-start-new-${kind}`"
+              <!-- Markers stacked vertically -->
+              <div class="space-y-2">
+                <div
+                  v-for="kind in ['intro', 'credits']"
+                  :key="kind"
+                  class="rounded-lg bg-[var(--color-bg-tertiary)] p-2.5 sm:p-3"
+                >
+                  <div class="flex items-center gap-2 mb-2">
+                    <Icon
+                      :name="kind === 'intro' ? 'SkipForward' : 'SkipBack'"
+                      :size="16"
+                      :class="kind === 'intro' ? 'text-info' : 'text-warning'"
+                      class="flex-shrink-0 w-4"
                     />
-                    <label class="text-xs text-text-muted shrink-0">Fim</label>
-                    <input
-                      type="text"
-                      placeholder="MM:SS"
-                      class="input marker-input text-center py-1 text-xs"
-                      v-model="newEndMs[ep.rating_key + '-' + kind]"
-                      @input="handleInput"
-                      @keydown="handleKeydown"
-                      @paste="handlePaste"
-                      :data-testid="`marker-end-new-${kind}`"
-                    />
+                    <span class="text-xs font-medium capitalize text-text-secondary flex-1">{{ t(`series.marker.${kind}`) }}</span>
+                    <span class="text-xs px-1.5 py-0.5 rounded-full bg-[var(--color-bg-primary)] text-text-muted">
+                      {{ getMarker(ep.rating_key, kind) ? t('series.marker.existing') : t('series.marker.new') }}
+                    </span>
                   </div>
-                </div>
 
-                <div class="flex items-center gap-1.5 flex-shrink-0">
-                  <button
-                    v-if="getMarker(ep.rating_key, kind)"
-                    class="btn btn-ghost btn-sm p-1 text-error hover:text-error"
-                    @click="deleteMarker(ep, kind)"
-                    :disabled="saving[ep.rating_key + '-' + kind]"
-                    aria-label="Excluir marcador"
-                    :data-testid="`marker-delete-${kind}`"
-                  >
-                    <Icon name="Trash2" :size="14" />
-                  </button>
-                  <button
-                    v-else
-                    class="btn btn-ghost btn-sm p-1 text-accent hover:text-accent"
-                    @click="saveMarker(ep, kind)"
-                    :disabled="saving[ep.rating_key + '-' + kind] || !newStartMs[ep.rating_key + '-' + kind] || !newEndMs[ep.rating_key + '-' + kind]"
-                    aria-label="Salvar marcador"
-                    :data-testid="`marker-save-${kind}`"
-                  >
-                    <span v-if="saving[ep.rating_key + '-' + kind]" class="loading-spinner" :style="{ width: '12px', height: '12px', borderWidth: '2px' }" />
-                    <Icon v-else name="Check" :size="14" />
-                  </button>
+                  <!-- Time inputs - horizontal on larger screens, stacked on mobile -->
+                  <div class="flex flex-col sm:flex-row gap-2">
+                    <div class="flex-1 min-w-0">
+                      <input
+                        type="text"
+                        :placeholder="t('series.marker.startPlaceholder')"
+                        class="input marker-input text-center text-sm"
+                        v-if="getMarker(ep.rating_key, kind)"
+                        :value="formatMs(getMarker(ep.rating_key, kind)!.startMs)"
+                        @blur="saveMarker(ep, kind)"
+                        @input="handleInput"
+                        @keydown="handleKeydown"
+                        @paste="handlePaste"
+                        :aria-label="t('series.marker.startLabel')"
+                        :data-testid="`marker-start-${kind}`"
+                      />
+                      <input
+                        v-else
+                        type="text"
+                        :placeholder="t('series.marker.startPlaceholder')"
+                        class="input marker-input text-center text-sm"
+                        v-model="newStartMs[ep.rating_key + '-' + kind]"
+                        @input="handleInput"
+                        @keydown="handleKeydown"
+                        @paste="handlePaste"
+                        :aria-label="t('series.marker.startLabel')"
+                        :data-testid="`marker-start-new-${kind}`"
+                      />
+                    </div>
+                    <div class="flex-1 min-w-0">
+                      <input
+                        type="text"
+                        :placeholder="t('series.marker.endPlaceholder')"
+                        class="input marker-input text-center text-sm"
+                        v-if="getMarker(ep.rating_key, kind)"
+                        :value="formatMs(getMarker(ep.rating_key, kind)!.endMs)"
+                        @blur="saveMarker(ep, kind)"
+                        @input="handleInput"
+                        @keydown="handleKeydown"
+                        @paste="handlePaste"
+                        :aria-label="t('series.marker.endLabel')"
+                        :data-testid="`marker-end-${kind}`"
+                      />
+                      <input
+                        v-else
+                        type="text"
+                        :placeholder="t('series.marker.endPlaceholder')"
+                        class="input marker-input text-center text-sm"
+                        v-model="newEndMs[ep.rating_key + '-' + kind]"
+                        @input="handleInput"
+                        @keydown="handleKeydown"
+                        @paste="handlePaste"
+                        :aria-label="t('series.marker.endLabel')"
+                        :data-testid="`marker-end-new-${kind}`"
+                      />
+                    </div>
+                  </div>
+
+                  <!-- Action buttons -->
+                  <div class="flex items-center justify-end gap-1.5 mt-2 pt-2 border-t border-[var(--color-border)]">
+                    <button
+                      v-if="getMarker(ep.rating_key, kind)"
+                      class="btn btn-ghost btn-sm p-1.5 text-error hover:text-error hover:bg-[var(--color-error)/0.1]"
+                      @click="deleteMarker(ep, kind)"
+                      :disabled="saving[ep.rating_key + '-' + kind]"
+                      :aria-label="t('series.marker.delete')"
+                      :data-testid="`marker-delete-${kind}`"
+                    >
+                      <Icon name="Trash2" :size="14" />
+                    </button>
+                    <button
+                      v-else
+                      class="btn btn-primary btn-sm px-3 py-1.5 gap-1.5"
+                      @click="saveMarker(ep, kind)"
+                      :disabled="saving[ep.rating_key + '-' + kind] || !newStartMs[ep.rating_key + '-' + kind] || !newEndMs[ep.rating_key + '-' + kind]"
+                      :aria-label="t('series.marker.save')"
+                      :data-testid="`marker-save-${kind}`"
+                    >
+                      <span v-if="saving[ep.rating_key + '-' + kind]" class="loading-spinner" :style="{ width: '14px', height: '14px', borderWidth: '2px' }" />
+                      <Icon v-else name="Check" :size="14" />
+                      <span class="hidden sm:inline">{{ t('series.marker.saveBtn') }}</span>
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
