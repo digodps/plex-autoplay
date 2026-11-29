@@ -1,4 +1,3 @@
-import { useAuthStore } from '@/stores/auth'
 import { useToast } from '@/composables/useToast'
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || ''
@@ -20,6 +19,7 @@ function buildUrl(path: string, params?: Record<string, string | number | boolea
 }
 
 async function request<T>(path: string, options: RequestOptions = {}): Promise<Response> {
+  const { useAuthStore } = await import('@/stores/auth')
   const authStore = useAuthStore()
   const toast = useToast()
 

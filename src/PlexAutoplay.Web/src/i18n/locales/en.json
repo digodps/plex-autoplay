@@ -76,7 +76,8 @@
       "running": "Running",
       "completed": "Completed",
       "failed": "Failed",
-      "cancelled": "Cancelled"
+      "cancelled": "Cancelled",
+      "interrupted": "Interrupted"
     }
   },
   "logs": {
@@ -110,7 +111,7 @@
       "fatal": "Fatal"
     },
     "pagination": {
-      "page": "Page {{current}} of {{total}}"
+      "page": "Page {current} of {total}"
     },
     "noLogs": "No logs found"
   },
@@ -137,7 +138,6 @@
     "general": "General",
     "plex": "Plex",
     "theme": "Theme",
-    "advanced": "Advanced",
     "security": "Security",
     "appName": "App Name",
     "language": "Language",
@@ -152,8 +152,6 @@
     "browseFolders": "Browse Folders",
     "syncInterval": "Sync Interval (minutes)",
     "themeMode": "Theme Mode",
-    "logs": "Logs",
-    "debug": "Debug",
     "save": "Save",
     "saved": "Saved!",
     "currentPassword": "Current Password",

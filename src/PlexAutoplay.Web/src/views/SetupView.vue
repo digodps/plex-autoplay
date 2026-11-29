@@ -67,21 +67,22 @@ async function handleSubmit() {
           {{ error }}
         </div>
 
-        <!-- Admin Account -->
-        <div class="space-y-4">
-          <h3 class="text-lg font-medium text-text-primary">{{ t('auth.newPassword') }}</h3>
-          <div class="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label class="block text-sm font-medium text-text-secondary mb-1.5">
-                {{ t('auth.newPassword') }}
-              </label>
-              <PasswordInput
-                v-model="form.newPassword"
-                class="input"
-                autocomplete="new-password"
-                :placeholder="t('auth.passwordPlaceholder')"
-              />
-            </div>
+        <form @submit.prevent="handleSubmit" class="space-y-4" data-testid="setup-form">
+          <div class="space-y-4">
+            <h3 class="text-lg font-medium text-text-primary">{{ t('auth.newPassword') }}</h3>
+            <div class="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label class="block text-sm font-medium text-text-secondary mb-1.5">
+                  {{ t('auth.newPassword') }}
+                </label>
+                <PasswordInput
+                  v-model="form.newPassword"
+                  class="input"
+                  autocomplete="new-password"
+                  :placeholder="t('auth.passwordPlaceholder')"
+                  data-testid="password-input"
+                />
+              </div>
             <div>
               <label class="block text-sm font-medium text-text-secondary mb-1.5">
                 {{ t('auth.confirmPassword') }}
@@ -91,16 +92,20 @@ async function handleSubmit() {
                 class="input"
                 autocomplete="new-password"
                 :placeholder="t('auth.confirmPassword')"
+                data-testid="confirm-password-input"
               />
             </div>
           </div>
         </div>
+
+        </form>
 
         <button
           type="button"
           class="btn btn-primary w-full py-2.5 text-lg"
           @click="handleSubmit"
           :disabled="loading"
+          data-testid="submit-btn"
         >
           <span v-if="loading" class="flex items-center justify-center gap-2">
             <span class="loading-spinner" />

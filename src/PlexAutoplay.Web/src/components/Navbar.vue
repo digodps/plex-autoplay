@@ -55,17 +55,18 @@ async function logout() {
       'navbar fixed top-0 left-0 right-0 z-50 transition-all duration-200',
       scrolled ? 'bg-bg-primary/95 backdrop-blur-sm shadow-sm' : 'bg-transparent',
     ]"
+    data-testid="navbar"
   >
     <div class="max-w-7xl mx-auto px-4">
       <div class="flex items-center justify-between h-14">
         <!-- Logo -->
-        <router-link to="/" class="flex items-center gap-2 text-text-primary hover:opacity-80 transition-opacity">
+        <router-link to="/" class="flex items-center gap-2 text-text-primary hover:opacity-80 transition-opacity" data-testid="navbar-logo">
           <Icon name="PlayCircle" :size="28" />
           <span class="font-semibold text-lg hidden sm:block">{{ t('app.name') }}</span>
         </router-link>
 
         <!-- Desktop Navigation -->
-        <nav class="hidden md:flex items-center gap-1 px-2 py-1 bg-bg-tertiary rounded-full">
+        <nav class="hidden md:flex items-center gap-1 px-2 py-1 bg-bg-tertiary rounded-full" data-testid="nav-pills">
           <template v-for="section in navSections" :key="section.path">
             <router-link
               :to="section.path"
@@ -76,6 +77,7 @@ async function logout() {
                   : 'text-text-secondary hover:text-text-primary hover:bg-bg-secondary',
               ]"
               @click="mobileMenuOpen = false"
+              :data-testid="`nav-pill-${section.path}`"
             >
               <Icon :name="section.icon" :size="18" />
               <span>{{ t(section.label) }}</span>
@@ -85,12 +87,13 @@ async function logout() {
 
         <!-- Right side: Theme, Locale, Logout -->
         <div class="flex items-center gap-2">
-          <ThemeSelect />
-          <LocaleSelect />
+          <ThemeSelect data-testid="theme-select" />
+          <LocaleSelect data-testid="locale-select" />
           <button
             class="btn btn-ghost p-2 rounded-lg flex items-center gap-2"
             @click="logout"
             :aria-label="t('auth.logout')"
+            data-testid="logout-btn"
           >
             <Icon name="LogOut" :size="18" class="text-text-secondary" />
             <span class="hidden sm:block">{{ t('auth.logout') }}</span>

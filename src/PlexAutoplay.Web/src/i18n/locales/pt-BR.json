@@ -76,7 +76,8 @@
       "running": "Executando",
       "completed": "Concluído",
       "failed": "Falhou",
-      "cancelled": "Cancelado"
+      "cancelled": "Cancelado",
+      "interrupted": "Interrompido"
     }
   },
   "logs": {
@@ -110,7 +111,7 @@
       "fatal": "Fatal"
     },
     "pagination": {
-      "page": "Página {{current}} de {{total}}"
+      "page": "Página {current} de {total}"
     },
     "noLogs": "Nenhum log encontrado"
   },
@@ -137,7 +138,6 @@
     "general": "Geral",
     "plex": "Plex",
     "theme": "Tema",
-    "advanced": "Avançado",
     "security": "Segurança",
     "appName": "Nome do App",
     "language": "Idioma",
@@ -155,8 +155,6 @@
     "hiddenFoldersNote": "Pastas ocultas não são exibidas",
     "syncInterval": "Intervalo de Sincronização (minutos)",
     "themeMode": "Modo do Tema",
-    "logs": "Logs",
-    "debug": "Debug",
     "save": "Salvar",
     "saved": "Salvo!",
     "currentPassword": "Senha atual",

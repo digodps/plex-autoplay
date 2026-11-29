@@ -66,7 +66,7 @@ function goBack() {
           <h2 class="text-xl font-semibold text-text-primary">{{ t('auth.newPassword') }}</h2>
         </div>
 
-        <form @submit.prevent="handleSubmit" class="space-y-4">
+        <form @submit.prevent="handleSubmit" class="space-y-4" data-testid="change-password-form">
           <div>
             <label class="block text-sm font-medium text-text-secondary mb-1.5">
               {{ t('auth.currentPassword') }}
@@ -76,6 +76,7 @@ function goBack() {
               class="input"
               autocomplete="current-password"
               :placeholder="t('auth.passwordPlaceholder')"
+              data-testid="current-input"
             />
           </div>
 
@@ -88,6 +89,7 @@ function goBack() {
               class="input"
               autocomplete="new-password"
               :placeholder="t('auth.passwordPlaceholder')"
+              data-testid="new-input"
             />
           </div>
 
@@ -100,6 +102,7 @@ function goBack() {
               class="input"
               autocomplete="new-password"
               :placeholder="t('auth.confirmPassword')"
+              data-testid="confirm-input"
             />
           </div>
 
@@ -107,6 +110,7 @@ function goBack() {
             type="submit"
             class="btn btn-primary w-full py-2.5"
             :disabled="loading"
+            data-testid="submit-btn"
           >
             <span v-if="loading" class="flex items-center justify-center gap-2">
               <span class="loading-spinner" />

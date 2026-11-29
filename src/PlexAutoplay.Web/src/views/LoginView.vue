@@ -47,11 +47,11 @@ async function handleSubmit() {
       <div class="card p-6">
         <h2 class="text-xl font-semibold text-text-primary mb-6 text-center">{{ t('auth.login') }}</h2>
 
-        <div v-if="error" class="mb-4 p-3 bg-danger-soft border border-danger-line rounded-lg text-danger text-sm">
+        <div v-if="error" class="mb-4 p-3 bg-danger-soft border border-danger-line rounded-lg text-danger text-sm" data-testid="login-error">
           {{ error }}
         </div>
 
-        <form @submit.prevent="handleSubmit" class="space-y-4">
+        <form @submit.prevent="handleSubmit" class="space-y-4" data-testid="login-form">
           <div>
             <label class="block text-sm font-medium text-text-secondary mb-1.5">
               {{ t('auth.password') }}
@@ -63,6 +63,7 @@ async function handleSubmit() {
               class="input"
               :placeholder="t('auth.passwordPlaceholder')"
               autocomplete="current-password"
+              data-testid="password-input"
             />
           </div>
 
@@ -70,6 +71,7 @@ async function handleSubmit() {
             type="submit"
             class="btn btn-primary w-full py-2.5"
             :disabled="loading"
+            data-testid="submit-btn"
           >
             <span v-if="loading" class="flex items-center justify-center gap-2">
               <span class="loading-spinner" />

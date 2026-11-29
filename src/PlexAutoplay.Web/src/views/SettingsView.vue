@@ -22,7 +22,7 @@ const route = useRoute()
 const router = useRouter()
 
 const TAB_STORAGE_KEY = 'settings-active-tab'
-const VALID_TABS = ['plex', 'theme', 'security', 'advanced'] as const
+const VALID_TABS = ['plex', 'theme', 'security'] as const
 
 function getInitialTab(): string {
   const stored = localStorage.getItem(TAB_STORAGE_KEY)
@@ -66,7 +66,6 @@ const tabs = [
   { id: 'plex', label: 'settings.plex', icon: 'Server' },
   { id: 'theme', label: 'settings.theme', icon: 'Palette' },
   { id: 'security', label: 'settings.security', icon: 'Shield' },
-  { id: 'advanced', label: 'settings.advanced', icon: 'Terminal' },
 ] as const
 
 async function loadSettings() {
@@ -236,7 +235,7 @@ onMounted(() => {
     <div class="bg-bg-primary overflow-hidden">
       <!-- Tab Navigation -->
       <div class="bg-bg-tertiary rounded-full p-1">
-        <nav class="flex justify-center overflow-x-auto px-2" aria-label="Settings tabs">
+        <nav class="flex justify-center overflow-x-auto px-2" aria-label="Settings tabs" data-testid="settings-tabs">
           <button
             v-for="tab in tabs"
             :key="tab.id"
@@ -247,6 +246,7 @@ onMounted(() => {
                 : 'text-text-secondary hover:text-text-primary hover:bg-bg-secondary',
             ]"
             @click="activeTab = tab.id"
+              :data-testid="`settings-tab-${tab.id}`"
           >
             <Icon :name="tab.icon" :size="18" />
             {{ t(tab.label) }}
@@ -421,31 +421,6 @@ onMounted(() => {
               </span>
               <span v-else>{{ t('settings.changePassword') }}</span>
             </button>
-          </div>
-        </div>
-
-        <!-- Advanced Tab -->
-        <div v-show="activeTab === 'advanced'" class="space-y-6">
-          <div class="border border-border-faint rounded-lg p-4">
-            <h3 class="text-lg font-medium text-text-primary mb-4">{{ t('settings.logs') }}</h3>
-            <p class="text-text-secondary mb-4">Log streaming and debugging options</p>
-            <div class="flex gap-2">
-              <button class="btn btn-secondary" @click="saveSettings">
-                <Icon name="Save" :size="16" class="mr-1" />
-                {{ t('common.save') }}
-              </button>
-            </div>
-          </div>
-
-          <div class="border border-border-faint rounded-lg p-4">
-            <h3 class="text-lg font-medium text-text-primary mb-4">{{ t('settings.debug') }}</h3>
-            <p class="text-text-secondary mb-4">Debug and development options</p>
-            <div class="flex gap-2">
-              <button class="btn btn-secondary" @click="saveSettings">
-                <Icon name="Save" :size="16" class="mr-1" />
-                {{ t('common.save') }}
-              </button>
-            </div>
           </div>
         </div>
       </div>

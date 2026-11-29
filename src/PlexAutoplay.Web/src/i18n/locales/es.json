@@ -76,7 +76,8 @@
       "running": "Ejecutando",
       "completed": "Completado",
       "failed": "Falló",
-      "cancelled": "Cancelado"
+      "cancelled": "Cancelado",
+      "interrupted": "Interrumpido"
     }
   },
   "logs": {
@@ -110,7 +111,7 @@
       "fatal": "Fatal"
     },
     "pagination": {
-      "page": "Página {{current}} de {{total}}"
+      "page": "Página {current} de {total}"
     },
     "noLogs": "No se encontraron logs"
   },
@@ -137,7 +138,6 @@
     "general": "General",
     "plex": "Plex",
     "theme": "Tema",
-    "advanced": "Avanzado",
     "security": "Seguridad",
     "appName": "Nombre de la App",
     "language": "Idioma",
@@ -152,8 +152,6 @@
     "browseFolders": "Examinar Carpetas",
     "syncInterval": "Intervalo de Sincronización (minutos)",
     "themeMode": "Modo de Tema",
-    "logs": "Logs",
-    "debug": "Depuración",
     "save": "Guardar",
     "saved": "¡Guardado!",
     "currentPassword": "Contraseña actual",

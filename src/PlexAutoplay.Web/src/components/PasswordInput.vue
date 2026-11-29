@@ -1,24 +1,40 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, computed, useAttrs } from 'vue'
 import Icon from './Icon.vue'
 
 defineOptions({ inheritAttrs: false })
-const model = defineModel<string>()
+const props = defineProps({
+  modelValue: String,
+  autocomplete: String,
+  placeholder: String,
+  disabled: Boolean,
+})
+const emit = defineEmits(['update:modelValue'])
+const attrs = useAttrs()
 
 const show = ref(false)
 
 function toggle() {
   show.value = !show.value
 }
+
+const inputAttrs = computed(() => ({
+  autocomplete: props.autocomplete,
+  placeholder: props.placeholder,
+  disabled: props.disabled,
+  'data-testid': attrs['data-testid'],
+}))
 </script>
 
 <template>
-  <div class="relative" v-bind="$attrs">
+  <div class="relative">
     <input
       :type="show ? 'text' : 'password'"
-      v-model="model"
+      :value="props.modelValue"
+      @input="emit('update:modelValue', ($event.target as HTMLInputElement).value)"
       class="input"
       :style="{ paddingRight: '40px' }"
+      v-bind="inputAttrs"
     />
     <button
       type="button"

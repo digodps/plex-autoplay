@@ -5,13 +5,16 @@ import { useI18n } from 'vue-i18n'
 import { api } from '@/composables/useApi'
 import { useToast } from '@/composables/useToast'
 import { useTimeMask } from '@/composables/useTimeMask'
+import { useSyncStatus } from '@/composables/useSyncStatus'
 import Icon from '@/components/Icon.vue'
 import Card from '@/components/Card.vue'
 import Breadcrumb from '@/components/Breadcrumb.vue'
+import SyncButton from '@/components/SyncButton.vue'
 
 const router = useRouter()
 const toast = useToast()
 const { t } = useI18n()
+const { refresh: refreshSyncStatus } = useSyncStatus()
 
 const props = defineProps<{
   libraryKey: string
@@ -167,6 +170,7 @@ async function reprocessSeries() {
       const data = await response.json()
       toast.success(`${data.processed} processados, ${data.skipped} pulados`)
       await loadEpisodes()
+      await refreshSyncStatus()
     } else {
       toast.error('Falha ao reprocessar')
     }
@@ -186,6 +190,7 @@ async function reprocessEpisode(ep: any) {
       const data = await response.json()
       toast.success(`${data.processed} processados, ${data.skipped} pulados`)
       await loadEpisodes()
+      await refreshSyncStatus()
     } else {
       toast.error('Falha ao reprocessar')
     }
@@ -198,7 +203,7 @@ async function reprocessEpisode(ep: any) {
 }
 
 function goBack() {
-  router.push({ name: 'library-series', params: { libraryKey: libraryKey.value } })
+  router.push({ name: 'library-series', params: { libraryKey: libraryKey.value }, query: { title: libraryTitle.value } })
 }
 
 onMounted(() => {
@@ -216,15 +221,27 @@ watch(() => seriesKey.value, () => {
     <Breadcrumb
       :items="[
         { label: t('nav.libraries'), to: { name: 'libraries' } },
-        { label: libraryTitle || '', to: { name: 'library-series', params: { libraryKey: libraryKey } }, disabled: false },
+        { label: libraryTitle || '', to: { name: 'library-series', params: { libraryKey: libraryKey }, query: { title: libraryTitle } }, disabled: false },
         { label: seriesTitle, disabled: true }
       ]"
     />
 
     <!-- Header -->
-    <div>
-      <h1 class="text-2xl font-bold text-text-primary">{{ seriesTitle }}</h1>
-      <p class="text-text-secondary">{{ episodes.length }} {{ t('dashboard.stats.episodes') }}</p>
+    <div class="flex items-center justify-between flex-wrap gap-4">
+      <div>
+        <h1 class="text-2xl font-bold text-text-primary">{{ seriesTitle }}</h1>
+        <p class="text-text-secondary">{{ episodes.length }} {{ t('dashboard.stats.episodes') }}</p>
+      </div>
+      <SyncButton
+        :action="reprocessSeries"
+        icon="RotateCw"
+        :label="t('common.sync')"
+        variant="secondary"
+        size="md"
+        :title="t('common.sync')"
+        test-id="reprocess-series-btn"
+        :disabled="reprocessing"
+      />
     </div>
 
     <!-- Episodes List -->
@@ -242,6 +259,7 @@ watch(() => seriesKey.value, () => {
         v-for="ep in episodes"
         :key="ep.rating_key"
         class="p-4"
+        data-testid="episode-row"
       >
         <div class="flex gap-4">
           <!-- Episode Image -->
@@ -271,15 +289,16 @@ watch(() => seriesKey.value, () => {
                   {{ ep.watch_progress > 0 && ep.watch_progress < 100 ? ' • ' + ep.watch_progress + '%' : '' }}
                 </p>
               </div>
-              <button
-                class="btn btn-ghost p-2"
-                @click.stop="reprocessEpisode(ep)"
-                :disabled="reprocessingEpisode === ep.rating_key"
+              <SyncButton
+                :action="() => reprocessEpisode(ep)"
+                icon="RotateCw"
+                label=""
+                variant="ghost"
+                size="md"
                 :title="t('common.sync')"
-              >
-                <span v-if="reprocessingEpisode === ep.rating_key" class="loading-spinner" :style="{ width: '16px', height: '16px', borderWidth: '2px' }" />
-                <Icon v-else name="RotateCw" :size="16" />
-              </button>
+                test-id="reprocess-episode-btn"
+                :disabled="reprocessingEpisode === ep.rating_key"
+              />
             </div>
 
             <!-- Markers stacked vertically -->
@@ -308,6 +327,7 @@ watch(() => seriesKey.value, () => {
                       @input="handleInput"
                       @keydown="handleKeydown"
                       @paste="handlePaste"
+                      :data-testid="`marker-start-${kind}`"
                     />
                     <label class="text-xs text-text-muted shrink-0">Fim</label>
                     <input
@@ -318,6 +338,7 @@ watch(() => seriesKey.value, () => {
                       @input="handleInput"
                       @keydown="handleKeydown"
                       @paste="handlePaste"
+                      :data-testid="`marker-end-${kind}`"
                     />
                   </div>
                 </div>
@@ -333,6 +354,7 @@ watch(() => seriesKey.value, () => {
                       @input="handleInput"
                       @keydown="handleKeydown"
                       @paste="handlePaste"
+                      :data-testid="`marker-start-new-${kind}`"
                     />
                     <label class="text-xs text-text-muted shrink-0">Fim</label>
                     <input
@@ -343,6 +365,7 @@ watch(() => seriesKey.value, () => {
                       @input="handleInput"
                       @keydown="handleKeydown"
                       @paste="handlePaste"
+                      :data-testid="`marker-end-new-${kind}`"
                     />
                   </div>
                 </div>
@@ -354,6 +377,7 @@ watch(() => seriesKey.value, () => {
                     @click="deleteMarker(ep, kind)"
                     :disabled="saving[ep.rating_key + '-' + kind]"
                     aria-label="Excluir marcador"
+                    :data-testid="`marker-delete-${kind}`"
                   >
                     <Icon name="Trash2" :size="14" />
                   </button>
@@ -363,6 +387,7 @@ watch(() => seriesKey.value, () => {
                     @click="saveMarker(ep, kind)"
                     :disabled="saving[ep.rating_key + '-' + kind] || !newStartMs[ep.rating_key + '-' + kind] || !newEndMs[ep.rating_key + '-' + kind]"
                     aria-label="Salvar marcador"
+                    :data-testid="`marker-save-${kind}`"
                   >
                     <span v-if="saving[ep.rating_key + '-' + kind]" class="loading-spinner" :style="{ width: '12px', height: '12px', borderWidth: '2px' }" />
                     <Icon v-else name="Check" :size="14" />

@@ -25,7 +25,7 @@ function closeMenu() {
 </script>
 
 <template>
-  <div class="relative" v-click-outside="closeMenu">
+  <div class="relative" v-click-outside="closeMenu" data-testid="user-menu">
     <button
       class="btn btn-ghost p-2 rounded-lg flex items-center gap-2"
       @click="isOpen = !isOpen"
@@ -54,6 +54,7 @@ function closeMenu() {
         role="menuitem"
         class="dropdown-item"
         @click="navigateTo('/settings')"
+        data-testid="settings-link"
       >
         <Icon name="Settings" :size="18" />
         <span>{{ t('nav.settings') }}</span>
@@ -63,6 +64,7 @@ function closeMenu() {
         role="menuitem"
         class="dropdown-item"
         @click="navigateTo('/settings?tab=theme')"
+        data-testid="theme-link"
       >
         <Icon name="Palette" :size="18" />
         <span>{{ t('settings.theme') }}</span>
@@ -74,6 +76,7 @@ function closeMenu() {
         role="menuitem"
         class="dropdown-item text-danger"
         @click="props.logout"
+        data-testid="logout-btn"
       >
         <Icon name="LogOut" :size="18" />
         <span>{{ t('auth.logout') }}</span>

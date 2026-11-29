@@ -1,17 +1,20 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useToast } from '@/composables/useToast'
 import { api } from '@/composables/useApi'
 import { useI18n } from 'vue-i18n'
+import { useSyncStatus } from '@/composables/useSyncStatus'
 import Icon from '@/components/Icon.vue'
 import Card from '@/components/Card.vue'
+import SyncButton from '@/components/SyncButton.vue'
 
 const router = useRouter()
 const authStore = useAuthStore()
 const toast = useToast()
 const { t } = useI18n()
+const { lastProcessing, refresh: refreshSyncStatus } = useSyncStatus()
 
 function formatDateTime(iso: string): string {
   const d = new Date(iso)
@@ -38,18 +41,10 @@ const stats = ref({
   totalSkips: 0,
 })
 
-const lastProcessing = ref<{
-  status: string
-  processed: number
-  skipped: number
-  errors: number
-  startedAt: string
-  finishedAt: string
-} | null>(null)
-
 const recentSessions = ref<any[]>([])
 const recentSkips = ref<any[]>([])
 const loading = ref(true)
+let eventSource: EventSource | null = null
 
 async function loadDashboard() {
   loading.value = true
@@ -63,16 +58,16 @@ async function loadDashboard() {
     stats.value.episodes = data.episodes ?? 0
     stats.value.markers = data.markers ?? 0
     stats.value.activeSessions = data.activeSessions ?? 0
-    lastProcessing.value = data.lastProcessing ?? null
 
-    // Sessions and skips
+    // Sessions and skips (fallback / initial)
     const sessionsRes = await api.sessions.list()
-    if (!sessionsRes.ok) throw new Error('Falha ao carregar sessões')
-    const sessionsData = await sessionsRes.json()
-    stats.value.activeSessions = sessionsData.activeSessions?.length || stats.value.activeSessions
-    recentSessions.value = sessionsData.activeSessions?.slice(0, 5) || []
-    stats.value.totalSkips = sessionsData.recentSkips?.length || 0
-    recentSkips.value = sessionsData.recentSkips?.slice(0, 5) || []
+    if (sessionsRes.ok) {
+      const sessionsData = await sessionsRes.json()
+      stats.value.activeSessions = sessionsData.activeSessions?.length || stats.value.activeSessions
+      recentSessions.value = sessionsData.activeSessions || []
+      stats.value.totalSkips = sessionsData.recentSkips?.length || 0
+      recentSkips.value = sessionsData.recentSkips?.slice(0, 5) || []
+    }
   } catch (e: unknown) {
     toast.error(e instanceof Error ? e.message : 'Erro ao carregar dashboard')
     console.error('Failed to load dashboard:', e)
@@ -80,6 +75,48 @@ async function loadDashboard() {
     loading.value = false
   }
 }
+
+function setupEventSource() {
+  const token = authStore.token
+  const apiBase = import.meta.env.VITE_API_BASE_URL || ''
+  // EventSource não suporta header Authorization diretamente, passamos via query string se necessário ou endpoint aberto. Como o endpoint /api/sessions/stream exige auth se aplicável, vamos passar token na query string se o backend suportar, ou conectar diretamente. Vamos verificar se AuthMiddleware protege SSE.
+  // Como o JwtAuthenticationMiddleware intercepta /api, vamos passar o token via param `access_token` ou usar fetch streaming se necessário.
+  // Vamos usar EventSource com o token na query string ou simplificar.
+  const url = `${apiBase}/api/sessions/stream${token ? `?access_token=${encodeURIComponent(token)}` : ''}`
+  eventSource = new EventSource(url)
+
+  eventSource.onmessage = (event) => {
+    try {
+      const data = JSON.parse(event.data)
+      if (data.activeSessions) {
+        recentSessions.value = data.activeSessions
+        stats.value.activeSessions = data.activeSessions.length
+      }
+      if (data.recentSkips) {
+        recentSkips.value = data.recentSkips.slice(0, 5)
+        stats.value.totalSkips = data.recentSkips.length
+      }
+    } catch (err) {
+      console.error('Failed to parse SSE message:', err)
+    }
+  }
+
+  eventSource.onerror = (err) => {
+    console.debug('SSE connection error, will retry...', err)
+  }
+}
+
+onMounted(() => {
+  loadDashboard()
+  setupEventSource()
+})
+
+onUnmounted(() => {
+  if (eventSource) {
+    eventSource.close()
+    eventSource = null
+  }
+})
 
 function formatTime(ms: number) {
   const hours = Math.floor(ms / 3600000)
@@ -118,14 +155,11 @@ async function syncPlex() {
     await api.markers.sync()
     toast.success(t('toast.syncCompleted'))
     await loadDashboard()
+    await refreshSyncStatus()
   } catch {
     toast.error(t('toast.syncFailed'))
   }
 }
-
-onMounted(() => {
-  loadDashboard()
-})
 </script>
 
 <template>
@@ -137,8 +171,8 @@ onMounted(() => {
     </div>
 
     <!-- Stats Grid -->
-    <div class="grid-cards">
-      <Card class="min-h-[140px] flex flex-col justify-center">
+    <div class="grid-cards" data-testid="stats-cards">
+      <Card class="min-h-[140px] flex flex-col justify-center" data-testid="stat-libraries">
         <div class="flex items-center gap-4">
           <div class="p-3 rounded-lg bg-accent/10 text-accent">
             <Icon name="Database" :size="24" />
@@ -150,7 +184,7 @@ onMounted(() => {
         </div>
       </Card>
 
-      <Card class="min-h-[140px] flex flex-col justify-center">
+      <Card class="min-h-[140px] flex flex-col justify-center" data-testid="stat-series">
         <div class="flex items-center gap-4">
           <div class="p-3 rounded-lg bg-accent/10 text-accent">
             <Icon name="ListVideo" :size="24" />
@@ -162,7 +196,7 @@ onMounted(() => {
         </div>
       </Card>
 
-      <Card class="min-h-[140px] flex flex-col justify-center">
+      <Card class="min-h-[140px] flex flex-col justify-center" data-testid="stat-episodes">
         <div class="flex items-center gap-4">
           <div class="p-3 rounded-lg bg-accent/10 text-accent">
             <Icon name="Film" :size="24" />
@@ -174,7 +208,7 @@ onMounted(() => {
         </div>
       </Card>
 
-      <Card class="min-h-[140px] flex flex-col justify-center">
+      <Card class="min-h-[140px] flex flex-col justify-center" data-testid="stat-markers">
         <div class="flex items-center gap-4">
           <div class="p-3 rounded-lg bg-accent/10 text-accent">
             <Icon name="Bookmark" :size="24" />
@@ -186,7 +220,7 @@ onMounted(() => {
         </div>
       </Card>
 
-      <Card class="min-h-[140px] flex flex-col justify-center">
+      <Card class="min-h-[140px] flex flex-col justify-center" data-testid="stat-activeSessions">
         <div class="flex items-center gap-4">
           <div class="p-3 rounded-lg bg-accent/10 text-accent">
             <Icon name="Users" :size="24" />
@@ -198,7 +232,7 @@ onMounted(() => {
         </div>
       </Card>
 
-      <Card class="min-h-[140px] flex flex-col justify-center">
+      <Card class="min-h-[140px] flex flex-col justify-center" data-testid="last-processing">
         <div class="flex items-center justify-between mb-4">
           <div class="flex items-center gap-4">
             <div class="p-3 rounded-lg bg-accent/10 text-accent flex-shrink-0">
@@ -216,17 +250,19 @@ onMounted(() => {
               v-if="lastProcessing"
               class="badge"
               :class="getStatusBadgeClass(lastProcessing.status)"
+              data-testid="status-badge"
             >
               {{ t(`dashboard.status.${lastProcessing.status}`) }}
             </span>
-            <button
-              class="btn btn-secondary p-2 hover:bg-accent/10 hover:text-accent transition-colors"
-              @click="syncPlex"
-              :disabled="loading || lastProcessing?.status === 'running'"
-              :title="t('dashboard.syncAll')"
-            >
-              <Icon name="RotateCcw" :size="20" :class="(loading || lastProcessing?.status === 'running') ? 'animate-spin' : ''" />
-            </button>
+            <SyncButton
+            :action="syncPlex"
+            icon="RotateCcw"
+            label=""
+            variant="secondary"
+            size="sm"
+            :title="t('dashboard.syncAll')"
+            test-id="sync-btn"
+          />
           </div>
         </div>
         <div v-if="lastProcessing" class="text-sm text-text-secondary">
@@ -240,7 +276,7 @@ onMounted(() => {
     <!-- Recent Activity -->
     <div class="grid-cards md:grid-cols-2">
       <!-- Recent Sessions -->
-      <Card>
+      <Card data-testid="sessions-table">
         <div class="flex items-center justify-between mb-4">
           <h2 class="text-lg font-semibold text-text-primary">{{ t('dashboard.recentSessions') }}</h2>
           <span class="badge badge-neutral">{{ recentSessions.length }}</span>
@@ -260,14 +296,22 @@ onMounted(() => {
             v-for="session in recentSessions"
             :key="session.machineIdentifier"
             class="flex items-center justify-between p-3 bg-bg-secondary rounded-lg"
+            data-testid="session-row"
           >
             <div class="flex items-center gap-3">
               <div class="w-10 h-10 rounded-full bg-accent/10 flex items-center justify-center">
-                <Icon :name="session.product === 'Plex Web' ? 'Monitor' : 'Tv'" :size="20" class="text-accent" />
+                <Icon :name="session.isMovie ? 'Film' : (session.product === 'Plex Web' ? 'Monitor' : 'Tv')" :size="20" class="text-accent" />
               </div>
               <div>
-                <p class="font-medium text-text-primary">{{ session.product }} ({{ session.platform }})</p>
-                <p class="text-sm text-text-secondary">{{ session.ratingKey }}</p>
+                <p class="font-medium text-text-primary">
+                  {{ session.product }}
+                  <span v-if="session.platform && session.platform !== 'Desconhecido'"> ({{ session.platform }})</span>
+                  <span v-else-if="session.machineIdentifier"> ({{ session.machineIdentifier.slice(0, 8) }})</span>
+                </p>
+                <p class="text-sm text-text-secondary">
+                  <span v-if="session.isMovie" class="font-medium">{{ session.movieTitle }}</span>
+                  <span v-else>{{ session.seriesTitle }} — S{{ String(session.seasonNumber).padStart(2, '0') }}E{{ String(session.episodeNumber).padStart(2, '0') }} · {{ session.episodeTitle }}</span>
+                </p>
               </div>
             </div>
             <div class="text-right">
@@ -306,7 +350,9 @@ onMounted(() => {
               </div>
               <div>
                 <p class="font-medium text-text-primary">{{ skip.markerKind === 'intro' ? 'Intro' : 'Créditos' }} pulado</p>
-                <p class="text-sm text-text-secondary">{{ skip.product }} • {{ new Date(skip.timestamp).toLocaleString() }}</p>
+                <p class="text-sm text-text-secondary">
+                  {{ skip.product }} • {{ new Date(skip.timestamp).toLocaleString() }}
+                </p>
               </div>
             </div>
             <div class="text-right">

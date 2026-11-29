@@ -1,10 +1,9 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, computed } from 'vue'
 import { useToast } from '@/composables/useToast'
 import { api } from '@/composables/useApi'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/Icon.vue'
-import Card from '@/components/Card.vue'
 
 const toast = useToast()
 const { t } = useI18n()
@@ -40,6 +39,17 @@ const logsPageSize = 50
 const logsTotalPages = ref(1)
 const logsFilter = ref({ jobId: '', level: '', text: '', from: '', to: '' })
 
+const debounceTimer = ref<ReturnType<typeof setTimeout> | null>(null)
+
+const paginationText = computed(() =>
+  t('logs.pagination.page', { current: logsPage.value, total: logsTotalPages.value })
+)
+
+function debouncedLoadLogs(resetPage = true) {
+  if (debounceTimer.value) clearTimeout(debounceTimer.value)
+  debounceTimer.value = setTimeout(() => loadLogs(resetPage), 300)
+}
+
 async function loadLogs(resetPage = true) {
   if (resetPage) logsPage.value = 1
   logsLoading.value = true
@@ -69,6 +79,7 @@ async function loadLogs(resetPage = true) {
 }
 
 function clearLogsFilter() {
+  if (debounceTimer.value) clearTimeout(debounceTimer.value)
   logsFilter.value = { jobId: '', level: '', text: '', from: '', to: '' }
   loadLogs()
 }
@@ -94,14 +105,11 @@ onMounted(() => {
 
 <template>
   <div class="space-y-6">
-    <!-- Page Header -->
     <div>
       <h1 class="text-2xl font-bold text-text-primary">{{ t('nav.logs') }}</h1>
       <p class="text-text-secondary">{{ t('logs.description') }}</p>
     </div>
-
-    <Card>
-      <!-- Filters -->
+    <div class="card p-6">
       <div class="space-y-4 mb-6">
         <div class="flex flex-wrap gap-4 items-end">
           <div class="flex-1 min-w-[200px]">
@@ -112,13 +120,14 @@ onMounted(() => {
                 class="input input-bordered w-full"
                 v-model="logsFilter.jobId"
                 :placeholder="t('logs.filter.jobIdPlaceholder')"
+                @input="() => debouncedLoadLogs()"
               />
             </label>
           </div>
           <div class="flex-1 min-w-[150px]">
             <label class="label">
               <span class="label-text">{{ t('logs.filter.level') }}</span>
-              <select class="select select-bordered w-full" v-model="logsFilter.level">
+              <select class="input input-bordered w-full" v-model="logsFilter.level" @change="() => loadLogs()">
                 <option value="">{{ t('logs.filter.allLevels') }}</option>
                 <option value="debug">{{ t('logs.level.debug') }}</option>
                 <option value="info">{{ t('logs.level.info') }}</option>
@@ -137,6 +146,7 @@ onMounted(() => {
                 class="input input-bordered w-full"
                 v-model="logsFilter.text"
                 :placeholder="t('logs.filter.textPlaceholder')"
+                @input="() => debouncedLoadLogs()"
               />
             </label>
           </div>
@@ -147,6 +157,7 @@ onMounted(() => {
                 type="datetime-local"
                 class="input input-bordered w-full"
                 v-model="logsFilter.from"
+                @change="() => loadLogs()"
               />
             </label>
           </div>
@@ -157,13 +168,11 @@ onMounted(() => {
                 type="datetime-local"
                 class="input input-bordered w-full"
                 v-model="logsFilter.to"
+                @change="() => loadLogs()"
               />
             </label>
           </div>
           <div class="flex gap-2">
-            <button class="btn btn-primary" @click="() => loadLogs()">
-              <Icon name="Search" :size="18" class="mr-2" /> {{ t('logs.filter.search') }}
-            </button>
             <button class="btn btn-ghost" @click="clearLogsFilter">
               <Icon name="RotateCcw" :size="18" class="mr-2" /> {{ t('logs.filter.clear') }}
             </button>
@@ -172,16 +181,7 @@ onMounted(() => {
       </div>
 
       <!-- Logs Table -->
-      <div v-if="logsLoading" class="flex justify-center py-12">
-        <span class="loading-spinner" />
-      </div>
-
-      <div v-else-if="logs.length === 0" class="empty-state py-12">
-        <Icon :name="'FileText'" class="empty-state-icon" />
-        <p>{{ t('logs.noLogs') }}</p>
-      </div>
-
-      <div v-else class="overflow-x-auto">
+      <div class="overflow-x-auto">
         <table class="table w-full">
           <thead>
             <tr>
@@ -220,7 +220,7 @@ onMounted(() => {
       <!-- Pagination -->
       <div class="flex items-center justify-between mt-4 pt-4 border-t">
         <p class="text-sm text-text-secondary">
-          {{ t('logs.pagination.page', { current: logsPage, total: logsTotalPages }) }}
+          {{ paginationText }}
         </p>
         <div class="flex gap-2">
           <button
@@ -228,17 +228,17 @@ onMounted(() => {
             @click="prevLogsPage"
             :disabled="logsPage === 1"
           >
-            <Icon name="ChevronLeft" :size="18" />
+            Previous
           </button>
           <button
             class="btn btn-sm btn-ghost"
             @click="nextLogsPage"
             :disabled="logsPage === logsTotalPages"
           >
-            <Icon name="ChevronRight" :size="18" />
+            Next
           </button>
         </div>
       </div>
-    </Card>
+    </div>
   </div>
 </template>

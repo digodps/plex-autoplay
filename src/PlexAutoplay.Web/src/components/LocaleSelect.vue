@@ -28,7 +28,7 @@ function closeMenu() {
 </script>
 
 <template>
-  <div class="relative" v-click-outside="closeMenu">
+  <div class="relative" v-click-outside="closeMenu" data-testid="locale-select">
     <button
       class="btn btn-ghost p-2 rounded-lg flex items-center gap-1.5"
       @click="isOpen = !isOpen"
@@ -51,6 +51,7 @@ function closeMenu() {
           :aria-selected="localeStore.currentLocale === locale.value"
           class="dropdown-item flex items-center gap-3"
           @click="selectLocale(locale.value)"
+          :data-testid="`locale-option-${locale.value}`"
         >
           <FlagIcon :code="locale.value" :size="20" class="text-text-secondary" />
           <span class="whitespace-nowrap">{{ t(locale.label) }}</span>

@@ -6,7 +6,7 @@ import Icon from '@/components/Icon.vue'
 interface Props {
   items: Array<{
     label: string
-    to?: { name: string; params?: Record<string, string> }
+    to?: { name: string; params?: Record<string, string>; query?: Record<string, string> }
     disabled?: boolean
   }>
 }
@@ -15,7 +15,7 @@ const props = defineProps<Props>()
 const router = useRouter()
 const { t } = useI18n()
 
-function navigate(to: { name: string; params?: Record<string, string> } | undefined) {
+function navigate(to: { name: string; params?: Record<string, string>; query?: Record<string, string> } | undefined) {
   if (to) router.push(to)
 }
 </script>

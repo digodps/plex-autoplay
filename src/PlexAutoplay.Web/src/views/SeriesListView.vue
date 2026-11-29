@@ -171,6 +171,7 @@ function goBack() {
           @input="formatSearchInput"
           :value="searchQuery"
           autocomplete="off"
+          data-testid="series-search"
         />
         <Icon name="Search" :size="18" class="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none" />
       </div>
@@ -187,13 +188,14 @@ function goBack() {
       <p class="text-text-secondary">{{ t('libraries.tryDifferentSearch') }}</p>
     </div>
 
-    <div v-else class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div v-else class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" data-testid="series-grid">
       <Card
         v-for="s in series"
         :key="s.ratingKey"
         class="p-3 flex flex-col h-full group animate-slide-up cursor-pointer"
         hover
         @click="goToMarkers(s)"
+        data-testid="series-card"
       >
         <div class="relative aspect-[2/3] rounded-lg overflow-hidden bg-[var(--color-bg-tertiary)] mb-3">
           <img

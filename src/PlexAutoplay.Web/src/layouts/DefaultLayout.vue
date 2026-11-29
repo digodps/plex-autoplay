@@ -20,11 +20,12 @@ const { isOpen: confirmOpen, options: confirmOptions, close: confirmClose } = us
     </main>
 
     <!-- Toast container -->
-    <div class="toast-container" v-if="toasts.length">
+    <div class="toast-container" data-testid="toast-container" v-if="toasts.length">
       <div
         v-for="toast in toasts"
         :key="toast.id"
         :class="['toast', `toast-${toast.type}`]"
+        :data-testid="`toast-${toast.type}`"
         @click="removeToast(toast.id)"
       >
         <div class="flex-1 min-w-0">

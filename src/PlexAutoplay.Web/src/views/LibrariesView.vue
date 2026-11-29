@@ -4,12 +4,15 @@ import { useToast } from '@/composables/useToast'
 import { api } from '@/composables/useApi'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
+import { useSyncStatus } from '@/composables/useSyncStatus'
 import Icon from '@/components/Icon.vue'
 import Card from '@/components/Card.vue'
+import SyncButton from '@/components/SyncButton.vue'
 
 const toast = useToast()
 const { t } = useI18n()
 const router = useRouter()
+const { refresh: refreshSyncStatus } = useSyncStatus()
 
 const libraries = ref<any[]>([])
 const loading = ref(true)
@@ -35,6 +38,7 @@ async function scanLibrary(libraryKey: string) {
     const response = await api.plex.scanLibrary(libraryKey)
     if (response.ok) {
       toast.success(t('toast.scanStarted'))
+      await refreshSyncStatus()
     } else {
       toast.error(t('toast.scanFailed'))
     }
@@ -85,6 +89,7 @@ onMounted(() => {
         class="p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4"
         hover
         @click="openLibrary(lib)"
+        data-testid="library-card"
       >
         <div class="flex items-center gap-4 flex-1 min-w-0 cursor-pointer">
           <div class="w-12 h-12 rounded-lg bg-accent/10 flex items-center justify-center flex-shrink-0">
@@ -99,18 +104,17 @@ onMounted(() => {
         </div>
 
         <div class="flex items-center gap-3 flex-wrap">
-          <span class="badge badge-neutral">{{ t('libraries.lastScan') }}: {{ formatDate(lib.lastScan) }}</span>
-          <button
-            class="btn btn-secondary p-2"
-            @click.stop="scanLibrary(lib.key)"
-            :disabled="scanning[lib.key]"
+          <span class="badge badge-neutral" data-testid="sync-badge">{{ t('libraries.lastScan') }}: {{ formatDate(lib.lastScan) }}</span>
+          <SyncButton
+            :action="() => scanLibrary(lib.key)"
+            icon="RefreshCw"
+            label=""
+            variant="secondary"
+            size="sm"
             :title="t('libraries.scan')"
-          >
-            <span v-if="scanning[lib.key]" class="flex items-center gap-2">
-              <span class="loading-spinner" :style="{ width: '16px', height: '16px', borderWidth: '2px' }" />
-            </span>
-            <Icon v-else name="RefreshCw" :size="16" />
-          </button>
+            test-id="scan-btn"
+            :disabled="scanning[lib.key]"
+          />
         </div>
       </Card>
     </div>

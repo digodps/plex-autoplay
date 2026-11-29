@@ -25,7 +25,7 @@ function closeMenu() {
 </script>
 
 <template>
-  <div class="relative" v-click-outside="closeMenu">
+  <div class="relative" v-click-outside="closeMenu" data-testid="theme-select">
     <button
       class="btn btn-ghost p-2 rounded-lg"
       @click="isOpen = !isOpen"
@@ -48,6 +48,7 @@ function closeMenu() {
           :aria-selected="themeStore.mode === theme.value"
           class="dropdown-item flex items-center gap-3"
           @click="selectTheme(theme.value)"
+          :data-testid="`theme-option-${theme.value}`"
         >
           <Icon :name="theme.icon" :size="18" />
           <span>{{ t(theme.label) }}</span>
