@@ -105,8 +105,7 @@
       "level": "Nível",
       "jobId": "Job ID",
       "jobStatus": "Status do Job",
-      "message": "Mensagem",
-      "suggestion": "Sugestão"
+      "message": "Mensagem"
     },
     "level": {
       "debug": "Debug",
@@ -158,8 +157,9 @@
     "test": "Testar",
     "connectionSuccess": "Conexão bem-sucedida!",
     "connectionFailed": "Falha na conexão",
-    "mediaRoots": "Pastas das bibliotecas",
-    "addMediaRoot": "Adicionar pasta das bibliotecas",
+    "mediaRoots": "Pastas de mídia (MEDIA_ROOTS)",
+    "mediaRootsHelp": "Caminhos absolutos dentro do container onde o app busca arquivos de vídeo para rodar o ffmpeg e detectar marcadores (intro/créditos). Configure uma raiz ampla que cubra todas as suas bibliotecas — ex.: /media ou /data. O app varre recursivamente; não precisa adicionar pasta por pasta/série.",
+    "addMediaRoot": "Adicionar pasta de mídia (ex.: /media, /data/tv)",
     "browseFolders": "Navegar Pastas",
     "browseError": "Falha ao listar diretório",
     "noFolders": "Nenhuma subpasta",

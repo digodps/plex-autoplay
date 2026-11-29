@@ -307,6 +307,7 @@ onMounted(() => {
 
           <div class="border-t border-border-faint pt-6 space-y-4">
             <h3 class="text-lg font-medium text-text-primary">{{ t('settings.mediaRoots') }}</h3>
+            <p class="text-sm text-text-muted">{{ t('settings.mediaRootsHelp') }}</p>
 
             <div class="space-y-2">
               <div class="flex gap-2">

@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.IO;
+using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using PlexAutoplay.Domain.Entities;
 using PlexAutoplay.Domain.Ports;
@@ -12,6 +14,7 @@ public record ScanSummary(int Processed, int Skipped, int Errors);
 /// <summary>
 /// Fronteira de escaneamento de bibliotecas: skip-se-já-tem-intro-e-credits,
 /// resolve o caminho local, detecta marcadores (ffprobe) e grava no repositório.
+/// Processa episódios em paralelo com limite de concorrência.
 /// </summary>
 public class LibraryScanUseCase
 {
@@ -20,6 +23,7 @@ public class LibraryScanUseCase
     private readonly ISeriesEpisodeRepository _episodeRepository;
     private readonly IPathResolver _pathResolver;
     private readonly ILogger<LibraryScanUseCase> _logger;
+    private readonly int _maxParallelism;
 
     public LibraryScanUseCase(
         IMarkerDetector markerDetector,
@@ -33,6 +37,17 @@ public class LibraryScanUseCase
         _episodeRepository = episodeRepository;
         _pathResolver = pathResolver;
         _logger = logger;
+        _maxParallelism = GetMaxParallelism();
+    }
+
+    private static int GetMaxParallelism()
+    {
+        var env = Environment.GetEnvironmentVariable("MARKER_SCAN_MAX_PARALLELISM");
+        if (int.TryParse(env, out var value) && value > 0)
+            return value;
+        // Default: half of logical processors, min 2, max 8
+        var cores = Environment.ProcessorCount;
+        return Math.Clamp(cores / 2, 2, 8);
     }
 
     public async Task<ScanSummary> ScanLibraryAsync(
@@ -47,9 +62,41 @@ public class LibraryScanUseCase
         var errors = 0;
 
         var episodeList = seeds.ToList();
-        Log("info", $"[ESCANEAMENTO] {episodeList.Count} episódios para processar", jobId, scanJobLogs);
+        Log("info", $"[ESCANEAMENTO] {episodeList.Count} episódios para processar (paralelismo: {_maxParallelism})", jobId, scanJobLogs);
 
+        // Pre-filter: check which episodes already have both markers
+        var toProcess = new List<EpisodeSeed>();
         foreach (var seed in episodeList)
+        {
+            var hasIntro = await _markerRepository.ExistsAsync(seed.RatingKey, "intro");
+            var hasCredits = await _markerRepository.ExistsAsync(seed.RatingKey, "credits");
+            if (hasIntro && hasCredits)
+            {
+                skipped++;
+                Log("info", $"[EP {seed.RatingKey}] ⏭ PULADO (já tem intro e credits): S{seed.SeasonNumber:D2}E{seed.EpisodeNumber:D2} \"{seed.Title}\"", jobId, scanJobLogs);
+            }
+            else
+            {
+                toProcess.Add(seed);
+            }
+        }
+
+        if (toProcess.Count == 0)
+        {
+            Log("info", $"[ESCANEAMENTO] Concluído: 0 processados, {skipped} pulados, 0 erros", jobId, scanJobLogs);
+            return new ScanSummary(0, skipped, 0);
+        }
+
+        Log("info", $"[ESCANEAMENTO] {toProcess.Count} episódios precisam de detecção, {skipped} já completos", jobId, scanJobLogs);
+
+        // Process in parallel with limited concurrency
+        var options = new ParallelOptions { MaxDegreeOfParallelism = _maxParallelism };
+        var processedCount = 0;
+        var skippedCount = 0;
+        var errorsCount = 0;
+        var lockObj = new object();
+
+        await Parallel.ForEachAsync(toProcess, options, async (seed, ct) =>
         {
             var episodeStopwatch = Stopwatch.StartNew();
             var ratingKey = seed.RatingKey;
@@ -68,23 +115,12 @@ public class LibraryScanUseCase
                     UpdatedAt = DateTime.UtcNow
                 });
 
-                // Check if already has both markers
-                var hasIntro = await _markerRepository.ExistsAsync(ratingKey, "intro");
-                var hasCredits = await _markerRepository.ExistsAsync(ratingKey, "credits");
-
-                if (hasIntro && hasCredits)
-                {
-                    skipped++;
-                    Log("info", $"[EP {ratingKey}] ⏭ PULADO (já tem intro e credits): {episodeId} - {FormatDuration(episodeStopwatch.Elapsed)}", jobId, scanJobLogs);
-                    continue;
-                }
-
                 var localPath = _pathResolver.Resolve(mediaRoots, seed.FilePath);
                 if (string.IsNullOrEmpty(localPath) || !File.Exists(localPath))
                 {
-                    skipped++;
+                    Interlocked.Increment(ref skippedCount);
                     Log("warning", $"[EP {ratingKey}] ⏭ PULADO (arquivo não encontrado): {episodeId} | Caminho resolvido: '{localPath ?? "null"}' - {FormatDuration(episodeStopwatch.Elapsed)}", jobId, scanJobLogs);
-                    continue;
+                    return;
                 }
 
                 Log("debug", $"[EP {ratingKey}] 🔍 Detectando marcadores: {episodeId} | Arquivo: {localPath}", jobId, scanJobLogs);
@@ -96,7 +132,8 @@ public class LibraryScanUseCase
                 if (markers.Count == 0)
                 {
                     Log("info", $"[EP {ratingKey}] ⚠ NENHUM MARCADOR DETECTADO: {episodeId} - Detecção: {FormatDuration(detectStopwatch.Elapsed)} - Total: {FormatDuration(episodeStopwatch.Elapsed)}", jobId, scanJobLogs);
-                    continue;
+                    Interlocked.Increment(ref skippedCount);
+                    return;
                 }
 
                 var addedMarkers = 0;
@@ -106,7 +143,7 @@ public class LibraryScanUseCase
                     if (!await _markerRepository.ExistsAsync(ratingKey, marker.Kind))
                     {
                         await _markerRepository.AddAsync(marker with { RatingKey = ratingKey, Origin = origin ?? marker.Origin });
-                        processed++;
+                        Interlocked.Increment(ref processedCount);
                         addedMarkers++;
                         Log("info", $"[EP {ratingKey}] ✓ MARCADOR {marker.Kind.ToUpper()} ADICIONADO: {episodeId} | Início: {marker.StartMs / 1000.0:F2}s, Fim: {marker.EndMs / 1000.0:F2}s - {FormatDuration(markerStopwatch.Elapsed)}", jobId, scanJobLogs);
                     }
@@ -123,14 +160,19 @@ public class LibraryScanUseCase
                 else
                 {
                     Log("info", $"[EP {ratingKey}] = INALTERADO (marcadores já existentes): {episodeId} - Detecção: {FormatDuration(detectStopwatch.Elapsed)} - Total: {FormatDuration(episodeStopwatch.Elapsed)}", jobId, scanJobLogs);
+                    Interlocked.Increment(ref skippedCount);
                 }
             }
             catch (Exception ex)
             {
-                errors++;
-                Log("error", $"[EP {ratingKey}] ✗ ERRO: {episodeId} - {FormatDuration(episodeStopwatch.Elapsed)}", jobId, scanJobLogs);
+                Interlocked.Increment(ref errorsCount);
+                Log("error", $"[EP {ratingKey}] ✗ ERRO: {episodeId} - {FormatDuration(episodeStopwatch.Elapsed)} - {ex.Message}", jobId, scanJobLogs);
             }
-        }
+        });
+
+        processed = processedCount;
+        skipped += skippedCount;
+        errors = errorsCount;
 
         Log("info", $"[ESCANEAMENTO] Concluído: {processed} processados, {skipped} pulados, {errors} erros", jobId, scanJobLogs);
         return new ScanSummary(processed, skipped, errors);
@@ -142,7 +184,6 @@ public class LibraryScanUseCase
         {
             _ = Task.Run(async () => await scanJobLogs.AddLogAsync(jobId, level, message));
         }
-        // Also log to standard logger
         switch (level.ToLower())
         {
             case "debug":

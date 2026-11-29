@@ -32,7 +32,7 @@
 | Docker Compose (plugin) | 2.x |
 | Plex Media Server | qualquer versão recente, acessível pelo container |
 | Conta Plex com **Owner / Admin** | – |
-| Mídia legível no container | arquivos montados como volumes e listados em `MEDIA_ROOTS` (necessário para a detecção com ffmpeg) |
+| Mídia legível no container | arquivos montados como volumes e listados em `MEDIA_ROOTS` — **configure uma raiz ampla** (ex.: `/media` ou `/data`) que cubra todas as bibliotecas; o app varre recursivamente, não precisa adicionar pasta por pasta/série |
 
 ---
 
@@ -56,7 +56,7 @@ cp .env.example .env
 # Health: http://localhost:8080/health
 
 # 5️⃣  No wizard de setup (/setup) crie a senha admin
-#     → Em ⚙ Configurações confirme URL/Token do Plex e MEDIA_ROOTS
+#     → Em ⚙ Configurações confirme URL/Token do Plex e **MEDIA_ROOTS** (raiz ampla ex.: `/media`; o app varre recursivamente)
 #     → Em ▤ Bibliotecas → séries → episódios → sincronize os marcadores
 ```
 
@@ -134,14 +134,14 @@ O container roda .NET 10 ASP.NET Core + Vue SPA + SQLite + ffmpeg.
 
 - **HTTP** na porta 80 do container (mapeada para 8080 no host por padrão).
 - **TLS/HTTPS** é responsabilidade da infraestrutura do usuário (reverse proxy: NGINX, Traefik, Caddy, ou load balancer cloud).
-- **Volumes**: bind mount de `/data` (SQLite) e um ou mais diretórios de mídia listados em `MEDIA_ROOTS`.
+- **Volumes**: bind mount de `/data` (SQLite) e diretórios de mídia. Em `MEDIA_ROOTS` configure **uma raiz ampla** (ex.: `/media`) que cubra todas as bibliotecas; o app varre recursivamente — não precisa adicionar pasta por pasta/série.
 - **ffmpeg** é instalado na imagem para a detecção automática de marcadores (capítulos + silence detect).
 
 ---
 
 ## 🔍  Detecção automática de marcadores
 
-O detector (`FfmpegMarkerDetector`) roda para cada arquivo de vídeo encontrado em `MEDIA_ROOTS`:
+O detector (`FfmpegMarkerDetector`) roda para cada arquivo de vídeo encontrado **recursivamente** em `MEDIA_ROOTS` (configure uma raiz ampla, ex.: `/media`):
 
 1. **Capítulos**: se o arquivo tem capítulos nomeados (`intro`/`op`/`opening`, `credits`/`ed`/`ending`…), usa-os diretamente (origem `detected-chapter`).
 2. **Análise de silêncio** (fallback): quando não há capítulos, o `ffmpeg` faz silence/loudness detect:
@@ -209,7 +209,7 @@ O serviço embutido **substitui** a antiga abordagem do PlexAutoSkip via WebSock
 | `GET` | `/api/logs` | Logs recentes |
 | `GET` | `/api/logs/stream` | Logs em tempo real via **SSE** |
 | `GET` | `/api/images/{imagePath}` | Proxy de imagens do Plex |
-| `GET` | `/api/filesystem/directories` | Diretórios disponíveis para `MEDIA_ROOTS` |
+| `GET` | `/api/filesystem/directories` | Navegar diretórios do container para escolher `MEDIA_ROOTS` (raiz ampla) |
 | `GET` | `/health`, `/api/health` | Health check (público) |
 
 > Autenticação via **JWT Bearer** em todas as rotas de `/api/` (exceto auth/setup e health). Rotas não‑API servem a SPA (fallback para `index.html`).

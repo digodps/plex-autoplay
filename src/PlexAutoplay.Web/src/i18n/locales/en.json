@@ -105,8 +105,7 @@
       "level": "Level",
       "jobId": "Job ID",
       "jobStatus": "Job Status",
-      "message": "Message",
-      "suggestion": "Suggestion"
+      "message": "Message"
     },
     "level": {
       "debug": "Debug",
@@ -158,8 +157,9 @@
     "test": "Test",
     "connectionSuccess": "Connection successful!",
     "connectionFailed": "Connection failed",
-    "mediaRoots": "Library Folders",
-    "addMediaRoot": "Add Library Folder",
+    "mediaRoots": "Media Folders (MEDIA_ROOTS)",
+    "mediaRootsHelp": "Absolute paths inside the container where the app searches for video files to run ffmpeg and detect markers (intro/credits). Configure a broad root covering all your libraries — e.g., /media or /data. The app scans recursively; no need to add folder by folder/series.",
+    "addMediaRoot": "Add media folder (e.g., /media, /data/tv)",
     "browseFolders": "Browse Folders",
     "syncInterval": "Sync Interval (minutes)",
     "themeMode": "Theme Mode",

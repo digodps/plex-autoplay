@@ -105,8 +105,7 @@
       "level": "Nivel",
       "jobId": "Job ID",
       "jobStatus": "Estado del Job",
-      "message": "Mensaje",
-      "suggestion": "Sugerencia"
+      "message": "Mensaje"
     },
     "level": {
       "debug": "Depuración",
@@ -158,8 +157,9 @@
     "test": "Probar",
     "connectionSuccess": "¡Conexión exitosa!",
     "connectionFailed": "Falló la conexión",
-    "mediaRoots": "Carpetas de las bibliotecas",
-    "addMediaRoot": "Agregar carpeta de las bibliotecas",
+    "mediaRoots": "Carpetas de mídia (MEDIA_ROOTS)",
+    "mediaRootsHelp": "Rutas absolutas dentro del contenedor donde la app busca archivos de vídeo para ejecutar ffmpeg y detectar marcadores (intro/créditos). Configure una raíz amplia que cubra todas sus bibliotecas — ej.: /media o /data. La app escanea recursivamente; no necesita agregar carpeta por carpeta/serie.",
+    "addMediaRoot": "Agregar carpeta de mídia (ej.: /media, /data/tv)",
     "browseFolders": "Examinar Carpetas",
     "syncInterval": "Intervalo de Sincronización (minutos)",
     "themeMode": "Modo de Tema",
