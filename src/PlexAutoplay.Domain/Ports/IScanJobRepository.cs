@@ -18,6 +18,8 @@ public interface IScanJobRepository
     Task UpdateAsync(ScanJob job);
     /// <summary>Remove todos os jobs e seus logs.</summary>
     Task<int> ClearJobsAsync();
+    /// <summary>Marca jobs travados do serviço anterior (running/queued) como interrupted.</summary>
+    Task<int> MarkInterruptedJobsAsync();
 }
 
 /// <summary>Porta para persistência e recuperação de linhas de log de varredura.</summary>

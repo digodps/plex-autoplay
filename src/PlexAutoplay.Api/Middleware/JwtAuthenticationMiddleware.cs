@@ -91,6 +91,14 @@ public class JwtAuthenticationMiddleware
             return;
         }
 
+        // Also accept token from query string (for EventSource which can't send headers/cookies cross-origin)
+        var queryToken = context.Request.Query["access_token"].FirstOrDefault();
+        if (!string.IsNullOrEmpty(queryToken) && _tokenService.ValidateToken(queryToken))
+        {
+            await _next(context);
+            return;
+        }
+
         context.Response.StatusCode = StatusCodes.Status401Unauthorized;
     }
 }

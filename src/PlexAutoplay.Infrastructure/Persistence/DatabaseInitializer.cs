@@ -135,6 +135,21 @@ public static class DatabaseInitializer
             """, false),
         (17, "CREATE INDEX IF NOT EXISTS IX_SeriesEpisode_SeriesRatingKey ON SeriesEpisode(SeriesRatingKey)", true),
         (18, "ALTER TABLE UserThemePreferences DROP COLUMN AccentColor", true),
+        (19, """
+            CREATE TABLE IF NOT EXISTS Movie (
+                RatingKey TEXT NOT NULL PRIMARY KEY,
+                LibraryRatingKey TEXT NOT NULL,
+                Title TEXT NOT NULL,
+                Summary TEXT NOT NULL,
+                Thumb TEXT NOT NULL,
+                DurationSeconds INTEGER NOT NULL DEFAULT 0,
+                Genre TEXT NOT NULL DEFAULT '',
+                AddedAt TEXT NOT NULL DEFAULT (datetime('now')),
+                UpdatedAt TEXT NOT NULL DEFAULT (datetime('now')),
+                FOREIGN KEY (LibraryRatingKey) REFERENCES Library(RatingKey) ON DELETE CASCADE
+            )
+            """, false),
+        (20, "CREATE INDEX IF NOT EXISTS IX_Movie_LibraryRatingKey ON Movie(LibraryRatingKey)", true),
     ];
 
     public static async Task InitializeAsync(string connectionString)

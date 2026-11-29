@@ -10,4 +10,5 @@ public interface ISkipMonitor
     IReadOnlyList<SkipHistoryEntry> RecentSkips { get; }
     void UpdateSessions(IReadOnlyList<SessionStatus> sessions);
     void RecordSkip(SkipHistoryEntry entry);
+    event Action? SessionsUpdated;
 }

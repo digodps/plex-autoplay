@@ -90,7 +90,13 @@ public static class PlexEndpoints
                                 continue;
                             }
 
-                            var seeds = episodesResult.Episodes.Select(e => new EpisodeSeed(e.RatingKey, e.FilePath));
+                            var seeds = episodesResult.Episodes.Select(e => new EpisodeSeed(
+                                e.RatingKey,
+                                e.ParentRatingKey,
+                                e.ParentIndex,
+                                e.Index,
+                                e.Title,
+                                e.FilePath));
                             var current = await settings.GetAsync();
                             var summary = await libraryScan.ScanLibraryAsync(seeds, current.MediaRoots, origin: "detected");
 

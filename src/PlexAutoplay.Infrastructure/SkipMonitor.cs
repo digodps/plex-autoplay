@@ -7,6 +7,7 @@ namespace PlexAutoplay.Infrastructure;
 /// <summary>
 /// Monitor singleton thread-safe para sessões ativas e histórico de skips.
 /// Mantém últimos 50 skips em anel (memória, perdido no restart — upgrade path: tabela SQLite).
+/// Expõe evento para notificação em tempo real via SSE/WebSocket.
 /// </summary>
 public sealed class SkipMonitor : ISkipMonitor
 {
@@ -14,6 +15,9 @@ public sealed class SkipMonitor : ISkipMonitor
     private readonly object _lock = new();
     private List<SessionStatus> _sessions = new();
     private readonly Queue<SkipHistoryEntry> _skips = new();
+
+    /// <summary>Disparado quando sessões mudam ou skip é registrado.</summary>
+    public event Action? SessionsUpdated;
 
     public IReadOnlyList<SessionStatus> Sessions
     {
@@ -43,6 +47,7 @@ public sealed class SkipMonitor : ISkipMonitor
         {
             _sessions = sessions.ToList();
         }
+        SessionsUpdated?.Invoke();
     }
 
     public void RecordSkip(SkipHistoryEntry entry)
@@ -53,5 +58,6 @@ public sealed class SkipMonitor : ISkipMonitor
             while (_skips.Count > MaxRecentSkips)
                 _skips.Dequeue();
         }
+        SessionsUpdated?.Invoke();
     }
 }

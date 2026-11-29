@@ -68,11 +68,13 @@ set +a
 
 # Valida variáveis obrigatórias
 MISSING_VARS=()
-for var in "${REQUIRED_VARS[@]}"; do
-  if [[ -z "${!var:-}" ]]; then
-    MISSING_VARS+=("$var")
-  fi
-done
+if [[ ${#REQUIRED_VARS[@]} -gt 0 ]]; then
+  for var in "${REQUIRED_VARS[@]}"; do
+    if [[ -z "${!var:-}" ]]; then
+      MISSING_VARS+=("$var")
+    fi
+  done
+fi
 
 if [[ ${#MISSING_VARS[@]} -gt 0 ]]; then
   error "Variáveis obrigatórias não definidas no .env:"

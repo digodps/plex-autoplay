@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using PlexAutoplay.Domain.Ports;
 using Serilog;
+using System.Text.Json;
 
 namespace PlexAutoplay.Api.Endpoints;
 
@@ -34,7 +35,13 @@ public static class LogEndpoints
                 jobId = l.JobId ?? "",
                 jobStatus = l.JobStatus ?? ""
             }).ToList();
-            return Results.Json(result);
+            
+            var json = JsonSerializer.Serialize(result, new JsonSerializerOptions
+            {
+                PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+                WriteIndented = false
+            });
+            return Results.Text(json, "application/json");
         });
 
         // Streaming de logs via Server-Sent Events (SSE)

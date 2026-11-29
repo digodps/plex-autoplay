@@ -61,7 +61,13 @@ public sealed class EpisodeMarkerSyncUseCase
                     continue;
                 }
 
-                var seeds = episodesResult.Episodes.Select(e => new EpisodeSeed(e.RatingKey, e.FilePath));
+                var seeds = episodesResult.Episodes.Select(e => new EpisodeSeed(
+                    e.RatingKey,
+                    e.ParentRatingKey,
+                    e.ParentIndex,
+                    e.Index,
+                    e.Title,
+                    e.FilePath));
                 var summary = await _libraryScan.ScanLibraryAsync(seeds, settings.MediaRoots, origin: "detected");
 
                 processed += summary.Processed;

@@ -101,6 +101,23 @@ public sealed class SqliteScanJobRepository : IScanJobRepository
         return await conn.ExecuteAsync(sql);
     }
 
+    public async Task<int> MarkInterruptedJobsAsync()
+    {
+        const string sql = """
+            UPDATE ScanJob
+            SET Status = 'interrupted', ErrorMessage = @ErrorMessage, UpdatedAt = @UpdatedAt
+            WHERE Status IN ('running', 'queued')
+            """;
+
+        await using var conn = CreateConnection();
+        await conn.OpenAsync();
+        return await conn.ExecuteAsync(sql, new
+        {
+            ErrorMessage = "Serviço encerrado anteriormente; job não finalizado.",
+            UpdatedAt = DateTime.UtcNow.ToString("o")
+        });
+    }
+
     private static ScanJob MapJob(dynamic row) => new ScanJob
     {
         JobId = row.JobId,

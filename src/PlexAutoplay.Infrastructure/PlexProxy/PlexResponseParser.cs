@@ -84,7 +84,8 @@ public static class PlexResponseParser
                     item.ParentIndex,
                     item.Index,
                     filePath,
-                    item.Thumb ?? ""));
+                    item.Thumb ?? "",
+                    item.ParentRatingKey ?? ""));
             }
         }
 
@@ -119,6 +120,37 @@ public static class PlexResponseParser
         }
 
         return (series, container.TotalSize);
+    }
+
+    public static (IReadOnlyList<PlexMovieDto> Items, int TotalSize) ParseMovies(string json)
+    {
+        var root = JsonSerializer.Deserialize<PlexRoot>(json, Options);
+        var container = root?.MediaContainer;
+        if (container is null)
+            return (Array.Empty<PlexMovieDto>(), 0);
+
+        var movies = new List<PlexMovieDto>();
+        if (container.Metadata is not null)
+        {
+            foreach (var item in container.Metadata)
+            {
+                // Filtro: apenas filmes
+                if (item.Type is not null && item.Type != "movie")
+                    continue;
+
+                var genre = item.Genre is { Count: > 0 } ? item.Genre[0].Tag ?? "" : "";
+
+                movies.Add(new PlexMovieDto(
+                    item.RatingKey ?? "",
+                    item.Title ?? "",
+                    item.Duration,
+                    item.Thumb ?? "",
+                    item.Summary ?? "",
+                    genre));
+            }
+        }
+
+        return (movies, container.TotalSize);
     }
 
     public static PlexIdentityResult ParseIdentity(string xml)
@@ -177,6 +209,8 @@ public static class PlexResponseParser
         public string? Type { get; set; }
         public int ParentIndex { get; set; }
         public int Index { get; set; }
+        public string? ParentRatingKey { get; set; }
+        public int Duration { get; set; }
         public List<PlexMediaItem>? Media { get; set; }
         public List<PlexGenreItem>? Genre { get; set; }
     }

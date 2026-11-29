@@ -34,6 +34,22 @@ public class SynchronizationBackgroundService : BackgroundService
     {
         _logger.LogInformation("SynchronizationBackgroundService iniciado");
 
+        // Reseta jobs travados no banco de dados (running/queued anteriores ao restart)
+        try
+        {
+            using var scope = _serviceProvider.CreateScope();
+            var scanJobs = scope.ServiceProvider.GetRequiredService<IScanJobRepository>();
+            var updatedCount = await scanJobs.MarkInterruptedJobsAsync();
+            if (updatedCount > 0)
+            {
+                _logger.LogInformation("Marcados {Count} jobs órfãos/travados como interrupted na carga do serviço", updatedCount);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Falha ao marcar jobs travados no startup");
+        }
+
         // Initial delay before first sync cycle
         try
         {

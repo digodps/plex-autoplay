@@ -45,6 +45,8 @@ public static class ServiceCollectionExtensions
             new PlexAutoplay.Infrastructure.Persistence.Repositories.SqliteSeriesRepository(sqliteConnectionString));
         services.AddSingleton<ISeriesEpisodeRepository>(
             new PlexAutoplay.Infrastructure.Persistence.Repositories.SqliteSeriesEpisodeRepository(sqliteConnectionString));
+        services.AddSingleton<IMovieRepository>(
+            new PlexAutoplay.Infrastructure.Persistence.Repositories.SqliteMovieRepository(sqliteConnectionString));
         services.AddSingleton<IAppSettingsStore>(
             new PlexAutoplay.Infrastructure.Persistence.Repositories.SqliteAppSettingsStore(sqliteConnectionString));
         services.AddSingleton<UpdateAppSettingsUseCase>();

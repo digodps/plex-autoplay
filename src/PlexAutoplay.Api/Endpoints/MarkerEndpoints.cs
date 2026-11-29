@@ -87,7 +87,13 @@ public static class MarkerEndpoints
                         await markerRepository.DeleteAsync(ep.RatingKey, "credits");
                     }
 
-                    var seeds = episodes.Select(e => new EpisodeSeed(e.RatingKey, e.FilePath));
+                    var seeds = episodes.Select(e => new EpisodeSeed(
+                                e.RatingKey,
+                                e.ParentRatingKey,
+                                e.ParentIndex,
+                                e.Index,
+                                e.Title,
+                                e.FilePath));
                     var summary = await libraryScan.ScanLibraryAsync(seeds, currentSettings.MediaRoots, origin: "detected");
                     processedMarkers += summary.Processed;
                     skippedMarkers += summary.Skipped;
@@ -215,7 +221,13 @@ public static class MarkerEndpoints
             }
 
             var currentSettings = await settings.GetAsync();
-            var seeds = episodes.Select(e => new EpisodeSeed(e.RatingKey, e.FilePath));
+            var seeds = episodes.Select(e => new EpisodeSeed(
+                                e.RatingKey,
+                                e.ParentRatingKey,
+                                e.ParentIndex,
+                                e.Index,
+                                e.Title,
+                                e.FilePath));
             var summary = await libraryScan.ScanLibraryAsync(seeds, currentSettings.MediaRoots, origin: "detected");
 
             return Results.Ok(new { processed = summary.Processed, skipped = summary.Skipped, total = episodes.Count });
@@ -251,7 +263,13 @@ public static class MarkerEndpoints
             }
 
             var currentSettings = await settings.GetAsync();
-            var seed = new EpisodeSeed(ep.RatingKey, ep.FilePath);
+            var seed = new EpisodeSeed(
+                    ep.RatingKey,
+                    ep.ParentRatingKey,
+                    ep.ParentIndex,
+                    ep.Index,
+                    ep.Title,
+                    ep.FilePath);
             var summary = await libraryScan.ScanLibraryAsync(new[] { seed }, currentSettings.MediaRoots, origin: "detected");
 
             return Results.Ok(new { processed = summary.Processed, skipped = summary.Skipped, total = 1 });
@@ -296,7 +314,13 @@ public static class MarkerEndpoints
                     await markerRepository.DeleteAsync(ep.RatingKey, "credits");
                 }
 
-                var seeds = episodes.Select(e => new EpisodeSeed(e.RatingKey, e.FilePath));
+                var seeds = episodes.Select(e => new EpisodeSeed(
+                                e.RatingKey,
+                                e.ParentRatingKey,
+                                e.ParentIndex,
+                                e.Index,
+                                e.Title,
+                                e.FilePath));
                 var summary = await libraryScan.ScanLibraryAsync(seeds, currentSettings.MediaRoots, origin: "detected");
                 processedMarkers += summary.Processed;
                 skippedMarkers += summary.Skipped;

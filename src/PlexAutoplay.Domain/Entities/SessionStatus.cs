@@ -16,4 +16,14 @@ public sealed record SessionStatus(
     long PositionMs,
     long DurationMs,
     string State,
-    MarkerTarget? NextMarker);
+    MarkerTarget? NextMarker,
+
+    // Metadados diretos do Plex /status/sessions (Video element)
+    string? GrandparentTitle,      // Show title
+    string? ParentTitle,           // Season title
+    string? Title,                 // Episode title
+    int ParentIndex,               // Season number
+    int Index,                     // Episode number
+    string? GrandparentRatingKey,  // Show ratingKey
+    string? ParentRatingKey,       // Season ratingKey
+    string Type);                  // "episode" or "movie"

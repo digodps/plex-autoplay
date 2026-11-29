@@ -1,8 +1,9 @@
 namespace PlexAutoplay.Application.UseCases;
 
+using PlexAutoplay.Domain.Entities;
 using PlexAutoplay.Domain.Ports;
 
-public record EpisodeSeed(string RatingKey, string FilePath);
+public record EpisodeSeed(string RatingKey, string SeriesRatingKey, int SeasonNumber, int EpisodeNumber, string Title, string FilePath);
 
 public record ScanSummary(int Processed, int Skipped);
 
@@ -14,15 +15,18 @@ public class LibraryScanUseCase
 {
     private readonly IMarkerDetector _markerDetector;
     private readonly IMarkerRepository _markerRepository;
+    private readonly ISeriesEpisodeRepository _episodeRepository;
     private readonly IPathResolver _pathResolver;
 
     public LibraryScanUseCase(
         IMarkerDetector markerDetector,
         IMarkerRepository markerRepository,
+        ISeriesEpisodeRepository episodeRepository,
         IPathResolver pathResolver)
     {
         _markerDetector = markerDetector;
         _markerRepository = markerRepository;
+        _episodeRepository = episodeRepository;
         _pathResolver = pathResolver;
     }
 
@@ -37,6 +41,17 @@ public class LibraryScanUseCase
         foreach (var seed in seeds)
         {
             var ratingKey = seed.RatingKey;
+
+            // Upsert episode metadata
+            await _episodeRepository.UpsertAsync(new SeriesEpisode
+            {
+                RatingKey = ratingKey,
+                SeriesRatingKey = seed.SeriesRatingKey,
+                SeasonNumber = seed.SeasonNumber,
+                EpisodeNumber = seed.EpisodeNumber,
+                Title = seed.Title,
+                UpdatedAt = DateTime.UtcNow
+            });
 
             if (await _markerRepository.ExistsAsync(ratingKey, "intro") &&
                 await _markerRepository.ExistsAsync(ratingKey, "credits"))

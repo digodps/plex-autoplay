@@ -132,7 +132,15 @@ public class PlexAutoSkipBackgroundService : BackgroundService
                 session.PositionMs,
                 session.DurationMs,
                 "playing",
-                target));
+                target,
+                session.GrandparentTitle,
+                session.ParentTitle,
+                session.Title,
+                session.ParentIndex,
+                session.Index,
+                session.GrandparentRatingKey,
+                session.ParentRatingKey,
+                session.Type));
         }
 
         _monitor.UpdateSessions(sessionStatuses);
@@ -213,17 +221,32 @@ public class PlexAutoSkipBackgroundService : BackgroundService
                     var player = video.Elements("Player").FirstOrDefault(p => p.Attribute("state")?.Value == "playing");
                     if (player == null) continue;
 
-                    sessions.Add(new PlexSessionInfo
-                    {
-                        PositionMs = viewOffset,
-                        DurationMs = durationMs,
-                        RatingKey = ratingKey,
-                        ClientIp = player.Attribute("address")?.Value ?? string.Empty,
-                        MachineIdentifier = player.Attribute("machineIdentifier")?.Value ?? string.Empty,
-                        Product = player.Attribute("product")?.Value ?? string.Empty,
-                        Platform = player.Attribute("platform")?.Value ?? string.Empty,
-                        Version = player.Attribute("version")?.Value ?? string.Empty,
-                    });
+                    // Platform: tenta Player.platform, senão Video.platform, senão "Desconhecido"
+                        var platform = player.Attribute("platform")?.Value
+                            ?? video.Attribute("platform")?.Value
+                            ?? "Desconhecido";
+
+                        sessions.Add(new PlexSessionInfo
+                        {
+                            PositionMs = viewOffset,
+                            DurationMs = durationMs,
+                            RatingKey = ratingKey,
+                            ClientIp = player.Attribute("address")?.Value ?? string.Empty,
+                            MachineIdentifier = player.Attribute("machineIdentifier")?.Value ?? string.Empty,
+                            Product = player.Attribute("product")?.Value ?? string.Empty,
+                            Platform = platform,
+                            Version = player.Attribute("version")?.Value ?? string.Empty,
+
+                            // Metadados diretos do Video element
+                            GrandparentTitle = video.Attribute("grandparentTitle")?.Value,
+                            ParentTitle = video.Attribute("parentTitle")?.Value,
+                            Title = video.Attribute("title")?.Value,
+                            ParentIndex = int.TryParse(video.Attribute("parentIndex")?.Value, out var pi) ? pi : 0,
+                            Index = int.TryParse(video.Attribute("index")?.Value, out var i) ? i : 0,
+                            GrandparentRatingKey = video.Attribute("grandparentRatingKey")?.Value,
+                            ParentRatingKey = video.Attribute("parentRatingKey")?.Value,
+                            Type = video.Attribute("type")?.Value ?? string.Empty,
+                        });
                 }
                 catch (Exception ex)
                 {
@@ -356,4 +379,14 @@ internal class PlexSessionInfo
     public string Product { get; set; } = string.Empty;
     public string Platform { get; set; } = string.Empty;
     public string Version { get; set; } = string.Empty;
+
+    // Metadata direto do Plex /status/sessions (Video element)
+    public string? GrandparentTitle { get; set; }      // Show title
+    public string? ParentTitle { get; set; }           // Season title (usually "Season X")
+    public string? Title { get; set; }                 // Episode title
+    public int ParentIndex { get; set; }               // Season number
+    public int Index { get; set; }                     // Episode number
+    public string? GrandparentRatingKey { get; set; }  // Show ratingKey
+    public string? ParentRatingKey { get; set; }       // Season ratingKey
+    public string Type { get; set; } = string.Empty;   // "episode" or "movie"
 }

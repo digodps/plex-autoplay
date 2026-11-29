@@ -9,6 +9,7 @@ public interface IPlexApiClient
     Task<PlexEpisodesResult> GetEpisodesAsync(string sectionKey);
     Task<PlexSeriesPage> GetSeriesAsync(string sectionKey, int containerStart, int containerSize, string? titleQuery = null);
     Task<PlexEpisodesResult> GetSeriesEpisodesAsync(string seriesKey);
+    Task<PlexMoviesPage> GetMoviesAsync(string sectionKey, int containerStart, int containerSize);
     Task<PlexIdentityResult> GetIdentityAsync(string plexUrl, string plexToken);
 }
 
@@ -52,7 +53,7 @@ public record PlexIdentityResult(
 }
 
 public record PlexLibraryDto(string Key, string Title, string Type, string Agent, long? UpdatedAt = null);
-public record PlexEpisodeDto(string RatingKey, string Title, int ParentIndex, int Index, string FilePath, string Thumb = "");
+public record PlexEpisodeDto(string RatingKey, string Title, int ParentIndex, int Index, string FilePath, string Thumb = "", string ParentRatingKey = "");
 
 /// <summary>
 /// Página do catálogo de séries com o total sincronizado do Plex para paginação.
@@ -69,3 +70,17 @@ public record PlexSeriesPage(
 /// Série do catálogo (thumbnail cru; o endpoint reescreve para o proxy de imagens).
 /// </summary>
 public record PlexSeriesDto(string RatingKey, string Title, string Summary, string Thumb, string Genre);
+
+/// <summary>
+/// Filme do catálogo Plex.
+/// </summary>
+public record PlexMovieDto(string RatingKey, string Title, int DurationSeconds, string Thumb = "", string Summary = "", string Genre = "");
+
+/// <summary>
+/// Página do catálogo de filmes.
+/// </summary>
+public record PlexMoviesPage(
+    IReadOnlyList<PlexMovieDto> Items,
+    int TotalSize,
+    int ContainerStart,
+    int ContainerSize);

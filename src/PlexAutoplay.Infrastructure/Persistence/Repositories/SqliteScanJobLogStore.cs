@@ -42,8 +42,8 @@ public sealed class SqliteScanJobLogStore : IScanJobLogStore
 
         if (!string.IsNullOrEmpty(jobId))
         {
-            where.Add("l.JobId = @JobId");
-            parameters.Add("@JobId", jobId);
+            where.Add("l.JobId LIKE @JobId COLLATE NOCASE");
+            parameters.Add("@JobId", $"%{jobId}%");
         }
 
         if (from.HasValue)
