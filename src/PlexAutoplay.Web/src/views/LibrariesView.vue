@@ -1,22 +1,16 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
-import { useToast } from '@/composables/useToast'
 import { api } from '@/composables/useApi'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
-import { useSyncStatus } from '@/composables/useSyncStatus'
 import Icon from '@/components/Icon.vue'
 import Card from '@/components/Card.vue'
-import SyncButton from '@/components/SyncButton.vue'
 
-const toast = useToast()
 const { t } = useI18n()
 const router = useRouter()
-const { refresh: refreshSyncStatus } = useSyncStatus()
 
 const libraries = ref<any[]>([])
 const loading = ref(true)
-const scanning = ref<Record<string, boolean>>({})
 
 async function loadLibraries() {
   loading.value = true
@@ -29,23 +23,6 @@ async function loadLibraries() {
     console.error('Failed to load libraries:', e)
   } finally {
     loading.value = false
-  }
-}
-
-async function scanLibrary(libraryKey: string) {
-  scanning.value[libraryKey] = true
-  try {
-    const response = await api.plex.scanLibrary(libraryKey)
-    if (response.ok) {
-      toast.success(t('toast.scanStarted'))
-      await refreshSyncStatus()
-    } else {
-      toast.error(t('toast.scanFailed'))
-    }
-  } catch {
-    toast.error(t('toast.scanFailed'))
-  } finally {
-    scanning.value[libraryKey] = false
   }
 }
 
@@ -105,16 +82,6 @@ onMounted(() => {
 
         <div class="flex items-center gap-3 flex-wrap">
           <span class="badge badge-neutral" data-testid="sync-badge">{{ t('libraries.lastScan') }}: {{ formatDate(lib.lastScan) }}</span>
-          <SyncButton
-            :action="() => scanLibrary(lib.key)"
-            icon="RefreshCw"
-            label=""
-            variant="secondary"
-            size="sm"
-            :title="t('libraries.scan')"
-            test-id="scan-btn"
-            :disabled="scanning[lib.key]"
-          />
         </div>
       </Card>
     </div>

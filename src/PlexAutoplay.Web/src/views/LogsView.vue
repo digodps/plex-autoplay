@@ -4,6 +4,7 @@ import { useToast } from '@/composables/useToast'
 import { api } from '@/composables/useApi'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/Icon.vue'
+import Modal from '@/components/Modal.vue'
 
 const toast = useToast()
 const { t } = useI18n()
@@ -38,6 +39,10 @@ const logsPage = ref(1)
 const logsPageSize = 50
 const logsTotalPages = ref(1)
 const logsFilter = ref({ jobId: '', level: '', text: '', from: '', to: '' })
+
+// Modal state
+const selectedLog = ref<any | null>(null)
+const showLogModal = ref(false)
 
 const debounceTimer = ref<ReturnType<typeof setTimeout> | null>(null)
 
@@ -96,6 +101,16 @@ async function prevLogsPage() {
     logsPage.value--
     await loadLogs(false)
   }
+}
+
+function openLogModal(log: any) {
+  selectedLog.value = log
+  showLogModal.value = true
+}
+
+function closeLogModal() {
+  showLogModal.value = false
+  selectedLog.value = null
 }
 
 onMounted(() => {
@@ -194,7 +209,13 @@ onMounted(() => {
             </tr>
           </thead>
           <tbody>
-            <tr v-for="log in logs" :key="log.timestamp + log.message">
+            <tr
+              v-for="log in logs"
+              :key="log.timestamp + log.message"
+              @click="openLogModal(log)"
+              class="hover:bg-base-200/50 cursor-pointer transition-colors"
+              title="Clique para ver detalhes"
+            >
               <td class="font-mono text-sm">{{ new Date(log.timestamp).toLocaleString() }}</td>
               <td>
                 <span class="badge" :class="getLogLevelBadgeClass(log.level)">
@@ -216,6 +237,62 @@ onMounted(() => {
           </tbody>
         </table>
       </div>
+
+      <!-- Log Details Modal -->
+      <Modal
+        v-model="showLogModal"
+        title="Detalhes do Log"
+        size="lg"
+        @close="closeLogModal"
+      >
+        <div v-if="selectedLog" class="space-y-4 text-sm">
+          <div>
+            <span class="font-semibold text-text-secondary block text-xs uppercase">Nível</span>
+            <p class="mt-1">
+              <span class="badge" :class="getLogLevelBadgeClass(selectedLog.level)">
+                {{ selectedLog.level?.toUpperCase() }}
+              </span>
+            </p>
+          </div>
+
+          <div>
+            <span class="font-semibold text-text-secondary block text-xs uppercase">Timestamp</span>
+            <p class="font-mono bg-base-200 p-2 rounded mt-1">{{ new Date(selectedLog.timestamp).toLocaleString() }}</p>
+          </div>
+
+          <div v-if="selectedLog.jobId">
+            <span class="font-semibold text-text-secondary block text-xs uppercase">Job ID</span>
+            <p class="font-mono bg-base-200 p-2 rounded mt-1 text-xs">{{ selectedLog.jobId }}</p>
+          </div>
+
+          <div v-if="selectedLog.jobStatus">
+            <span class="font-semibold text-text-secondary block text-xs uppercase">Status do Job</span>
+            <p class="mt-1">
+              <span class="badge" :class="getStatusBadgeClass(selectedLog.jobStatus)">
+                {{ selectedLog.jobStatus }}
+              </span>
+            </p>
+          </div>
+
+          <div>
+            <span class="font-semibold text-text-secondary block text-xs uppercase">Mensagem</span>
+            <div class="bg-base-200 p-3 rounded mt-1 font-mono text-xs whitespace-pre-wrap break-all max-h-[200px] overflow-y-auto">
+              {{ selectedLog.message }}
+            </div>
+          </div>
+
+          <div v-if="selectedLog.suggestion">
+            <span class="font-semibold text-text-secondary block text-xs uppercase">Sugestão</span>
+            <div class="bg-warning/10 text-warning-content border border-warning/20 p-3 rounded mt-1 text-xs">
+              {{ selectedLog.suggestion }}
+            </div>
+          </div>
+        </div>
+
+        <template #footer>
+          <button class="btn" @click="closeLogModal">Fechar</button>
+        </template>
+      </Modal>
 
       <!-- Pagination -->
       <div class="flex items-center justify-between mt-4 pt-4 border-t">

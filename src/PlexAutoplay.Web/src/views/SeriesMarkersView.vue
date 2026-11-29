@@ -5,16 +5,13 @@ import { useI18n } from 'vue-i18n'
 import { api } from '@/composables/useApi'
 import { useToast } from '@/composables/useToast'
 import { useTimeMask } from '@/composables/useTimeMask'
-import { useSyncStatus } from '@/composables/useSyncStatus'
 import Icon from '@/components/Icon.vue'
 import Card from '@/components/Card.vue'
 import Breadcrumb from '@/components/Breadcrumb.vue'
-import SyncButton from '@/components/SyncButton.vue'
 
 const router = useRouter()
 const toast = useToast()
 const { t } = useI18n()
-const { refresh: refreshSyncStatus } = useSyncStatus()
 
 const props = defineProps<{
   libraryKey: string
@@ -31,8 +28,6 @@ const libraryTitle = computed(() => props.libraryTitle || '')
 const episodes = ref<any[]>([])
 const loading = ref(true)
 const saving = ref<Record<string, boolean>>({})
-const reprocessing = ref(false)
-const reprocessingEpisode = ref<string | null>(null)
 
 interface Marker {
   kind: string
@@ -162,46 +157,6 @@ async function deleteMarker(episode: any, kind: 'intro' | 'credits') {
   }
 }
 
-async function reprocessSeries() {
-  reprocessing.value = true
-  try {
-    const response = await api.markers.reprocessSeries(seriesKey.value)
-    if (response.ok) {
-      const data = await response.json()
-      toast.success(`${data.processed} processados, ${data.skipped} pulados`)
-      await loadEpisodes()
-      await refreshSyncStatus()
-    } else {
-      toast.error('Falha ao reprocessar')
-    }
-  } catch (e) {
-    console.error('Failed to reprocess:', e)
-    toast.error('Erro ao reprocessar')
-  } finally {
-    reprocessing.value = false
-  }
-}
-
-async function reprocessEpisode(ep: any) {
-  reprocessingEpisode.value = ep.rating_key
-  try {
-    const response = await api.markers.reprocessEpisode(ep.rating_key)
-    if (response.ok) {
-      const data = await response.json()
-      toast.success(`${data.processed} processados, ${data.skipped} pulados`)
-      await loadEpisodes()
-      await refreshSyncStatus()
-    } else {
-      toast.error('Falha ao reprocessar')
-    }
-  } catch (e) {
-    console.error('Failed to reprocess:', e)
-    toast.error('Erro ao reprocessar')
-  } finally {
-    reprocessingEpisode.value = null
-  }
-}
-
 function goBack() {
   router.push({ name: 'library-series', params: { libraryKey: libraryKey.value }, query: { title: libraryTitle.value } })
 }
@@ -232,16 +187,6 @@ watch(() => seriesKey.value, () => {
         <h1 class="text-2xl font-bold text-text-primary">{{ seriesTitle }}</h1>
         <p class="text-text-secondary">{{ episodes.length }} {{ t('dashboard.stats.episodes') }}</p>
       </div>
-      <SyncButton
-        :action="reprocessSeries"
-        icon="RotateCw"
-        :label="t('common.sync')"
-        variant="secondary"
-        size="md"
-        :title="t('common.sync')"
-        test-id="reprocess-series-btn"
-        :disabled="reprocessing"
-      />
     </div>
 
     <!-- Episodes List -->
@@ -289,16 +234,6 @@ watch(() => seriesKey.value, () => {
                   {{ ep.watch_progress > 0 && ep.watch_progress < 100 ? ' • ' + ep.watch_progress + '%' : '' }}
                 </p>
               </div>
-              <SyncButton
-                :action="() => reprocessEpisode(ep)"
-                icon="RotateCw"
-                label=""
-                variant="ghost"
-                size="md"
-                :title="t('common.sync')"
-                test-id="reprocess-episode-btn"
-                :disabled="reprocessingEpisode === ep.rating_key"
-              />
             </div>
 
             <!-- Markers stacked vertically -->

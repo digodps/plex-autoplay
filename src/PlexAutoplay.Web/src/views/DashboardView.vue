@@ -127,13 +127,14 @@ function formatTime(ms: number) {
 async function scanLibraries() {
   toast.info(t('toast.scanStarted'))
   try {
-    const libsRes = await api.plex.libraries()
-    if (libsRes.ok) {
-      const libs = await libsRes.json()
-      for (const lib of libs) {
-        await api.plex.scanLibrary(lib.key)
-      }
+    // Single synchronous sync: libraries → episodes → markers
+    const response = await api.markers.sync('All')
+    if (response.ok) {
       toast.success(t('toast.scanCompleted'))
+      await loadDashboard()
+      await refreshSyncStatus()
+    } else {
+      toast.error(t('toast.scanFailed'))
     }
   } catch {
     toast.error(t('toast.scanFailed'))
@@ -143,19 +144,15 @@ async function scanLibraries() {
 async function syncPlex() {
   toast.info(t('toast.syncStarted'))
   try {
-    // Sync Plex libraries
-    const libsRes = await api.plex.libraries()
-    if (libsRes.ok) {
-      const libs = await libsRes.json()
-      for (const lib of libs) {
-        await api.plex.scanLibrary(lib.key)
-      }
+    // Single synchronous sync: libraries → episodes → markers
+    const response = await api.markers.sync('All')
+    if (response.ok) {
+      toast.success(t('toast.syncCompleted'))
+      await loadDashboard()
+      await refreshSyncStatus()
+    } else {
+      toast.error(t('toast.syncFailed'))
     }
-    // Sync markers
-    await api.markers.sync()
-    toast.success(t('toast.syncCompleted'))
-    await loadDashboard()
-    await refreshSyncStatus()
   } catch {
     toast.error(t('toast.syncFailed'))
   }
