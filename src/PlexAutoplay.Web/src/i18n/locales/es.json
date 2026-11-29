@@ -6,6 +6,7 @@
   "nav": {
     "dashboard": "Panel",
     "libraries": "Bibliotecas",
+    "logs": "Logs",
     "settings": "Ajustes"
   },
   "auth": {
@@ -77,6 +78,41 @@
       "failed": "Falló",
       "cancelled": "Cancelado"
     }
+  },
+  "logs": {
+    "description": "Ver y filtrar logs del sistema",
+    "filter": {
+      "jobId": "ID del Job",
+      "jobIdPlaceholder": "Filtrar por ID del Job",
+      "level": "Nivel",
+      "allLevels": "Todos los Niveles",
+      "text": "Mensaje contiene",
+      "textPlaceholder": "Buscar en el mensaje...",
+      "from": "Desde",
+      "to": "Hasta",
+      "search": "Buscar",
+      "clear": "Limpiar"
+    },
+    "columns": {
+      "timestamp": "Fecha/Hora",
+      "level": "Nivel",
+      "jobId": "Job ID",
+      "jobStatus": "Estado del Job",
+      "message": "Mensaje",
+      "suggestion": "Sugerencia"
+    },
+    "level": {
+      "debug": "Depuración",
+      "info": "Info",
+      "warn": "Advertencia",
+      "skip": "Salto",
+      "error": "Error",
+      "fatal": "Fatal"
+    },
+    "pagination": {
+      "page": "Página {{current}} de {{total}}"
+    },
+    "noLogs": "No se encontraron logs"
   },
   "libraries": {
     "title": "Bibliotecas",

@@ -123,6 +123,8 @@ export const api = {
   },
 
   logs: {
+    list: (params: { jobId?: string; from?: string; to?: string; level?: string; text?: string; page?: number; pageSize?: number }) =>
+      useApi().get('/api/logs', params),
     stream: () => useApi().get('/api/logs/stream'),
   },
 

@@ -5,12 +5,38 @@ using Serilog;
 namespace PlexAutoplay.Api.Endpoints;
 
 /// <summary>
-/// Endpoints de streaming de logs via Server-Sent Events (SSE).
+/// Endpoints de logs (histórico e streaming via SSE).
 /// </summary>
 public static class LogEndpoints
 {
     public static void MapLogEndpoints(this IEndpointRouteBuilder app)
     {
+        // Histórico de logs com filtros e paginação
+        app.MapGet("/api/logs", async (
+            [FromServices] IScanJobLogStore scanJobLogs,
+            string? jobId,
+            DateTime? from,
+            DateTime? to,
+            string? level,
+            string? text,
+            int page = 1,
+            int pageSize = 100) =>
+        {
+            if (page < 1) page = 1;
+            if (pageSize < 1 || pageSize > 500) pageSize = 100;
+            var logs = await scanJobLogs.GetLogsAsync(jobId, from, to, level, text, page, pageSize);
+            return Results.Ok(logs.Select(l => new
+            {
+                timestamp = l.Timestamp.ToString("o"),
+                level = l.Level,
+                message = l.Message,
+                suggestion = l.Suggestion,
+                jobId = l.JobId,
+                jobStatus = l.JobStatus
+            }));
+        });
+
+        // Streaming de logs via Server-Sent Events (SSE)
         app.MapGet("/api/logs/stream", async (HttpContext context) =>
         {
             context.Response.Headers["Content-Type"] = "text/event-stream";

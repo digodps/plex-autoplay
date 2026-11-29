@@ -81,6 +81,12 @@ async function loadDashboard() {
   }
 }
 
+function formatTime(ms: number) {
+  const hours = Math.floor(ms / 3600000)
+  const minutes = Math.floor((ms % 3600000) / 60000)
+  return `${hours}h ${minutes}m`
+}
+
 async function scanLibraries() {
   toast.info(t('toast.scanStarted'))
   try {
@@ -115,12 +121,6 @@ async function syncPlex() {
   } catch {
     toast.error(t('toast.syncFailed'))
   }
-}
-
-function formatTime(ms: number) {
-  const hours = Math.floor(ms / 3600000)
-  const minutes = Math.floor((ms % 3600000) / 60000)
-  return `${hours}h ${minutes}m`
 }
 
 onMounted(() => {
@@ -222,10 +222,10 @@ onMounted(() => {
             <button
               class="btn btn-secondary p-2 hover:bg-accent/10 hover:text-accent transition-colors"
               @click="syncPlex"
-              :disabled="loading"
+              :disabled="loading || lastProcessing?.status === 'running'"
               :title="t('dashboard.syncAll')"
             >
-              <Icon name="RotateCcw" :size="20" :class="loading ? 'animate-spin' : ''" />
+              <Icon name="RotateCcw" :size="20" :class="(loading || lastProcessing?.status === 'running') ? 'animate-spin' : ''" />
             </button>
           </div>
         </div>
