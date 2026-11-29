@@ -30,6 +30,10 @@ export class SetupPage {
     await this.fillPassword(password);
     await this.submit();
     await this.page.waitForURL('**/');
+    await this.page.goto('/settings');
+    await this.page.waitForURL('**/settings');
+    await this.page.locator('[data-testid="settings-tab"]').filter({ hasText: 'Plex' }).click();
+    await this.page.locator('[data-testid="plex-form"]').waitFor({ state: 'visible' });
   }
 
   async expectError(message?: string) {

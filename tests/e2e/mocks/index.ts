@@ -131,4 +131,89 @@ export function setupFilesystemMocks(page: Page) {
 export function setupAllMocks(page: Page) {
   setupPlexMocks(page);
   setupFilesystemMocks(page);
+  setupSyncMocks(page);
+}
+
+export function setupSyncMocks(page: Page) {
+  // POST /api/sync/run - All modes
+  page.route('**/api/sync/run', async (route: Route) => {
+    const request = route.request();
+    const body = JSON.parse(request.postData() || '{}') as { mode: string; libraryKey?: string; seriesKey?: string; episodeRatingKey?: string };
+
+    let response;
+    switch (body.mode) {
+      case 'All':
+        response = {
+          librariesScanned: 2,
+          totalEpisodes: 10,
+          episodesSucceeded: 10,
+          episodesFailed: 0,
+          totalMarkersFound: 20,
+          totalMarkersAdded: 18,
+          totalMarkersSkipped: 2,
+          episodeResults: [
+            { ratingKey: '1001', episodeTitle: 'S01E01', success: true, markersFound: 2, markersAdded: 2, markersSkipped: 0, errorMessage: null },
+            { ratingKey: '1002', episodeTitle: 'S01E02', success: true, markersFound: 2, markersAdded: 2, markersSkipped: 0, errorMessage: null },
+          ],
+          duration: '00:00:05.123'
+        };
+        break;
+
+      case 'Library':
+        response = {
+          librariesScanned: 1,
+          totalEpisodes: 5,
+          episodesSucceeded: 5,
+          episodesFailed: 0,
+          totalMarkersFound: 10,
+          totalMarkersAdded: 9,
+          totalMarkersSkipped: 1,
+          episodeResults: [
+            { ratingKey: '2001', episodeTitle: 'S01E01', success: true, markersFound: 2, markersAdded: 2, markersSkipped: 0, errorMessage: null },
+          ],
+          duration: '00:00:02.456'
+        };
+        break;
+
+      case 'Series':
+        response = {
+          librariesScanned: 1,
+          totalEpisodes: 3,
+          episodesSucceeded: 3,
+          episodesFailed: 0,
+          totalMarkersFound: 6,
+          totalMarkersAdded: 6,
+          totalMarkersSkipped: 0,
+          episodeResults: [
+            { ratingKey: '3001', episodeTitle: 'S01E01', success: true, markersFound: 2, markersAdded: 2, markersSkipped: 0, errorMessage: null },
+            { ratingKey: '3002', episodeTitle: 'S01E02', success: true, markersFound: 2, markersAdded: 2, markersSkipped: 0, errorMessage: null },
+            { ratingKey: '3003', episodeTitle: 'S01E03', success: true, markersFound: 2, markersAdded: 2, markersSkipped: 0, errorMessage: null },
+          ],
+          duration: '00:00:01.789'
+        };
+        break;
+
+      case 'Episode':
+        response = {
+          librariesScanned: 1,
+          totalEpisodes: 1,
+          episodesSucceeded: 1,
+          episodesFailed: 0,
+          totalMarkersFound: 2,
+          totalMarkersAdded: 2,
+          totalMarkersSkipped: 0,
+          episodeResults: [
+            { ratingKey: body.episodeRatingKey || '4001', episodeTitle: 'S01E01', success: true, markersFound: 2, markersAdded: 2, markersSkipped: 0, errorMessage: null },
+          ],
+          duration: '00:00:00.512'
+        };
+        break;
+
+      default:
+        await route.fulfill({ status: 400, json: { error: 'Invalid mode' } });
+        return;
+    }
+
+    await route.fulfill({ json: response });
+  });
 }
