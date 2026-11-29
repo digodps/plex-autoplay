@@ -1,6 +1,6 @@
 # Plex‑Autoplay  <img src="https://img.shields.io/badge/Plex%20Autoplay-100%25%20Free-%23E5A00D?style=for-the-badge&logo=plex" alt="Plex Autoplay badge">
 
-> **Dashboard web para gerenciar marcadores de intro/créditos no Plex via API oficial** – gera `SQLite marker database` para o **PlexAutoSkip** (embutido) que envia comandos de *seek* aos players compatíveis.
+> **Dashboard web para gerenciar marcadores de intro/créditos no Plex** – detecção automática via **ffmpeg** (capítulos + análise de silêncio), armazenamento em `SQLite` e **auto‑skip server‑side** embutido que envia comandos de *seek* aos players compatíveis via **API oficial do Plex**.
 
 ---
 
@@ -8,16 +8,19 @@
 
 | Funcionalidade | Status |
 |----------------|--------|
-| **Descoberta de bibliotecas** | ✅ Consulta `GET /library/sections` no Plex e apresenta cards com capa, título e tipo. |
-| **Geração de marcadores** | ✅ Scanner manual via UI: grava marcadores no `SQLite marker database` (formato PlexAutoSkip). |
+| **Descoberta de bibliotecas** | ✅ Consulta `GET /library/sections` no Plex e apresenta cards com capa, título e contagem de séries. |
+| **Detecção automática de marcadores** | ✅ `ffmpeg` lê capítulos do arquivo (intro/op/opening, credits/ed/ending) e, quando não há capítulos, faz **análise de silêncio/loudness** da trilha de áudio. |
 | **Edição manual de marcadores** | ✅ UI para criar/editar/remover marcadores de intro e créditos por episódio. |
-| **PlexAutoSkip embutido** | ✅ Lê `SQLite marker database` e serve WebSocket na porta 8081 para players compatíveis. |
-| **Interface Web** | ✅ Dashboard web (Vue 3 + Tailwind, oMLX style): auth JWT, Plex config, bibliotecas, scan, logs. |
-| **Infraestrutura** | ✅ Container único (.NET 10): ASP.NET Core Web API + Vue SPA (Vite build) + SQLite. |
-| **Testes E2E** | ✅ Executor de testes dentro do Docker com Playwright + captura de artefatos de falha. |
-| **Observabilidade** | ✅ OpenTelemetry (traces + métricas Prometheus) + Serilog. |
+| **Sincronização assíncrona** | ✅ Fila de jobs (`POST /api/sync/run`) + sincronização periódica automática a cada `SYNC_INTERVAL_MINUTES` (padrão 5 min), com trilha de progresso (SSE) em **Trace**. |
+| **Auto‑skip server‑side** | ✅ Background service consulta `/status/sessions` a cada 2 s e envia `seekTo` ao player (companion direto ou via proxy do PMS) quando o playback entra em um marcador. |
+| **Monitor de sessões** | ✅ Sessões ativas em tempo real (SSE) + histórico dos últimos skips no **Dashboard**. |
+| **Interface Web** | ✅ Dashboard web (Vue 3 + Tailwind): wizard de setup, auth JWT, bibliotecas, séries, marcadores, logs, trace e configurações. **i18n** (pt‑BR, en, es) e temas claros/escuros. |
+| **Infraestrutura** | ✅ Container único (.NET 10): ASP.NET Core Minimal API + Vue SPA (build Vite/pnpm) + SQLite + `ffmpeg`. |
+| **Testes E2E** | ✅ Executor de testes dentro do Docker com Playwright + Plex mockado + captura de artefatos de falha. |
+| **Observabilidade** | ✅ OpenTelemetry (traces + métricas) + Serilog + correlation ID em todas as requisições. |
+| **Distribuição** | ✅ Imagens Docker **multi‑arch publicadas no GHCR** (`ghcr.io/digodps/plex-autoplay`) a cada tag `v*`. |
 
-> ⚠️ **Auto-skip/auto-next server-side NÃO está implementado**. O skip funciona apenas via **PlexAutoSkip** nos players compatíveis.
+> ⚠️ O auto‑skip **não funciona** em clientes que a Plex deixou de expor controle remoto (ex.: Plex Web em navegador e desktop moderno ≥ 1.46.1). Ver [Limitações](#-limitações-conhecidas--clientes).
 
 ---
 
@@ -27,8 +30,9 @@
 |------|---------------|
 | Docker Engine | 24.x |
 | Docker Compose (plugin) | 2.x |
-| Plex Media Server | ≥ 1.22 (API de *markers* nativa) |
+| Plex Media Server | qualquer versão recente, acessível pelo container |
 | Conta Plex com **Owner / Admin** | – |
+| Mídia legível no container | arquivos montados como volumes e listados em `MEDIA_ROOTS` (necessário para a detecção com ffmpeg) |
 
 ---
 
@@ -36,11 +40,11 @@
 
 ```bash
 # 1️⃣  Clone o repositório
-git clone https://github.com/seu-usuario/plex-autoplay.git
+git clone https://github.com/digodps/plex-autoplay.git
 cd plex-autoplay
 
 # 2️⃣  Crie o arquivo .env com variáveis bootstrap
-cp infra/.env.example .env
+cp .env.example .env
 # Edite .env: PLEX_URL, PLEX_TOKEN, ADMIN_PASSWORD, MEDIA_ROOTS
 # JWT_SECRET é auto-gerado no primeiro start; porta interna é 80.
 
@@ -48,12 +52,21 @@ cp infra/.env.example .env
 ./scripts/start.sh --detach
 
 # 4️⃣  Acesse o dashboard
-# HTTP : http://localhost:8080
-# WebSocket (PlexAutoSkip): ws://localhost:8081 (interno ao container)
+# HTTP: http://localhost:8080
+# Health: http://localhost:8080/health
 
-# 5️⃣  Crie o usuário admin → Conclua o setup → Em ⚙ Configurações salve URL/Token do Plex
-#     → Em ▤ Bibliotecas → veja os cards das bibliotecas do Plex
+# 5️⃣  No wizard de setup (/setup) crie a senha admin
+#     → Em ⚙ Configurações confirme URL/Token do Plex e MEDIA_ROOTS
+#     → Em ▤ Bibliotecas → séries → episódios → sincronize os marcadores
 ```
+
+### Usando a imagem do GHCR (sem build local)
+
+```bash
+docker compose -f docker-compose.ghcr.yml up -d
+```
+
+> Tags `vX.Y.Z` no repositório geram automaticamente a imagem `ghcr.io/digodps/plex-autoplay:latest` (e versões pinadas) multi‑arquitetura via GitHub Actions.
 
 ---
 
@@ -63,27 +76,31 @@ cp infra/.env.example .env
 2. Faça login com a conta **Owner** do servidor (ou uma conta *Admin* convidada).
 3. Vá em **Configurações → Conta → Token de autenticação** (ou acesse `https://plex.tv/claim`).
 4. Copie o token (`XXXXXXXXXXXXXXXXXXXX`).
-5. Cole o token na página **⚙ Configurações** (não no `.env`).
+5. Cole o token na página **⚙ Configurações** (o `.env` só é usado como seed no primeiro start).
 
-> **Importante:** o token **precisa ter permissão de escrita** (`addMarker` / `removeMarker`). Tokens de contas *restritas* (Home, Managed Users) **não funcionam**.
+> **Importante:** o token é usado para consultar bibliotecas/sessões e enviar comandos de *seek*. Tokens de contas *restritas* (Home, Managed Users) **não funcionam**.
 
 ---
 
 ## ⚙️  Configuração
 
 Configurações operacionais são persistidas no SQLite e editadas em **⚙ Configurações**:
-`PLEX_URL`, `PLEX_TOKEN`, `MEDIA_ROOTS` (lista de diretórios), `SYNC_INTERVAL_MINUTES` e
-`SYNC_CATALOG_INTERVAL_MINUTES`. No primeiro start, valores existentes no
-ambiente são copiados para o banco; depois disso, o banco é a fonte de verdade.
+`PLEX_URL`, `PLEX_TOKEN`, `MEDIA_ROOTS` (lista de diretórios) e `SYNC_INTERVAL_MINUTES`.
+No primeiro start, valores existentes no ambiente são copiados para o banco;
+depois disso, o banco é a fonte de verdade.
 
 Variáveis abaixo são apenas bootstrap e continuam vindo do `.env`/ambiente:
 
 | Variável | Descrição | Padrão |
 |----------|-----------|--------|
-| `WS_PORT` | Porta WebSocket do PlexAutoSkip (interno ao container) | 8081 |
+| `ADMIN_PASSWORD` | Senha inicial do admin (usada no seed do primeiro start) | – |
+| `SYNC_INTERVAL_MINUTES` | Intervalo entre sincronizações automáticas (seed) | 5 |
+| `CORS_ORIGINS` | Origens permitidas no CORS (separadas por vírgula) | `http://localhost:5173` |
 | `ASPNETCORE_ENVIRONMENT` | Ambiente ASP.NET Core | Development |
 | `LOG_LEVEL` | Nível de log (`DEBUG`, `INFO`, `WARN`, `ERROR`) | Information |
 | `ALLOWED_HOSTS` | Hosts permitidos | * |
+| `MARKER_INTRO_LOUDNESS_THRESHOLD_DB` | Loudness (dB) de corte para detectar intro no fallback de áudio | -20.0 |
+| `MARKER_INTRO_LOW_CONFIDENCE_THRESHOLD_DB` | Loudness mínimo de confiança da intro detectada | -30.0 |
 | `OTEL_EXPORTER` | Exportador de telemetria: `console` ou `otlp` | console |
 | `OTEL_ENDPOINT` | Endpoint OTLP (apenas quando `OTEL_EXPORTER=otlp`) | vazio |
 | `OTEL_SERVICE_NAME` | Nome do serviço para identificação nos traces/métricas | plex-autoplay |
@@ -91,65 +108,135 @@ Variáveis abaixo são apenas bootstrap e continuam vindo do `.env`/ambiente:
 **Já não são necessárias** (valores padrão ou auto-gerados):
 - `JWT_SECRET` → gerado automaticamente no primeiro start, salvo no SQLite
 - `WEB_PORT` → porta interna fixa em 80 (`ASPNETCORE_URLS=http://+:80`)
+- `WS_PORT` → não existe mais: o auto‑skip usa a **API do Plex** (não há servidor WebSocket separado)
 - `SQLITE_CONNECTION_STRING` → default `Data Source=/data/app.db`
 - `APP_CONFIG_PATH` → default `/data/app-config.json`
 
-Todas as variáveis são lidas exclusivamente de variáveis de ambiente. O arquivo `app-config.json` não é usado para configuração (consulte o spec `config-env`).
+Todas as variáveis são lidas exclusivamente de variáveis de ambiente. O arquivo `app-config.json` não é usado para configuração.
 
 ---
 
 ## 🐳  Docker – detalhes do container
 
-O container roda .NET 10 ASP.NET Core Web API + Vue SPA + SQLite em modo HTTPS-only.
+O container roda .NET 10 ASP.NET Core + Vue SPA + SQLite + ffmpeg.
 
 ```text
 +--------------------------------------------------+
 |  Container único (PID 1 = .NET 10)               |
 |  ├─ Kestrel :80 (HTTP API + Vue SPA)             |
-|  ├─ Kestrel :8081 (WS PlexAutoSkip)              |
-|  ├─ OpenTelemetry (traces + métricas Prometheus) |
+|  ├─ Fila de jobs + sync periódica (background)   |
+|  ├─ Auto‑skip (polling /status/sessions a cada 2s)|
+|  ├─ ffmpeg (detecção de marcadores)              |
+|  ├─ OpenTelemetry (traces + métricas)            |
 |  └─ SQLite (/data/app.db)                        |
 +--------------------------------------------------+
 ```
 
-- **HTTP** na porta 80 do container (mapeada para 8080 no host).
-- **WebSocket (PlexAutoSkip)** na porta 8081 interno (texto plano `ws://`).
+- **HTTP** na porta 80 do container (mapeada para 8080 no host por padrão).
 - **TLS/HTTPS** é responsabilidade da infraestrutura do usuário (reverse proxy: NGINX, Traefik, Caddy, ou load balancer cloud).
-- **Volumes**: `plex-data` (`/data` - SQLite, SQLite marker database) e bind mounts de mídia (um ou mais caminhos, configurados em `MEDIA_ROOTS`).
+- **Volumes**: bind mount de `/data` (SQLite) e um ou mais diretórios de mídia listados em `MEDIA_ROOTS`.
+- **ffmpeg** é instalado na imagem para a detecção automática de marcadores (capítulos + silence detect).
 
 ---
 
-## 📚  Endpoints da API (autenticados – CSRF)
+## 🔍  Detecção automática de marcadores
 
-| Método | Rota | Descrição | Auth |
-|--------|------|-----------|------|
-| `POST` | `/auth/login` | Login com senha admin, retorna JWT | Não |
-| `GET` | `/api/plex/libraries` | Lista bibliotecas de séries | Sim |
-| `POST` | `/api/plex/scan` | Inicia escaneamento de marcadores | Sim |
-| `GET` | `/api/sync/status/{jobId}` | Status do scan | Sim |
-| `GET` | `/api/sync/log/stream/{jobId}` | Progresso via SSE | Sim |
-| `POST` | `/api/sync/cancel/{jobId}` | Cancela scan em execução | Sim |
-| `GET/POST/DELETE` | `/api/markers` | CRUD de marcadores | Sim |
-| `GET` | `/api/images/thumb/{ratingKey}` | Proxy de imagens do Plex | Sim |
-| `GET` | `/api/status` | Status do último job + métricas | Sim |
-| `GET/PUT` | `/api/settings` | Configurações operacionais persistidas no banco | Sim |
-| `GET` | `/libraries` | Página “Bibliotecas” – renderiza cards do Plex | Sim |
-| `GET` | `/library/<section_key>` | Visualização de biblioteca com séries e episódios | Sim |
-| `GET` | `/` | Dashboard – visão geral + último job | Sim |
-| `WS` | `/ws` | WebSocket PlexAutoSkip (porta 8081) | Não |
+O detector (`FfmpegMarkerDetector`) roda para cada arquivo de vídeo encontrado em `MEDIA_ROOTS`:
 
-> Todas as rotas mutantes exigem sessão de admin + token CSRF.
+1. **Capítulos**: se o arquivo tem capítulos nomeados (`intro`/`op`/`opening`, `credits`/`ed`/`ending`…), usa-os diretamente (origem `detected-chapter`).
+2. **Análise de silêncio** (fallback): quando não há capítulos, o `ffmpeg` faz silence/loudness detect:
+   - **Intro**: silêncio no início do episódio (confiância governada pelos thresholds de loudness).
+   - **Créditos**: último silêncio dentro dos 15% finais do arquivo.
+3. Os marcadores detectados são gravados no **SQLite** (origem `detected`) e podem ser **ajustados manualmente** na UI antes/depois da sincronização.
 
 ---
 
-## 🔄  Fluxo de varredura (manual via UI)
+## ⏭️  Auto‑skip server‑side
 
-1. Usuário clica **“Escanear”** em uma biblioteca no dashboard.
-2. `POST /api/plex/scan { "section_key": "1" }` → cria job assíncrono.
-3. `PlexLibraryScanner` processa a seção e salva marcadores no `SQLite marker database`.
-4. UI exibe progresso via **Server‑Sent Events** (`/api/sync/log/stream/{jobId}`).
-5. Botão **“Cancelar”** interrompe o job quase instantaneamente.
-6. **PlexAutoSkip** lê o `SQLite marker database` atualizado e envia comandos de *seek* aos players compatíveis.
+O serviço embutido **substitui** a antiga abordagem do PlexAutoSkip via WebSocket na porta 8081:
+
+1. A cada **2 segundos** consulta `GET /status/sessions` no Plex (com o token).
+2. Para cada sessão de vídeo tocando, busca os marcadores do `ratingKey` no SQLite.
+3. Se a posição está dentro de um marcador, envia `seekTo` até o fim do marcador, com **cooldown** por `ratingKey|kind` (evita loop de re‑seek).
+4. Cada skip executado é registrado no histórico (visível no Dashboard e em `/api/sessions/skip-status`).
+
+### Clientes suportados
+
+| Cliente | Estratégia de seek | Status |
+|---------|--------------------|--------|
+| **Smart TVs** (Samsung, LG, Vizio, Hisense, Tizen, webOS) | Proxy do PMS / direto | ✅ Funciona |
+| **Plex para Roku** | Companion direto (porta 8324) | ✅ Funciona |
+| **Plex para Android TV / Mobile** | Companion direto (porta 32500) | ✅ Funciona |
+| **Plex para iOS / Apple TV** | Companion direto (porta 32500) | ✅ Funciona |
+| **Plex Desktop antigo** (< 1.46.1) | Companion direto (porta 32700) | ✅ Funciona |
+| **Plex Desktop moderno** (≥ 1.46.1) | – (companion removido) | ❌ Não funciona |
+| **Plex Web App** (Chrome/Firefox/Safari/Edge) | – (companion removido) | ❌ Não funciona |
+| **Demais clientes** | Proxy do PMS (tentativa) | ⚠️ Depende do cliente |
+
+> Clientes que não anunciam `Player` no XML de sessões e não têm companion conhecido não podem ser controlados via API — é limitação da própria Plex.
+
+---
+
+## 📚  Endpoints da API (autenticados – JWT Bearer)
+
+| Método | Rota | Descrição |
+|--------|------|-----------|
+| `GET` | `/api/auth/setup/status` | Status do wizard de setup (admin já criado?) |
+| `POST` | `/api/auth/setup/password` | Define a senha inicial do admin |
+| `POST` | `/api/auth/setup` | Completa o setup (senha + dados) |
+| `POST` | `/api/auth/login` | Login com senha admin, retorna JWT |
+| `PUT` | `/api/auth/password` | Altera a senha do admin |
+| `GET` | `/api/auth/me` | Dados do usuário logado |
+| `GET` | `/api/plex/libraries` | Lista bibliotecas de séries (com contagem) |
+| `POST` | `/api/plex/identity` | Valida URL/token do Plex |
+| `POST` | `/api/sync/run` | Enfileira job de sincronização (`mode`, `libraryKey`, `seriesKey`, `episodeRatingKey`) |
+| `GET` | `/api/sync/jobs/{jobId}` | Status/progresso do job |
+| `GET` | `/api/sync/trace/active` | Trace do job ativo |
+| `GET` | `/api/sync/trace/{jobId}` | Trace de um job |
+| `GET` | `/api/sync/trace/{jobId}/stream` | Progresso do job via **SSE** |
+| `GET` | `/api/series/{sectionKey}` | Séries de uma biblioteca |
+| `GET` | `/api/series/{sectionKey}/{seriesKey}/episodes` | Episódios de uma série |
+| `POST` | `/api/series/episodes/progress/{ratingKey}` | Atualiza progresso do episódio |
+| `GET/PUT` | `/api/user/preferences/autoplay` | Preferências de auto‑play do usuário |
+| `GET/POST` | `/api/markers` | Lista/cria marcadores |
+| `GET` | `/api/markers/{ratingKey}` | Marcadores de um episódio |
+| `PUT/DELETE` | `/api/markers/{kind}/{ratingKey}` | Edita/remove marcador (intro/credits) |
+| `GET` | `/api/sessions/skip-status` | Sessões ativas + histórico de skips |
+| `GET` | `/api/sessions/stream` | Sessões/skips em tempo real via **SSE** |
+| `GET` | `/api/dashboard/summary` | Resumo do dashboard |
+| `GET/PUT` | `/api/settings` | Configurações operacionais persistidas no banco |
+| `GET/PUT` | `/api/theme` | Preferência de tema do usuário |
+| `GET` | `/api/logs` | Logs recentes |
+| `GET` | `/api/logs/stream` | Logs em tempo real via **SSE** |
+| `GET` | `/api/images/{imagePath}` | Proxy de imagens do Plex |
+| `GET` | `/api/filesystem/directories` | Diretórios disponíveis para `MEDIA_ROOTS` |
+| `GET` | `/health`, `/api/health` | Health check (público) |
+
+> Autenticação via **JWT Bearer** em todas as rotas de `/api/` (exceto auth/setup e health). Rotas não‑API servem a SPA (fallback para `index.html`).
+
+### Telas da SPA
+
+| Rota | Tela |
+|------|------|
+| `/login` · `/setup` | Login e wizard de primeiro uso |
+| `/` | Dashboard – último job, sessões ativas e histórico de skips |
+| `/libraries` | Cards das bibliotecas do Plex |
+| `/libraries/:key/series` | Séries da biblioteca |
+| `/libraries/:key/series/:key/markers` | Episódios + marcadores (edição manual + sincronizar) |
+| `/logs` | Logs da aplicação (SSE) |
+| `/trace` | Trilha detalhada do sync em andamento |
+| `/settings` | Configurações do Plex, `MEDIA_ROOTS`, intervalo de sync e conta |
+| `/change-password` | Alterar senha |
+
+---
+
+## 🔄  Fluxo de sincronização
+
+1. **Manual**: botão **Sincronizar** na UI → `POST /api/sync/run` → job `queued` (apenas o último job manual fica na fila).
+2. **Automático**: a cada `SYNC_INTERVAL_MINUTES` o background service dispara uma sync de catálogo + marcadores.
+3. O worker processa o job: para cada episódio, localiza o arquivo em `MEDIA_ROOTS` e roda a **detecção ffmpeg** (capítulos → silêncio).
+4. Marcadores detectados/manuais são gravados no SQLite; o progresso é publicado por **SSE** (telas **Trace**/**Dashboard**).
+5. O **auto‑skip server‑side** já enxerga os novos marcadores no próximo ciclo de polling (2 s).
 
 ---
 
@@ -181,19 +268,16 @@ scripts/run-e2e-tests.sh         # Orquestração: valida .env → compose up �
 tests/e2e/mock-plex/             # Servidor Plex mock para CI
 ```
 
-### GitHub Actions
-
-O workflow `.github/workflows/test.yml` roda o executor de testes com Plex mockado para CI/CD.
-
 ---
 
 ## 🧑‍💻  Desenvolvimento
 
 ### Pré-requisitos
 - .NET 10 SDK
-- Node.js 20+
+- Node.js 20+ com **pnpm** (`corepack enable pnpm`)
 - Docker Engine 24.x+
 - Docker Compose 2.x
+- ffmpeg (para detecção local fora do container)
 
 ### Comandos do dia a dia
 
@@ -210,6 +294,15 @@ O workflow `.github/workflows/test.yml` roda o executor de testes com Plex mocka
 # Parar
 ./scripts/stop.sh
 
+# Build completo (frontend + .NET + Docker)
+./scripts/build.sh
+
+# Publicar imagem no GHCR
+./scripts/publish-image.sh
+
+# Frontend em dev (Vite, porta 5173, proxy para a API)
+cd src/PlexAutoplay.Web && pnpm install && pnpm run dev
+
 # Rodar testes e2e
 cd tests/e2e
 npx playwright test
@@ -223,48 +316,40 @@ pre-commit run --all-files
 ```
 plex-autoplay/
 ├── src/
-│   ├── PlexAutoplay.Web/          # .NET 10 ASP.NET Core Web API + Vue SPA
-│   ├── PlexAutoplay.Application/  # Casos de uso (Application layer)
-│   ├── PlexAutoplay.Domain/       # Entidades e portas (Domain layer)
-│   └── PlexAutoplay.Infrastructure/  # Implementações (Infrastructure layer)
+│   ├── PlexAutoplay.Api/            # .NET 10 ASP.NET Core Minimal API (Program.cs, Endpoints, Middleware)
+│   ├── PlexAutoplay.Application/    # Casos de uso e regras de aplicação
+│   ├── PlexAutoplay.Domain/         # Entidades e portas (Domain layer)
+│   ├── PlexAutoplay.Infrastructure/ # Persistência SQLite, Plex proxy, AutoSkip, Sync, Detection (ffmpeg)
+│   └── PlexAutoplay.Web/            # SPA Vue 3 + Vite + Tailwind (i18n pt-BR/en/es)
 ├── tests/
-│   └── e2e/                       # Testes Playwright + mock Plex
+│   └── e2e/                         # Testes Playwright + mock Plex
 ├── scripts/
-│   ├── start.sh                   # Sobe o container
-│   ├── stop.sh                    # Para o container
-│   ├── logs.sh                    # Visualiza logs
-│   ├── build.sh                   # Build completo (frontend + .NET + Docker)
-│   └── run-e2e-tests.sh           # Executor de testes e2e dentro do Docker
+│   ├── start.sh                     # Sobe o container
+│   ├── stop.sh                      # Para o container
+│   ├── logs.sh                      # Visualiza logs
+│   ├── build.sh                     # Build completo (frontend + .NET + Docker)
+│   ├── publish-image.sh             # Publica imagem no GHCR
+│   └── run-e2e-tests.sh             # Executor de testes e2e dentro do Docker
 ├── infra/
-│   ├── docker-compose.yml         # Stack de produção
-│   ├── docker-compose.test.yml    # Stack de testes (isolado)
-│   ├── Dockerfile                 # Imagem .NET 10
-│   ├── Dockerfile.test-executor   # Imagem Node + Playwright
-│   └── .env.example               # Template de variáveis de ambiente
-├── docs/
-│   ├── DEVELOPMENT_GUIDE.md       # Guia de desenvolvimento
-│   ├── designs/                   # Documentos de design
-│   ├── pc-build-recommendation.md # Recomendações de hardware
-│   └── skills-lock.json           # Lock de skills TypeUI
-├── tools/
-│   ├── qa-ui-check.mjs            # Validação UI (tema, menus)
-│   └── test-sync-fix.mjs          # Sincronização de testes
-├── openspec/                      # Especificações OpenSpec
+│   ├── docker-compose.yml           # Stack de produção
+│   ├── docker-compose.test.yml      # Stack de testes (isolado)
+│   ├── Dockerfile                   # Imagem .NET 10 + ffmpeg (multi-stage com pnpm)
+│   ├── Dockerfile.test-executor     # Imagem Node + Playwright
+│   └── .env.example                 # Template de variáveis de ambiente
+├── docker-compose.ghcr.yml          # Compose pronto para imagem do GHCR
+├── .github/
+│   └── workflows/publish-container.yml  # Publish multi-arch no GHCR por tag v*
+├── DEVELOPMENT_GUIDE.md             # Guia de desenvolvimento
+├── openspec/                        # Especificações OpenSpec
 ├── README.md
 ├── LICENSE
 ├── .gitignore
 ├── .gitattributes
 ├── .dockerignore
-├── .env
 ├── .env.example
 ├── PlexAutoplay.slnx
 ├── package.json
-├── package-lock.json
-├── eslint.config.js
-├── .prettierrc.json
-├── .prettierignore
-├── .pre-commit-config.yaml
-└── opencode.json
+└── eslint.config.js
 ```
 
 ---
@@ -272,8 +357,9 @@ plex-autoplay/
 ## 🛡  Segurança
 
 * **TLS/HTTPS** deve ser terminado por um reverse proxy (NGINX, Traefik, Caddy) ou load balancer cloud na frente do container. A aplicação serve apenas HTTP na porta 80.
-* **CSRF** em todas as rotas `POST/PUT/DELETE` sob `/api/` (cabeçalho `X-CSRF-TOKEN`).
-* **Webhook** protegido por HMAC (`WEBHOOK_SECRET`).
+* **Autenticação JWT Bearer** em todas as rotas de `/api/` (token expira e é renovado via re‑login); senha do admin com hash.
+* **CORS** restrito às origens de `CORS_ORIGINS` (necessário só para dev; em produção a SPA é servida pela própria API).
+* **Security headers** (frame options, X‑Content‑Type‑Options, referrer policy, etc.) e **correlation ID** por requisição.
 * Token Plex **nunca** escrito nos logs (mascarado na UI).
 * Container roda com privilégios mínimos.
 
@@ -281,42 +367,24 @@ plex-autoplay/
 
 ## 📈  Observabilidade
 
-* Logs estruturados (`JSON`‑ready) – `LOG_LEVEL` controla verbosidade.
-* **OpenTelemetry**: traces distribuídos e métricas Prometheus.
-* Métricas de processo expostas em `/api/status` (CPU, RAM, rede, disco).
-* Endpoint `/metrics` (Prometheus).
+* Logs estruturados via **Serilog** – `LOG_LEVEL` controla verbosidade; visíveis em **Logs** na UI e em `/api/logs` (+ `/api/logs/stream` via SSE).
+* **OpenTelemetry**: traces distribuídos e métricas (export `console` ou `otlp`).
+* Trilhas de **sync** com detalhe por série/episódio e tempos de detecção (tela **Trace**).
 
 ---
 
-## ⚠️  Limitações conhecidas – iOS / Web
+## ⚠️  Limitações conhecidas – clientes
 
-> **Importante:** O PlexAutoSkip **não funciona** para controle remoto via **app iOS do Plex** nem via **Plex Web App** no navegador.
+> **Importante:** o auto‑skip depende do **Plex Companion** (conexão direta) ou do **proxy de player do PMS**, ambos expostos na API oficial. A partir de 2023 a Plex **removeu** o Companion de alguns clientes:
 
-### Por que não funciona
+- **Plex Web App** (Chrome/Firefox/Safari/Edge) e **desktop moderno (≥ 1.46.1)** não anunciam mais `Player` nem escutam companion → não é possível enviar `seekTo` a eles.
+- Clientes listados como ✅ acima continuam anunciando controle remoto e funcionam.
 
-O PlexAutoSkip depende do protocolo **Plex Companion** para enviar comandos de *seek* diretamente ao player. A partir de 2023, a Plex **descontinuou oficialmente** o protocolo Companion:
+### Alternativas para usuários Web/Desktop moderno
 
-- O app **iOS** redesenhado não expõe mais o endpoint de controle remoto local.
-- O **Plex Web App** no navegador também não expõe mais essa API.
-
-### Clientes que **FUNCIONAM** com PlexAutoSkip
-
-| Cliente | Status |
-|---------|--------|
-| **Plex Desktop App** (Windows/Mac/Linux) | ✅ Funciona |
-| **Plex para Android TV / Google TV** | ✅ Funciona |
-| **Plex para Apple TV** | ✅ Funciona |
-| **Plex Home Theater** (legado) | ✅ Funciona |
-| **Plex para Android (Mobile)** | ⚠️ Parcial |
-| **Plex para iOS (iPhone/iPad)** | ❌ Não funciona |
-| **Plex Web App** (navegador) | ❌ Não funciona |
-
-### Alternativas para usuários iOS/Web
-
-1. **Use o app Plex Desktop** – o skip automático funcionará.
-2. **Use AirPlay** do iOS para Apple TV.
-3. **Use Chromecast / Google Cast** do navegador/Android para TV.
-4. **Plex Desktop App** no mesmo servidor – funciona como player controlável.
+1. **Use o Plex Desktop/TV no mesmo servidor** (ou outro player compatível) – o skip automático funcionará.
+2. **Use AirPlay / Chromecast / Google Cast** para espalhar o playback em um cliente controlável (Apple TV, Google TV, TV box).
+3. **Roku / Android TV / Apple TV / Smart TV** – todas compatíveis.
 
 ---
 
@@ -330,7 +398,6 @@ MIT – veja `LICENSE`.
 
 * **Issues** → GitHub Issues (bugs, feature requests).
 * **Discussões** → GitHub Discussions.
-* **Discord** → (link opcional) para ajuda rápida.
 
 ---
 
