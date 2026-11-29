@@ -21,4 +21,4 @@ services:
     volumes:
       - ../data:/data
       - /Volumes/dados/medias:/media
-      # Monte aqui cada diretório adicional listado em MEDIA_ROOTS.
+      # Monte aqui os diretórios de mídia. Em "Pastas onde estão seus arquivos de vídeo" configure UMA raiz ampla (ex.: /media) que cubra todas as bibliotecas; o app varre recursivamente — não precisa adicionar pasta por pasta/série.
