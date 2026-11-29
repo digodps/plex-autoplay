@@ -34,7 +34,8 @@
     "hidePassword": "Hide password",
     "setupPasswordTitle": "Set admin password",
     "setupPasswordDescription": "Create the password to access the dashboard. You'll then be redirected to configure Plex.",
-    "setupPasswordSuccess": "Password set! Redirecting to Plex configuration..."
+    "setupPasswordSuccess": "Password set! Redirecting to Plex configuration...",
+    "changePasswordDescription": "Update your account password"
   },
   "theme": {
     "auto": "Auto",
@@ -119,6 +120,7 @@
   },
   "libraries": {
     "title": "Libraries",
+    "description": "Browse your Plex libraries and manage series",
     "scan": "Scan",
     "scanning": "Scanning...",
     "lastScan": "Last scan",
@@ -134,9 +136,13 @@
     "titleWithLibrary": "{title} - Libraries",
     "markersTitle": "Markers: {title}"
   },
-  
+  "series": {
+    "description": "Browse and manage series in this library",
+    "markersDescription": "Manage intro and outro markers for this series"
+  },
   "settings": {
     "title": "Settings",
+    "description": "Configure your Plex server, appearance, and security",
     "general": "General",
     "plex": "Plex",
     "theme": "Theme",

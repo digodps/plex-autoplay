@@ -229,27 +229,33 @@ onMounted(() => {
   <div class="space-y-6">
     <div>
       <h1 class="text-2xl font-bold text-text-primary">{{ t('settings.title') }}</h1>
-      <p class="text-text-secondary">{{ t('settings.advanced') }}</p>
+      <p class="text-text-secondary">{{ t('settings.description') }}</p>
     </div>
 
     <div class="bg-bg-primary overflow-hidden">
-      <!-- Tab Navigation -->
-      <div class="bg-bg-tertiary rounded-full p-1">
-        <nav class="flex justify-center overflow-x-auto px-2" aria-label="Settings tabs" data-testid="settings-tabs">
+      <!-- Tab Navigation - Responsive Segmented Control -->
+      <div class="bg-bg-tertiary rounded-xl p-1">
+        <nav class="flex" aria-label="Settings tabs" data-testid="settings-tabs" role="tablist">
           <button
             v-for="tab in tabs"
             :key="tab.id"
             :class="[
-              'tab-btn flex items-center gap-2 px-4 py-2.5 text-sm font-medium rounded-full transition-colors whitespace-nowrap',
+              'tab-btn flex items-center justify-center gap-2 px-3 py-2.5 text-sm font-medium rounded-lg transition-all duration-150',
+              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg-tertiary',
               activeTab === tab.id
                 ? 'bg-bg-primary text-text-primary shadow-sm'
                 : 'text-text-secondary hover:text-text-primary hover:bg-bg-secondary',
+              'md:px-4 md:py-2 md:rounded-full',
             ]"
             @click="activeTab = tab.id"
-              :data-testid="`settings-tab-${tab.id}`"
+            :data-testid="`settings-tab-${tab.id}`"
+            role="tab"
+            :aria-selected="activeTab === tab.id"
+            :aria-controls="`panel-${tab.id}`"
+            :id="`tab-${tab.id}`"
           >
-            <Icon :name="tab.icon" :size="18" />
-            {{ t(tab.label) }}
+            <Icon :name="tab.icon" :size="18" class="shrink-0" />
+            <span class="hidden sm:inline">{{ t(tab.label) }}</span>
           </button>
         </nav>
       </div>
@@ -434,3 +440,26 @@ onMounted(() => {
     />
   </div>
 </template>
+
+<style scoped>
+/* Responsive Segmented Control Tabs */
+[data-testid="settings-tabs"] {
+  width: 100%;
+}
+
+[data-testid="settings-tabs"] .tab-btn {
+  flex: 1;
+  min-width: 0;
+}
+
+@media (min-width: 768px) {
+  [data-testid="settings-tabs"] {
+    justify-content: center;
+    display: inline-flex;
+    width: auto;
+  }
+  [data-testid="settings-tabs"] .tab-btn {
+    flex: initial;
+  }
+}
+</style>

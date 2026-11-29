@@ -185,7 +185,7 @@ watch(() => seriesKey.value, () => {
     <div class="flex items-center justify-between flex-wrap gap-4">
       <div>
         <h1 class="text-2xl font-bold text-text-primary">{{ seriesTitle }}</h1>
-        <p class="text-text-secondary">{{ episodes.length }} {{ t('dashboard.stats.episodes') }}</p>
+        <p class="text-text-secondary">{{ t('series.markersDescription') }}</p>
       </div>
     </div>
 

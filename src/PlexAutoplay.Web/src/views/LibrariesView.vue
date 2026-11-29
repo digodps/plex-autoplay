@@ -45,7 +45,7 @@ onMounted(() => {
     <div class="flex items-center justify-between">
       <div>
         <h1 class="text-2xl font-bold text-text-primary">{{ t('libraries.title') }}</h1>
-        <p class="text-text-secondary">{{ t('libraries.connectPlex') }}</p>
+        <p class="text-text-secondary">{{ t('libraries.description') }}</p>
       </div>
     </div>
 

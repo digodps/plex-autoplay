@@ -157,7 +157,7 @@ function goBack() {
     <div class="flex items-center justify-between flex-wrap gap-4">
       <div>
         <h1 class="text-2xl font-bold text-text-primary">{{ libraryTitle || t('libraries.title') }}</h1>
-        <p class="text-text-secondary">{{ series.length }} / {{ total }} {{ t('libraries.seriesCount') }}</p>
+        <p class="text-text-secondary">{{ t('series.description') }}</p>
       </div>
     </div>
 

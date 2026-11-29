@@ -59,12 +59,13 @@ function goBack() {
       </div>
 
       <div class="card p-6 space-y-6">
-        <div class="flex items-center gap-3 mb-4">
+        <div class="flex items-center gap-3 mb-1">
           <button class="btn btn-ghost p-2" @click="goBack" aria-label="Back">
             <Icon name="ArrowLeft" :size="20" />
           </button>
           <h2 class="text-xl font-semibold text-text-primary">{{ t('auth.newPassword') }}</h2>
         </div>
+        <p class="text-sm text-text-secondary ml-11 mb-4">{{ t('auth.changePasswordDescription') }}</p>
 
         <form @submit.prevent="handleSubmit" class="space-y-4" data-testid="change-password-form">
           <div>

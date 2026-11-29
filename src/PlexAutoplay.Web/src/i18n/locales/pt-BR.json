@@ -34,7 +34,8 @@
     "hidePassword": "Ocultar senha",
     "setupPasswordTitle": "Definir senha do administrador",
     "setupPasswordDescription": "Crie a senha para acessar o painel. Depois você será redirecionado para configurar o Plex.",
-    "setupPasswordSuccess": "Senha definida! Redirecionando para configuração do Plex..."
+    "setupPasswordSuccess": "Senha definida! Redirecionando para configuração do Plex...",
+    "changePasswordDescription": "Atualize a senha da sua conta"
   },
   "theme": {
     "auto": "Automático",
@@ -119,6 +120,7 @@
   },
   "libraries": {
     "title": "Bibliotecas",
+    "description": "Navegue pelas suas bibliotecas do Plex e gerencie as séries",
     "scan": "Escanear",
     "scanning": "Escanando...",
     "lastScan": "Último scan",
@@ -134,9 +136,13 @@
     "titleWithLibrary": "{title} - Bibliotecas",
     "markersTitle": "Marcadores: {title}"
   },
-  
+  "series": {
+    "description": "Navegue e gerencie as séries desta biblioteca",
+    "markersDescription": "Gerencie marcadores de abertura e encerramento desta série"
+  },
   "settings": {
     "title": "Configurações",
+    "description": "Configure seu servidor Plex, aparência e segurança",
     "general": "Geral",
     "plex": "Plex",
     "theme": "Tema",
