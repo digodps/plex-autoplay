@@ -37,23 +37,23 @@ public sealed class CatalogSyncUseCase
     /// Executa upsert de bibliotecas e séries; hard delete do que sumiu no Plex.
     /// </summary>
     /// <returns>Contagens: inserted/updated/removed bibliotecas e séries.</returns>
-    public async Task<CatalogSyncResult> RunAsync(CancellationToken ct)
+    public async Task<CatalogSyncResult> RunAsync(CancellationToken ct, string? jobId = null, IScanJobLogStore? scanJobLogs = null)
     {
         var overallStopwatch = Stopwatch.StartNew();
-        _logger.LogInformation("═══ INÍCIO CATÁLOGO ═══");
+        Log("info", "═══ INÍCIO CATÁLOGO ═══", jobId, scanJobLogs);
 
         var librariesResult = await _plexClient.GetLibrariesAsync();
         if (librariesResult.Failed)
         {
-            _logger.LogWarning("Falha ao buscar bibliotecas do Plex: {ErrorMessage}", librariesResult.ErrorMessage);
+            Log("warning", $"Falha ao buscar bibliotecas do Plex: {librariesResult.ErrorMessage}", jobId, scanJobLogs);
             overallStopwatch.Stop();
-            _logger.LogInformation("═══ FIM CATÁLOGO (FALHA) - {Duration} ═══", FormatDuration(overallStopwatch.Elapsed));
+            Log("info", $"═══ FIM CATÁLOGO (FALHA) - {FormatDuration(overallStopwatch.Elapsed)} ═══", jobId, scanJobLogs);
             return CatalogSyncResult.Fail(librariesResult.ErrorMessage ?? "Falha ao buscar bibliotecas do Plex");
         }
 
         var seriesLibraries = librariesResult.Libraries.Where(l => l.Type == "show").ToList();
         var movieLibraries = librariesResult.Libraries.Where(l => l.Type == "movie").ToList();
-        _logger.LogInformation("Encontradas {SeriesCount} bibliotecas de séries e {MovieCount} de filmes no Plex", seriesLibraries.Count, movieLibraries.Count);
+        Log("info", $"Encontradas {seriesLibraries.Count} bibliotecas de séries e {movieLibraries.Count} de filmes no Plex", jobId, scanJobLogs);
 
         var allLibs = seriesLibraries.Concat(movieLibraries).ToList();
 
@@ -81,8 +81,7 @@ public sealed class CatalogSyncUseCase
                     Agent = plexLib.Agent
                 });
                 librariesInserted++;
-                _logger.LogInformation("  [BIBLIOTECA] ✓ INSERIDA: \"{Title}\" (Key: {Key}, Tipo: {Type}, Agent: {Agent}) - {Duration}", 
-                    plexLib.Title, plexLib.Key, plexLib.Type, plexLib.Agent, FormatDuration(libStopwatch.Elapsed));
+                Log("info", $"[BIBLIOTECA] ✓ INSERIDA: \"{plexLib.Title}\" (Key: {plexLib.Key}, Tipo: {plexLib.Type}, Agent: {plexLib.Agent}) - {FormatDuration(libStopwatch.Elapsed)}", jobId, scanJobLogs);
             }
             else
             {
@@ -94,8 +93,7 @@ public sealed class CatalogSyncUseCase
                     Agent = plexLib.Agent
                 });
                 librariesUpdated++;
-                _logger.LogInformation("  [BIBLIOTECA] ↻ ATUALIZADA: \"{Title}\" (Key: {Key}, Tipo: {Type}, Agent: {Agent}) - {Duration}", 
-                    plexLib.Title, plexLib.Key, plexLib.Type, plexLib.Agent, FormatDuration(libStopwatch.Elapsed));
+                Log("info", $"[BIBLIOTECA] ↻ ATUALIZADA: \"{plexLib.Title}\" (Key: {plexLib.Key}, Tipo: {plexLib.Type}, Agent: {plexLib.Agent}) - {FormatDuration(libStopwatch.Elapsed)}", jobId, scanJobLogs);
             }
         }
 
@@ -107,8 +105,7 @@ public sealed class CatalogSyncUseCase
             var orphanLib = localLibraries.FirstOrDefault(l => l.RatingKey == orphanKey);
             await _libraryRepository.DeleteAsync(orphanKey);
             librariesRemoved++;
-            _logger.LogWarning("  [BIBLIOTECA] ✗ REMOVIDA (órfã): \"{Title}\" (Key: {Key}) - {Duration}", 
-                orphanLib?.Title ?? "desconhecido", orphanKey, FormatDuration(libStopwatch.Elapsed));
+            Log("warning", $"[BIBLIOTECA] ✗ REMOVIDA (órfã): \"{orphanLib?.Title ?? "desconhecido"}\" (Key: {orphanKey}) - {FormatDuration(libStopwatch.Elapsed)}", jobId, scanJobLogs);
         }
 
         // Séries
@@ -124,12 +121,11 @@ public sealed class CatalogSyncUseCase
             var seriesResult = await _plexClient.GetSeriesAsync(lib.Key, 0, int.MaxValue);
             if (seriesResult.Failed)
             {
-                _logger.LogWarning("  [BIBLIOTECA {LibKey}] Falha ao buscar séries: {ErrorMessage}", lib.Key, seriesResult.ErrorMessage);
+                Log("warning", $"[BIBLIOTECA {lib.Key}] Falha ao buscar séries: {seriesResult.ErrorMessage}", jobId, scanJobLogs);
                 continue;
             }
 
-            _logger.LogInformation("  [BIBLIOTECA {LibKey}] \"{LibTitle}\" - {SeriesCount} séries encontradas no Plex - {Duration}", 
-                lib.Key, lib.Title, seriesResult.Items.Count, FormatDuration(libStopwatch.Elapsed));
+            Log("info", $"[BIBLIOTECA {lib.Key}] \"{lib.Title}\" - {seriesResult.Items.Count} séries encontradas no Plex - {FormatDuration(libStopwatch.Elapsed)}", jobId, scanJobLogs);
 
             var plexSeriesKeys = new HashSet<string>(seriesResult.Items.Select(s => s.RatingKey));
             var (localSeries, _) = await _seriesRepository.GetByLibraryAsync(lib.Key, 0, int.MaxValue, null);
@@ -152,8 +148,7 @@ public sealed class CatalogSyncUseCase
                         Genre = plexSeries.Genre
                     });
                     seriesInserted++;
-                    _logger.LogInformation("    [SÉRIE] ✓ INSERIDA: \"{Title}\" (Key: {Key}, Biblioteca: {LibTitle}, Gênero: {Genre}) - {Duration}", 
-                        plexSeries.Title, plexSeries.RatingKey, lib.Title, plexSeries.Genre ?? "N/A", FormatDuration(seriesStopwatch.Elapsed));
+                    Log("info", $"[SÉRIE] ✓ INSERIDA: \"{plexSeries.Title}\" (Key: {plexSeries.RatingKey}, Biblioteca: {lib.Title}, Gênero: {plexSeries.Genre ?? "N/A"}) - {FormatDuration(seriesStopwatch.Elapsed)}", jobId, scanJobLogs);
                 }
                 else if (existing.Title != plexSeries.Title || existing.Summary != plexSeries.Summary || existing.Thumb != plexSeries.Thumb || existing.Genre != plexSeries.Genre)
                 {
@@ -167,13 +162,11 @@ public sealed class CatalogSyncUseCase
                         Genre = plexSeries.Genre
                     });
                     seriesUpdated++;
-                    _logger.LogInformation("    [SÉRIE] ↻ ATUALIZADA: \"{Title}\" (Key: {Key}, Biblioteca: {LibTitle}, Gênero: {Genre}) - {Duration}", 
-                        plexSeries.Title, plexSeries.RatingKey, lib.Title, plexSeries.Genre ?? "N/A", FormatDuration(seriesStopwatch.Elapsed));
+                    Log("info", $"[SÉRIE] ↻ ATUALIZADA: \"{plexSeries.Title}\" (Key: {plexSeries.RatingKey}, Biblioteca: {lib.Title}, Gênero: {plexSeries.Genre ?? "N/A"}) - {FormatDuration(seriesStopwatch.Elapsed)}", jobId, scanJobLogs);
                 }
                 else
                 {
-                    _logger.LogDebug("    [SÉRIE] = INALTERADA: \"{Title}\" (Key: {Key}) - {Duration}", 
-                        plexSeries.Title, plexSeries.RatingKey, FormatDuration(seriesStopwatch.Elapsed));
+                    Log("debug", $"[SÉRIE] = INALTERADA: \"{plexSeries.Title}\" (Key: {plexSeries.RatingKey}) - {FormatDuration(seriesStopwatch.Elapsed)}", jobId, scanJobLogs);
                 }
             }
 
@@ -185,11 +178,10 @@ public sealed class CatalogSyncUseCase
                 var orphanSeriesEntity = localSeries.FirstOrDefault(s => s.RatingKey == orphanKey);
                 await _seriesRepository.DeleteAsync(orphanKey);
                 seriesRemoved++;
-                _logger.LogWarning("    [SÉRIE] ✗ REMOVIDA (órfã): \"{Title}\" (Key: {Key}) - {Duration}", 
-                    orphanSeriesEntity?.Title ?? "desconhecido", orphanKey, FormatDuration(seriesStopwatch.Elapsed));
+                Log("warning", $"[SÉRIE] ✗ REMOVIDA (órfã): \"{orphanSeriesEntity?.Title ?? "desconhecido"}\" (Key: {orphanKey}) - {FormatDuration(seriesStopwatch.Elapsed)}", jobId, scanJobLogs);
             }
 
-            _logger.LogInformation("  [BIBLIOTECA {LibKey}] Concluída - {Duration}", lib.Key, FormatDuration(libStopwatch.Elapsed));
+            Log("info", $"[BIBLIOTECA {lib.Key}] Concluída - {FormatDuration(libStopwatch.Elapsed)}", jobId, scanJobLogs);
         }
 
         // Filmes
@@ -203,8 +195,7 @@ public sealed class CatalogSyncUseCase
             var libStopwatch = Stopwatch.StartNew();
 
             var moviesResult = await _plexClient.GetMoviesAsync(lib.Key, 0, int.MaxValue);
-            _logger.LogInformation("  [BIBLIOTECA {LibKey}] \"{LibTitle}\" - {MovieCount} filmes encontrados no Plex - {Duration}", 
-                lib.Key, lib.Title, moviesResult.Items.Count, FormatDuration(libStopwatch.Elapsed));
+            Log("info", $"[BIBLIOTECA {lib.Key}] \"{lib.Title}\" - {moviesResult.Items.Count} filmes encontrados no Plex - {FormatDuration(libStopwatch.Elapsed)}", jobId, scanJobLogs);
 
             var plexMovieKeys = new HashSet<string>(moviesResult.Items.Select(m => m.RatingKey));
             var (localMovies, _) = await _movieRepository.GetByLibraryAsync(lib.Key, 0, int.MaxValue, null);
@@ -229,8 +220,7 @@ public sealed class CatalogSyncUseCase
                         UpdatedAt = DateTime.UtcNow
                     });
                     moviesInserted++;
-                    _logger.LogInformation("    [FILME] ✓ INSERIDO: \"{Title}\" (Key: {Key}, Duração: {Duration}s, Gênero: {Genre}) - {Duration}", 
-                        plexMovie.Title, plexMovie.RatingKey, plexMovie.DurationSeconds, plexMovie.Genre ?? "N/A", FormatDuration(movieStopwatch.Elapsed));
+                    Log("info", $"[FILME] ✓ INSERIDO: \"{plexMovie.Title}\" (Key: {plexMovie.RatingKey}, Duração: {plexMovie.DurationSeconds}s, Gênero: {plexMovie.Genre ?? "N/A"}) - {FormatDuration(movieStopwatch.Elapsed)}", jobId, scanJobLogs);
                 }
                 else
                 {
@@ -246,8 +236,7 @@ public sealed class CatalogSyncUseCase
                         UpdatedAt = DateTime.UtcNow
                     });
                     moviesUpdated++;
-                    _logger.LogInformation("    [FILME] ↻ ATUALIZADO: \"{Title}\" (Key: {Key}, Duração: {Duration}s, Gênero: {Genre}) - {Duration}", 
-                        plexMovie.Title, plexMovie.RatingKey, plexMovie.DurationSeconds, plexMovie.Genre ?? "N/A", FormatDuration(movieStopwatch.Elapsed));
+                    Log("info", $"[FILME] ↻ ATUALIZADO: \"{plexMovie.Title}\" (Key: {plexMovie.RatingKey}, Duração: {plexMovie.DurationSeconds}s, Gênero: {plexMovie.Genre ?? "N/A"}) - {FormatDuration(movieStopwatch.Elapsed)}", jobId, scanJobLogs);
                 }
             }
 
@@ -259,25 +248,46 @@ public sealed class CatalogSyncUseCase
                 var orphanMovie = localMovies.FirstOrDefault(m => m.RatingKey == orphanKey);
                 await _movieRepository.DeleteAsync(orphanKey);
                 moviesRemoved++;
-                _logger.LogWarning("    [FILME] ✗ REMOVIDO (órfão): \"{Title}\" (Key: {Key}) - {Duration}", 
-                    orphanMovie?.Title ?? "desconhecido", orphanKey, FormatDuration(movieStopwatch.Elapsed));
+                Log("warning", $"[FILME] ✗ REMOVIDO (órfão): \"{orphanMovie?.Title ?? "desconhecido"}\" (Key: {orphanKey}) - {FormatDuration(movieStopwatch.Elapsed)}", jobId, scanJobLogs);
             }
 
-            _logger.LogInformation("  [BIBLIOTECA {LibKey}] Concluída - {Duration}", lib.Key, FormatDuration(libStopwatch.Elapsed));
+            Log("info", $"[BIBLIOTECA {lib.Key}] Concluída - {FormatDuration(libStopwatch.Elapsed)}", jobId, scanJobLogs);
         }
 
         overallStopwatch.Stop();
-        _logger.LogInformation(
-            "Sincronização de catálogo concluída: bibliotecas {Ins} inseridas, {Upd} atualizadas, {Rem} removidas; séries {SIns} inseridas, {SUpd} atualizadas, {SRem} removidas; filmes {MIns} inseridos, {MUpd} atualizados, {MRem} removidos - Duração total: {TotalDuration}",
-            librariesInserted, librariesUpdated, librariesRemoved,
-            seriesInserted, seriesUpdated, seriesRemoved,
-            moviesInserted, moviesUpdated, moviesRemoved, FormatDuration(overallStopwatch.Elapsed));
-        _logger.LogInformation("═══ FIM CATÁLOGO - {Duration} ═══", FormatDuration(overallStopwatch.Elapsed));
+        Log("info", $"Sincronização de catálogo concluída: bibliotecas {librariesInserted} inseridas, {librariesUpdated} atualizadas, {librariesRemoved} removidas; séries {seriesInserted} inseridas, {seriesUpdated} atualizadas, {seriesRemoved} removidas; filmes {moviesInserted} inseridos, {moviesUpdated} atualizados, {moviesRemoved} removidos - Duração total: {FormatDuration(overallStopwatch.Elapsed)}", jobId, scanJobLogs);
+        Log("info", $"═══ FIM CATÁLOGO - {FormatDuration(overallStopwatch.Elapsed)} ═══", jobId, scanJobLogs);
 
         return CatalogSyncResult.Ok(
             librariesInserted, librariesUpdated, librariesRemoved,
             seriesInserted, seriesUpdated, seriesRemoved,
             moviesInserted, moviesUpdated, moviesRemoved);
+    }
+
+    private void Log(string level, string message, string? jobId, IScanJobLogStore? scanJobLogs)
+    {
+        if (!string.IsNullOrEmpty(jobId) && scanJobLogs != null)
+        {
+            _ = Task.Run(async () => await scanJobLogs.AddLogAsync(jobId, level, message));
+        }
+        switch (level.ToLower())
+        {
+            case "debug":
+                _logger.LogDebug(message);
+                break;
+            case "info":
+                _logger.LogInformation(message);
+                break;
+            case "warning":
+                _logger.LogWarning(message);
+                break;
+            case "error":
+                _logger.LogError(message);
+                break;
+            default:
+                _logger.LogInformation(message);
+                break;
+        }
     }
 
     private static string FormatDuration(TimeSpan ts)

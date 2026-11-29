@@ -32,17 +32,17 @@ public sealed class EpisodeMarkerSyncUseCase
     /// Para cada biblioteca de séries, busca episódios e roda detecção de marcadores.
     /// </summary>
     /// <returns>Contagens: processed, skipped, errors.</returns>
-    public async Task<MarkerSyncResult> RunAsync(CancellationToken ct)
+    public async Task<MarkerSyncResult> RunAsync(CancellationToken ct, string? jobId = null, IScanJobLogStore? scanJobLogs = null)
     {
         var overallStopwatch = Stopwatch.StartNew();
-        _logger.LogInformation("═══ INÍCIO MARCADORES ═══");
+        Log("info", "═══ INÍCIO MARCADORES ═══", jobId, scanJobLogs);
 
         var librariesResult = await _plexClient.GetLibrariesAsync();
         if (librariesResult.Failed)
         {
-            _logger.LogWarning("Falha ao buscar bibliotecas do Plex (marcadores): {ErrorMessage}", librariesResult.ErrorMessage);
+            Log("warning", $"Falha ao buscar bibliotecas do Plex (marcadores): {librariesResult.ErrorMessage}", jobId, scanJobLogs);
             overallStopwatch.Stop();
-            _logger.LogInformation("═══ FIM MARCADORES (FALHA) - {Duration} ═══", FormatDuration(overallStopwatch.Elapsed));
+            Log("info", $"═══ FIM MARCADORES (FALHA) - {FormatDuration(overallStopwatch.Elapsed)} ═══", jobId, scanJobLogs);
             return MarkerSyncResult.Fail(librariesResult.ErrorMessage ?? "Falha ao buscar bibliotecas do Plex");
         }
 
@@ -53,7 +53,7 @@ public sealed class EpisodeMarkerSyncUseCase
         int skipped = 0;
         int errors = 0;
 
-        _logger.LogInformation("Encontradas {Count} bibliotecas de séries para varredura de marcadores", seriesLibraries.Count);
+        Log("info", $"Encontradas {seriesLibraries.Count} bibliotecas de séries para varredura de marcadores", jobId, scanJobLogs);
 
         foreach (var lib in seriesLibraries)
         {
@@ -66,13 +66,11 @@ public sealed class EpisodeMarkerSyncUseCase
                 if (episodesResult.Failed)
                 {
                     errors++;
-                    _logger.LogWarning("  [BIBLIOTECA {LibKey}] Falha ao buscar episódios: {ErrorMessage} - {Duration}", 
-                        lib.Key, episodesResult.ErrorMessage, FormatDuration(libStopwatch.Elapsed));
+                    Log("warning", $"[BIBLIOTECA {lib.Key}] Falha ao buscar episódios: {episodesResult.ErrorMessage} - {FormatDuration(libStopwatch.Elapsed)}", jobId, scanJobLogs);
                     continue;
                 }
 
-                _logger.LogInformation("  [BIBLIOTECA {LibKey}] \"{LibTitle}\" - {EpisodeCount} episódios encontrados - {Duration}", 
-                    lib.Key, lib.Title, episodesResult.Episodes.Count, FormatDuration(libStopwatch.Elapsed));
+                Log("info", $"[BIBLIOTECA {lib.Key}] \"{lib.Title}\" - {episodesResult.Episodes.Count} episódios encontrados - {FormatDuration(libStopwatch.Elapsed)}", jobId, scanJobLogs);
 
                 var episodeStopwatch = Stopwatch.StartNew();
                 var seeds = episodesResult.Episodes.Select(e => new EpisodeSeed(
@@ -82,28 +80,54 @@ public sealed class EpisodeMarkerSyncUseCase
                     e.Index,
                     e.Title,
                     e.FilePath));
-                var summary = await _libraryScan.ScanLibraryAsync(seeds, settings.MediaRoots, origin: "detected");
+                var summary = await _libraryScan.ScanLibraryAsync(seeds, settings.MediaRoots, origin: "detected", jobId, scanJobLogs);
                 episodeStopwatch.Stop();
 
                 processed += summary.Processed;
                 skipped += summary.Skipped;
+                errors += summary.Errors;
 
-                _logger.LogInformation("  [BIBLIOTECA {LibKey}] Concluída: processados={Processed} pulados={Skipped} - {Duration}", 
-                    lib.Key, summary.Processed, summary.Skipped, FormatDuration(episodeStopwatch.Elapsed));
-                _logger.LogInformation("  [BIBLIOTECA {LibKey}] Total - {Duration}", lib.Key, FormatDuration(libStopwatch.Elapsed));
+                Log("info", $"[BIBLIOTECA {lib.Key}] Concluída: processados={summary.Processed} pulados={summary.Skipped} erros={summary.Errors} - {FormatDuration(episodeStopwatch.Elapsed)}", jobId, scanJobLogs);
+                Log("info", $"[BIBLIOTECA {lib.Key}] Total - {FormatDuration(libStopwatch.Elapsed)}", jobId, scanJobLogs);
             }
             catch (Exception ex)
             {
                 errors++;
-                _logger.LogWarning(ex, "  [BIBLIOTECA {LibKey}] Erro ao escanear - {Duration}", lib.Key, FormatDuration(libStopwatch.Elapsed));
+                Log("error", $"[BIBLIOTECA {lib.Key}] Erro ao escanear: {ex.Message} - {FormatDuration(libStopwatch.Elapsed)}", jobId, scanJobLogs);
             }
         }
 
         overallStopwatch.Stop();
-        _logger.LogInformation("Varredura de marcadores concluída: {Processed} processados, {Skipped} pulados, {Errors} erros - Duração total: {TotalDuration}", processed, skipped, errors, FormatDuration(overallStopwatch.Elapsed));
-        _logger.LogInformation("═══ FIM MARCADORES - {Duration} ═══", FormatDuration(overallStopwatch.Elapsed));
+        Log("info", $"Varredura de marcadores concluída: {processed} processados, {skipped} pulados, {errors} erros - Duração total: {FormatDuration(overallStopwatch.Elapsed)}", jobId, scanJobLogs);
+        Log("info", $"═══ FIM MARCADORES - {FormatDuration(overallStopwatch.Elapsed)} ═══", jobId, scanJobLogs);
 
         return MarkerSyncResult.Ok(processed, skipped, errors);
+    }
+
+    private void Log(string level, string message, string? jobId, IScanJobLogStore? scanJobLogs)
+    {
+        if (!string.IsNullOrEmpty(jobId) && scanJobLogs != null)
+        {
+            _ = Task.Run(async () => await scanJobLogs.AddLogAsync(jobId, level, message));
+        }
+        switch (level.ToLower())
+        {
+            case "debug":
+                _logger.LogDebug(message);
+                break;
+            case "info":
+                _logger.LogInformation(message);
+                break;
+            case "warning":
+                _logger.LogWarning(message);
+                break;
+            case "error":
+                _logger.LogError(message);
+                break;
+            default:
+                _logger.LogInformation(message);
+                break;
+        }
     }
 
     private static string FormatDuration(TimeSpan ts)

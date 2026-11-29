@@ -71,7 +71,7 @@ public sealed class SynchronizationUseCase
             await LogAsync("info", "Etapa 1 (catálogo): iniciada");
             await _scanJobs.UpdateAsync(job);
 
-            var catalogResult = await _catalogSync.RunAsync(ct);
+            var catalogResult = await _catalogSync.RunAsync(ct, jobId, _scanJobLogs);
             stage1Stopwatch.Stop();
 
             if (!catalogResult.Success)
@@ -99,7 +99,7 @@ public sealed class SynchronizationUseCase
             job.Status = "running";
             await _scanJobs.UpdateAsync(job);
 
-            var markerResult = await _markerSync.RunAsync(ct);
+            var markerResult = await _markerSync.RunAsync(ct, jobId, _scanJobLogs);
             stage2Stopwatch.Stop();
 
             job.Processed += markerResult.Processed;

@@ -104,6 +104,7 @@ public static class ServiceCollectionExtensions
         services.AddTransient<CatalogSyncUseCase>();
         services.AddTransient<EpisodeMarkerSyncUseCase>();
         services.AddTransient<SynchronizationUseCase>();
+        services.AddTransient<SimpleSyncUseCase>();
         services.AddSingleton<GetThemeQuery>();
         services.AddSingleton<SaveThemeCommand>();
         services.AddSingleton<GetAutoPlayPreferenceQuery>();

@@ -7,7 +7,7 @@ namespace PlexAutoplay.Application.UseCases;
 
 public record EpisodeSeed(string RatingKey, string SeriesRatingKey, int SeasonNumber, int EpisodeNumber, string Title, string FilePath);
 
-public record ScanSummary(int Processed, int Skipped);
+public record ScanSummary(int Processed, int Skipped, int Errors);
 
 /// <summary>
 /// Fronteira de escaneamento de bibliotecas: skip-se-já-tem-intro-e-credits,
@@ -38,14 +38,16 @@ public class LibraryScanUseCase
     public async Task<ScanSummary> ScanLibraryAsync(
         IEnumerable<EpisodeSeed> seeds,
         IReadOnlyList<string> mediaRoots,
-        string? origin = null)
+        string? origin = null,
+        string? jobId = null,
+        IScanJobLogStore? scanJobLogs = null)
     {
         var processed = 0;
         var skipped = 0;
         var errors = 0;
 
         var episodeList = seeds.ToList();
-        _logger.LogInformation("  [ESCANEAMENTO] {Count} episódios para processar", episodeList.Count);
+        Log("info", $"[ESCANEAMENTO] {episodeList.Count} episódios para processar", jobId, scanJobLogs);
 
         foreach (var seed in episodeList)
         {
@@ -73,8 +75,7 @@ public class LibraryScanUseCase
                 if (hasIntro && hasCredits)
                 {
                     skipped++;
-                    _logger.LogInformation("    [EP {RatingKey}] ⏭ PULADO (já tem intro e credits): {EpisodeId} - {Duration}", 
-                        ratingKey, episodeId, FormatDuration(episodeStopwatch.Elapsed));
+                    Log("info", $"[EP {ratingKey}] ⏭ PULADO (já tem intro e credits): {episodeId} - {FormatDuration(episodeStopwatch.Elapsed)}", jobId, scanJobLogs);
                     continue;
                 }
 
@@ -82,13 +83,11 @@ public class LibraryScanUseCase
                 if (string.IsNullOrEmpty(localPath) || !File.Exists(localPath))
                 {
                     skipped++;
-                    _logger.LogWarning("    [EP {RatingKey}] ⏭ PULADO (arquivo não encontrado): {EpisodeId} | Caminho resolvido: '{LocalPath}' - {Duration}", 
-                        ratingKey, episodeId, localPath ?? "null", FormatDuration(episodeStopwatch.Elapsed));
+                    Log("warning", $"[EP {ratingKey}] ⏭ PULADO (arquivo não encontrado): {episodeId} | Caminho resolvido: '{localPath ?? "null"}' - {FormatDuration(episodeStopwatch.Elapsed)}", jobId, scanJobLogs);
                     continue;
                 }
 
-                _logger.LogDebug("    [EP {RatingKey}] 🔍 Detectando marcadores: {EpisodeId} | Arquivo: {LocalPath}", 
-                    ratingKey, episodeId, localPath);
+                Log("debug", $"[EP {ratingKey}] 🔍 Detectando marcadores: {episodeId} | Arquivo: {localPath}", jobId, scanJobLogs);
 
                 var detectStopwatch = Stopwatch.StartNew();
                 var markers = _markerDetector.Detect(localPath).ToList();
@@ -96,8 +95,7 @@ public class LibraryScanUseCase
 
                 if (markers.Count == 0)
                 {
-                    _logger.LogInformation("    [EP {RatingKey}] ⚠ NENHUM MARCADOR DETECTADO: {EpisodeId} - Detecção: {DetectDuration} - Total: {Duration}", 
-                        ratingKey, episodeId, FormatDuration(detectStopwatch.Elapsed), FormatDuration(episodeStopwatch.Elapsed));
+                    Log("info", $"[EP {ratingKey}] ⚠ NENHUM MARCADOR DETECTADO: {episodeId} - Detecção: {FormatDuration(detectStopwatch.Elapsed)} - Total: {FormatDuration(episodeStopwatch.Elapsed)}", jobId, scanJobLogs);
                     continue;
                 }
 
@@ -110,37 +108,59 @@ public class LibraryScanUseCase
                         await _markerRepository.AddAsync(marker with { RatingKey = ratingKey, Origin = origin ?? marker.Origin });
                         processed++;
                         addedMarkers++;
-                        _logger.LogInformation("    [EP {RatingKey}] ✓ MARCADOR {Kind} ADICIONADO: {EpisodeId} | Início: {Start:F2}s, Fim: {End:F2}s - {Duration}", 
-                            ratingKey, marker.Kind.ToUpper(), episodeId, marker.StartMs / 1000.0, marker.EndMs / 1000.0, FormatDuration(markerStopwatch.Elapsed));
+                        Log("info", $"[EP {ratingKey}] ✓ MARCADOR {marker.Kind.ToUpper()} ADICIONADO: {episodeId} | Início: {marker.StartMs / 1000.0:F2}s, Fim: {marker.EndMs / 1000.0:F2}s - {FormatDuration(markerStopwatch.Elapsed)}", jobId, scanJobLogs);
                     }
                     else
                     {
-                        _logger.LogInformation("    [EP {RatingKey}] = MARCADOR {Kind} JÁ EXISTE: {EpisodeId} - {Duration}", 
-                            ratingKey, marker.Kind.ToUpper(), episodeId, FormatDuration(markerStopwatch.Elapsed));
+                        Log("info", $"[EP {ratingKey}] = MARCADOR {marker.Kind.ToUpper()} JÁ EXISTE: {episodeId} - {FormatDuration(markerStopwatch.Elapsed)}", jobId, scanJobLogs);
                     }
                 }
 
                 if (addedMarkers > 0)
                 {
-                    _logger.LogInformation("    [EP {RatingKey}] ✅ PROCESSADO COM SUCESSO: {EpisodeId} | Marcadores novos: {Added}/{Total} - Detecção: {DetectDuration} - Total: {Duration}", 
-                        ratingKey, episodeId, addedMarkers, markers.Count, FormatDuration(detectStopwatch.Elapsed), FormatDuration(episodeStopwatch.Elapsed));
+                    Log("info", $"[EP {ratingKey}] ✅ PROCESSADO COM SUCESSO: {episodeId} | Marcadores novos: {addedMarkers}/{markers.Count} - Detecção: {FormatDuration(detectStopwatch.Elapsed)} - Total: {FormatDuration(episodeStopwatch.Elapsed)}", jobId, scanJobLogs);
                 }
                 else
                 {
-                    _logger.LogInformation("    [EP {RatingKey}] = INALTERADO (marcadores já existentes): {EpisodeId} - Detecção: {DetectDuration} - Total: {Duration}", 
-                        ratingKey, episodeId, FormatDuration(detectStopwatch.Elapsed), FormatDuration(episodeStopwatch.Elapsed));
+                    Log("info", $"[EP {ratingKey}] = INALTERADO (marcadores já existentes): {episodeId} - Detecção: {FormatDuration(detectStopwatch.Elapsed)} - Total: {FormatDuration(episodeStopwatch.Elapsed)}", jobId, scanJobLogs);
                 }
             }
             catch (Exception ex)
             {
                 errors++;
-                _logger.LogError(ex, "    [EP {RatingKey}] ✗ ERRO: {EpisodeId} - {Duration}", 
-                    ratingKey, episodeId, FormatDuration(episodeStopwatch.Elapsed));
+                Log("error", $"[EP {ratingKey}] ✗ ERRO: {episodeId} - {FormatDuration(episodeStopwatch.Elapsed)}", jobId, scanJobLogs);
             }
         }
 
-        _logger.LogInformation("  [ESCANEAMENTO] Concluído: {Processed} processados, {Skipped} pulados, {Errors} erros", processed, skipped, errors);
-        return new ScanSummary(processed, skipped);
+        Log("info", $"[ESCANEAMENTO] Concluído: {processed} processados, {skipped} pulados, {errors} erros", jobId, scanJobLogs);
+        return new ScanSummary(processed, skipped, errors);
+    }
+
+    private void Log(string level, string message, string? jobId, IScanJobLogStore? scanJobLogs)
+    {
+        if (!string.IsNullOrEmpty(jobId) && scanJobLogs != null)
+        {
+            _ = Task.Run(async () => await scanJobLogs.AddLogAsync(jobId, level, message));
+        }
+        // Also log to standard logger
+        switch (level.ToLower())
+        {
+            case "debug":
+                _logger.LogDebug(message);
+                break;
+            case "info":
+                _logger.LogInformation(message);
+                break;
+            case "warning":
+                _logger.LogWarning(message);
+                break;
+            case "error":
+                _logger.LogError(message);
+                break;
+            default:
+                _logger.LogInformation(message);
+                break;
+        }
     }
 
     private static string FormatDuration(TimeSpan ts)
