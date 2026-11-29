@@ -40,13 +40,15 @@
     "auto": "Automático",
     "light": "Claro",
     "dark": "Escuro",
-    "selectTheme": "Selecionar tema"
+    "selectTheme": "Selecionar tema",
+    "cycleHint": "Clique para alternar tema"
   },
   "locale": {
     "selectLanguage": "Selecionar idioma",
     "pt-BR": "Português (BR)",
     "en": "English",
-    "es": "Español"
+    "es": "Español",
+    "cycleHint": "Clique para alternar idioma"
   },
   "dashboard": {
     "title": "Painel",

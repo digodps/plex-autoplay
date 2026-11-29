@@ -40,13 +40,15 @@
     "auto": "Auto",
     "light": "Light",
     "dark": "Dark",
-    "selectTheme": "Select theme"
+    "selectTheme": "Select theme",
+    "cycleHint": "Click to cycle theme"
   },
   "locale": {
     "selectLanguage": "Select language",
     "pt-BR": "Português (BR)",
     "en": "English",
-    "es": "Español"
+    "es": "Español",
+    "cycleHint": "Click to cycle language"
   },
   "dashboard": {
     "title": "Dashboard",
