@@ -1,0 +1,17 @@
+{
+  "name": "plex-autoplay-e2e",
+  "version": "1.0.0",
+  "description": "E2E tests for Plex Autoplay",
+  "main": "index.js",
+  "scripts": {
+    "test": "playwright test --reporter=html",
+    "test:headed": "playwright test --headed",
+    "test:debug": "playwright test --debug"
+  },
+  "dependencies": {
+    "@playwright/test": "^1.45.0"
+  },
+  "devDependencies": {
+    "msw": "^2.3.0"
+  }
+}

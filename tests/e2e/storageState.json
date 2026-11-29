@@ -1,0 +1,29 @@
+{
+  "cookies": [
+    {
+      "name": "auth_token",
+      "value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJodHRwOi8vc2NoZW1hcy54bWxzb2FwLm9yZy93cy8yMDA1LzA1L2lkZW50aXR5L2NsYWltcy9uYW1lIjoiYWRtaW4iLCJodHRwOi8vc2NoZW1hcy5taWNyb3NvZnQuY29tL3dzLzIwMDgvMDYvaWRlbnRpdHkvY2xhaW1zL3JvbGUiOiJhZG1pbiIsImp0aSI6IjliNTllOWVmLWRiZjQtNDdjNi05NjgxLTc3MGYwMzI1MTVmMSIsImV4cCI6MTc5NTkyMzQ0MSwiaXNzIjoicGxleC1hdXRvcGxheSIsImF1ZCI6InBsZXgtYXV0b3BsYXkifQ.LeF0d0QemBpMBzc7-k9YI18QrLXaN8gh30WlFjy3MHA",
+      "domain": "localhost",
+      "path": "/",
+      "expires": 1795923441.539404,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    }
+  ],
+  "origins": [
+    {
+      "origin": "http://localhost:8080",
+      "localStorage": [
+        {
+          "name": "theme_mode",
+          "value": "dark"
+        },
+        {
+          "name": "auth_token",
+          "value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJodHRwOi8vc2NoZW1hcy54bWxzb2FwLm9yZy93cy8yMDA1LzA1L2lkZW50aXR5L2NsYWltcy9uYW1lIjoiYWRtaW4iLCJodHRwOi8vc2NoZW1hcy5taWNyb3NvZnQuY29tL3dzLzIwMDgvMDYvaWRlbnRpdHkvY2xhaW1zL3JvbGUiOiJhZG1pbiIsImp0aSI6IjliNTllOWVmLWRiZjQtNDdjNi05NjgxLTc3MGYwMzI1MTVmMSIsImV4cCI6MTc5NTkyMzQ0MSwiaXNzIjoicGxleC1hdXRvcGxheSIsImF1ZCI6InBsZXgtYXV0b3BsYXkifQ.LeF0d0QemBpMBzc7-k9YI18QrLXaN8gh30WlFjy3MHA"
+        }
+      ]
+    }
+  ]
+}
