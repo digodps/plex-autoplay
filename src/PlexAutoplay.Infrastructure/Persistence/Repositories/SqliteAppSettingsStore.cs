@@ -27,8 +27,7 @@ public sealed class SqliteAppSettingsStore : IAppSettingsStore
         var mediaRoots = MediaRoots.Parse(Get(values, AppSettingKeys.MediaRoots, ""));
         if (mediaRoots.Count == 0)
         {
-            var legacy = Get(values, AppSettingKeys.MediaRoot, defaults.MediaRoots[0]);
-            mediaRoots = [legacy];
+            mediaRoots = defaults.MediaRoots;
         }
 
         return new AppSettingsSnapshot(
@@ -82,7 +81,7 @@ public sealed class SqliteAppSettingsStore : IAppSettingsStore
 
 /// <summary>
 /// Copia configurações do ambiente/padrões para o banco apenas no primeiro
-/// start (tabela vazia) e migra bancos antigos que só têm MEDIA_ROOT.
+/// start (tabela vazia).
 /// </summary>
 public static class AppSettingsSeeder
 {
@@ -123,7 +122,7 @@ public static class AppSettingsSeeder
         // Garante JWT_SECRET existe (bancos antigos sem essa chave)
         await EnsureJwtSecretAsync(connection);
 
-        await MigrateMediaRootsAsync(connection);
+        
     }
 
     private static string GenerateJwtSecret()
@@ -145,50 +144,9 @@ public static class AppSettingsSeeder
             new { Key = AppSettingKeys.JwtSecret, Value = secret });
     }
 
-    /// <summary>Grava MEDIA_ROOTS derivado de env/MEDIA_ROOT quando a chave não existe.</summary>
-    private static async Task MigrateMediaRootsAsync(SqliteConnection connection)
-    {
-        var existing = await connection.ExecuteScalarAsync<string>(
-            "SELECT Value FROM AppSetting WHERE Key = @Key",
-            new { Key = AppSettingKeys.MediaRoots });
-
-        if (!string.IsNullOrWhiteSpace(existing))
-        {
-            return;
-        }
-
-        var legacy = await connection.ExecuteScalarAsync<string>(
-            "SELECT Value FROM AppSetting WHERE Key = @Key",
-            new { Key = AppSettingKeys.MediaRoot });
-
-        var roots = MediaRootsFromEnvironment();
-        if (roots.Count == 0 && !string.IsNullOrWhiteSpace(legacy))
-        {
-            roots = [legacy];
-        }
-
-        if (roots.Count == 0)
-        {
-            roots = AppSettingDefaults.MediaRoots;
-        }
-
-        await connection.ExecuteAsync(
-            """
-            INSERT INTO AppSetting (Key, Value) VALUES (@Key, @Value)
-            ON CONFLICT(Key) DO NOTHING
-            """,
-            new { Key = AppSettingKeys.MediaRoots, Value = MediaRoots.Serialize(roots) });
-    }
-
     private static IReadOnlyList<string> MediaRootsFromEnvironment()
     {
         var roots = MediaRoots.ParseEnvironment(Environment.GetEnvironmentVariable(AppSettingKeys.MediaRoots));
-        if (roots.Count > 0)
-        {
-            return roots;
-        }
-
-        var legacy = Environment.GetEnvironmentVariable(AppSettingKeys.MediaRoot);
-        return string.IsNullOrWhiteSpace(legacy) ? [] : [legacy.Trim()];
+        return roots.Count == 0 ? AppSettingDefaults.MediaRoots : roots;
     }
 }

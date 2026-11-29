@@ -38,5 +38,27 @@ public static class DashboardEndpoints
                 }
             });
         });
+
+        app.MapGet("/api/sync/jobs/{jobId}", async (
+            string jobId,
+            [FromServices] IScanJobRepository scanJobs) =>
+        {
+            var job = await scanJobs.GetByIdAsync(jobId);
+            if (job == null) return Results.NotFound(new { error = "Job não encontrado" });
+
+            return Results.Ok(new
+            {
+                jobId = job.JobId,
+                status = job.Status,
+                trigger = job.Trigger,
+                processed = job.Processed,
+                skipped = job.Skipped,
+                errors = job.Errors,
+                errorMessage = job.ErrorMessage,
+                startedAt = job.CreatedAt,
+                finishedAt = job.UpdatedAt,
+                durationSeconds = job.DurationSeconds
+            });
+        });
     }
 }

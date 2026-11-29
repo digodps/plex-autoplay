@@ -62,6 +62,14 @@ public class SynchronizationBackgroundService : BackgroundService
 
         while (!stoppingToken.IsCancellationRequested)
         {
+            // 1. Tenta processar job da fila (inclui manuais) antes de esperar intervalo
+            var queuedJob = await TryProcessQueuedJobAsync(stoppingToken);
+            if (queuedJob)
+            {
+                continue; // Job processado, volta pro loop pra checar se há mais
+            }
+
+            // 2. Nenhum job na fila → espera intervalo configurado
             int intervalMinutes = 5;
             using (var scope = _serviceProvider.CreateScope())
             {
@@ -83,6 +91,7 @@ public class SynchronizationBackgroundService : BackgroundService
             if (stoppingToken.IsCancellationRequested)
                 break;
 
+            // 3. Intervalo acabou → cria job agendado e processa
             var syncStart = DateTime.UtcNow;
             var jobId = Guid.NewGuid().ToString("N");
             try
@@ -90,11 +99,12 @@ public class SynchronizationBackgroundService : BackgroundService
                 using var scope = _serviceProvider.CreateScope();
                 var scanJobs = scope.ServiceProvider.GetRequiredService<IScanJobRepository>();
 
-                // Cria job
+                // Cria job agendado
                 var job = new ScanJob
                 {
                     JobId = jobId,
                     Status = "queued",
+                    Trigger = "scheduled",
                     CreatedAt = DateTime.UtcNow,
                     UpdatedAt = DateTime.UtcNow
                 };
@@ -122,5 +132,52 @@ public class SynchronizationBackgroundService : BackgroundService
         }
 
         _logger.LogInformation("SynchronizationBackgroundService parando");
+    }
+
+    /// <summary>
+    /// Tenta buscar e processar um job da fila (status=queued).
+    /// Retorna true se processou um job, false se fila vazia.
+    /// </summary>
+    private async Task<bool> TryProcessQueuedJobAsync(CancellationToken stoppingToken)
+    {
+        string? jobId = null;
+        using (var scope = _serviceProvider.CreateScope())
+        {
+            var scanJobs = scope.ServiceProvider.GetRequiredService<IScanJobRepository>();
+            var queuedJob = await scanJobs.GetQueuedAsync();
+            if (queuedJob == null)
+                return false;
+
+            jobId = queuedJob.JobId;
+        }
+
+        if (jobId == null)
+            return false;
+
+        var syncStart = DateTime.UtcNow;
+        try
+        {
+            using var scope = _serviceProvider.CreateScope();
+            var syncUseCase = scope.ServiceProvider.GetRequiredService<SynchronizationUseCase>();
+            await syncUseCase.RunAsync(jobId, stoppingToken);
+
+            SyncCounter.Add(1, new KeyValuePair<string, object?>("status", "success"));
+        }
+        catch (OperationCanceledException)
+        {
+            throw; // propaga cancelamento do host
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Job {JobId} falhou", jobId);
+            SyncCounter.Add(1, new KeyValuePair<string, object?>("status", "error"));
+        }
+        finally
+        {
+            var syncDurationMs = (DateTime.UtcNow - syncStart).TotalMilliseconds;
+            SyncDurationHistogram.Record(syncDurationMs);
+        }
+
+        return true;
     }
 }

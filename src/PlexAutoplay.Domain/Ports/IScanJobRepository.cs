@@ -20,6 +20,12 @@ public interface IScanJobRepository
     Task<int> ClearJobsAsync();
     /// <summary>Marca jobs travados do serviço anterior (running/queued) como interrupted.</summary>
     Task<int> MarkInterruptedJobsAsync();
+
+    /// <summary>Obtém próximo job na fila (status=queued), priorizando manuais.</summary>
+    Task<ScanJob?> GetQueuedAsync();
+
+    /// <summary>Obtém job por ID.</summary>
+    Task<ScanJob?> GetByIdAsync(string jobId);
 }
 
 /// <summary>Porta para persistência e recuperação de linhas de log de varredura.</summary>

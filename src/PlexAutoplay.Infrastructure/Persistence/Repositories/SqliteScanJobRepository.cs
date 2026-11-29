@@ -19,8 +19,8 @@ public sealed class SqliteScanJobRepository : IScanJobRepository
     public async Task AddAsync(ScanJob job)
     {
         const string sql = """
-            INSERT INTO ScanJob (JobId, Status, Processed, Skipped, Errors, ErrorMessage, CreatedAt, UpdatedAt)
-            VALUES (@JobId, @Status, @Processed, @Skipped, @Errors, @ErrorMessage, @CreatedAt, @UpdatedAt)
+            INSERT INTO ScanJob (JobId, Status, Trigger, Processed, Skipped, Errors, ErrorMessage, CreatedAt, UpdatedAt)
+            VALUES (@JobId, @Status, @Trigger, @Processed, @Skipped, @Errors, @ErrorMessage, @CreatedAt, @UpdatedAt)
             """;
 
         await using var conn = CreateConnection();
@@ -29,6 +29,7 @@ public sealed class SqliteScanJobRepository : IScanJobRepository
         {
             job.JobId,
             job.Status,
+            job.Trigger,
             job.Processed,
             job.Skipped,
             job.Errors,
@@ -47,6 +48,8 @@ public sealed class SqliteScanJobRepository : IScanJobRepository
         var row = await conn.QueryFirstOrDefaultAsync(sql, new { JobId = jobId });
         return row != null ? MapJob(row) : null;
     }
+
+    public Task<ScanJob?> GetByIdAsync(string jobId) => GetAsync(jobId);
 
     public async Task<ScanJob?> GetLatestAsync()
     {
@@ -73,7 +76,7 @@ public sealed class SqliteScanJobRepository : IScanJobRepository
     {
         const string sql = """
             UPDATE ScanJob
-            SET Status = @Status, Processed = @Processed, Skipped = @Skipped, Errors = @Errors,
+            SET Status = @Status, Trigger = @Trigger, Processed = @Processed, Skipped = @Skipped, Errors = @Errors,
                 ErrorMessage = @ErrorMessage, UpdatedAt = @UpdatedAt
             WHERE JobId = @JobId
             """;
@@ -84,6 +87,7 @@ public sealed class SqliteScanJobRepository : IScanJobRepository
         {
             job.JobId,
             job.Status,
+            job.Trigger,
             job.Processed,
             job.Skipped,
             job.Errors,
@@ -118,10 +122,26 @@ public sealed class SqliteScanJobRepository : IScanJobRepository
         });
     }
 
+    public async Task<ScanJob?> GetQueuedAsync()
+    {
+        const string sql = """
+            SELECT * FROM ScanJob
+            WHERE Status = 'queued'
+            ORDER BY CASE WHEN Trigger = 'manual' THEN 0 ELSE 1 END, CreatedAt ASC
+            LIMIT 1
+            """;
+
+        await using var conn = CreateConnection();
+        await conn.OpenAsync();
+        var row = await conn.QueryFirstOrDefaultAsync(sql);
+        return row != null ? MapJob(row) : null;
+    }
+
     private static ScanJob MapJob(dynamic row) => new ScanJob
     {
         JobId = row.JobId,
         Status = row.Status,
+        Trigger = row.Trigger,
         Processed = (int)(long)row.Processed,
         Skipped = (int)(long)row.Skipped,
         Errors = (int)(long)row.Errors,

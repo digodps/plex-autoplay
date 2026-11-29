@@ -79,6 +79,7 @@ public static class DatabaseInitializer
             CREATE TABLE IF NOT EXISTS ScanJob (
                 JobId TEXT NOT NULL PRIMARY KEY,
                 Status TEXT NOT NULL,
+                Trigger TEXT NOT NULL DEFAULT 'scheduled',
                 Processed INTEGER NOT NULL DEFAULT 0,
                 Skipped INTEGER NOT NULL DEFAULT 0,
                 Errors INTEGER NOT NULL DEFAULT 0,
@@ -150,6 +151,7 @@ public static class DatabaseInitializer
             )
             """, false),
         (20, "CREATE INDEX IF NOT EXISTS IX_Movie_LibraryRatingKey ON Movie(LibraryRatingKey)", true),
+        (21, "ALTER TABLE ScanJob ADD COLUMN Trigger TEXT NOT NULL DEFAULT 'scheduled'", true),
     ];
 
     public static async Task InitializeAsync(string connectionString)

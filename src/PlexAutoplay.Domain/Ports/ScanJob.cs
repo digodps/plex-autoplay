@@ -14,6 +14,7 @@ public class ScanJob
 {
     public string JobId { get; set; } = "";
     public string Status { get; set; } = "queued";
+    public string Trigger { get; set; } = "scheduled"; // "scheduled" | "manual"
     public int Processed { get; set; }
     public int Skipped { get; set; }
     public int Errors { get; set; }

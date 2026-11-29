@@ -8,10 +8,6 @@ public static class AppSettingKeys
     public const string PlexUrl = "PLEX_URL";
     public const string PlexToken = "PLEX_TOKEN";
     public const string JwtSecret = "JWT_SECRET";
-
-    /// <summary>Chave legada (uma raiz). Lida apenas para migração.</summary>
-    public const string MediaRoot = "MEDIA_ROOT";
-
     public const string MediaRoots = "MEDIA_ROOTS";
     public const string SyncIntervalMinutes = "SYNC_INTERVAL_MINUTES";
     public const string AutoPlayEnabled = "AUTOPLAY_ENABLED";
@@ -33,11 +29,9 @@ public static class AppSettingDefaults
     public const string PlexUrl = "http://localhost:32400";
     public const string PlexToken = "";
     public const string JwtSecret = "";
-    public const string MediaRoot = "/media";
+    public static readonly IReadOnlyList<string> MediaRoots = ["/media"];
     public const int SyncIntervalMinutes = 5;
     public const bool AutoPlayEnabled = true;
-
-    public static IReadOnlyList<string> MediaRoots => [MediaRoot];
 }
 
 /// <summary>Configurações operacionais tipadas, lidas do SQLite.</summary>

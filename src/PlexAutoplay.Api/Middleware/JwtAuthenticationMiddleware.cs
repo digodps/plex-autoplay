@@ -62,6 +62,20 @@ public class JwtAuthenticationMiddleware
             return;
         }
 
+        // Allow sync trigger (fire-and-forget job creation)
+        if (path == "/api/sync/run" && context.Request.Method == "POST")
+        {
+            await _next(context);
+            return;
+        }
+
+        // Allow job status polling (no auth required for own job status)
+        if (path.StartsWith("/api/sync/jobs/") && context.Request.Method == "GET")
+        {
+            await _next(context);
+            return;
+        }
+
         // Conditional: allow filesystem & Plex identity only while not configured
         // (for initial setup wizard)
         if ((path is "/api/filesystem/directories" or "/api/plex/identity") &&

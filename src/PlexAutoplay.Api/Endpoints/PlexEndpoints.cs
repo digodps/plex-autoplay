@@ -6,7 +6,7 @@ using Serilog;
 
 namespace PlexAutoplay.Api.Endpoints;
 
-/// <summary>Endpoints de integração com o Plex: bibliotecas e sincronização síncrona.</summary>
+/// <summary>Endpoints de integração com o Plex: bibliotecas e sincronização assíncrona.</summary>
 public static class PlexEndpoints
 {
     public record SyncRequest(
@@ -46,26 +46,41 @@ public static class PlexEndpoints
         });
 
         app.MapPost("/api/sync/run", async (
-            [FromServices] SimpleSyncUseCase simpleSync,
+            [FromServices] IScanJobRepository scanJobs,
+            [FromServices] IServiceProvider serviceProvider,
             [FromBody] SyncRequest request,
             CancellationToken ct) =>
         {
-            try
-            {
-                var syncRequest = new SimpleSyncUseCase.SyncRequest(
-                    Enum.Parse<SimpleSyncUseCase.SyncMode>(request.Mode, true),
-                    request.LibraryKey,
-                    request.SeriesKey,
-                    request.EpisodeRatingKey);
+            var jobId = Guid.NewGuid().ToString("N");
 
-                var summary = await simpleSync.RunAsync(syncRequest, ct);
-                return Results.Ok(summary);
-            }
-            catch (Exception ex)
+            // Cria job manual na fila
+            var job = new ScanJob
             {
-                Log.Error(ex, "Erro na execução da sincronização síncrona [{Mode}]", request.Mode);
-                return Results.Problem(ex.Message, statusCode: 500);
-            }
-        });
+                JobId = jobId,
+                Status = "queued",
+                Trigger = "manual",
+                CreatedAt = DateTime.UtcNow,
+                UpdatedAt = DateTime.UtcNow
+            };
+            await scanJobs.AddAsync(job);
+
+            // Fire-and-forget: dispara execução em background
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    using var scope = serviceProvider.CreateScope();
+                    var syncUseCase = scope.ServiceProvider.GetRequiredService<SynchronizationUseCase>();
+                    await syncUseCase.RunAsync(jobId, CancellationToken.None);
+                }
+                catch (Exception ex)
+                {
+                    Log.Error(ex, "Job manual {JobId} falhou", jobId);
+                }
+            });
+
+            return Results.Accepted($"/api/sync/jobs/{jobId}", new { jobId, status = "queued" });
+        })
+        .AllowAnonymous();
     }
 }
