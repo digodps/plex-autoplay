@@ -51,9 +51,29 @@ public class SqliteLibraryRepository : ILibraryRepository
     public async Task DeleteAsync(string ratingKey)
     {
         using var conn = CreateConnection();
-        await conn.ExecuteAsync(
-            "DELETE FROM Library WHERE RatingKey = @RatingKey",
-            new { RatingKey = ratingKey });
+        // Get series in this library to delete their episodes and markers
+        var seriesRatingKeys = await conn.QueryAsync<string>(
+            "SELECT RatingKey FROM Series WHERE LibraryRatingKey = @LibraryRatingKey",
+            new { LibraryRatingKey = ratingKey });
+
+        // Delete markers for episodes of these series
+        foreach (var seriesKey in seriesRatingKeys)
+        {
+            var episodeRatingKeys = await conn.QueryAsync<string>(
+                "SELECT RatingKey FROM SeriesEpisode WHERE SeriesRatingKey = @SeriesRatingKey",
+                new { SeriesRatingKey = seriesKey });
+            foreach (var episodeKey in episodeRatingKeys)
+            {
+                await conn.ExecuteAsync(
+                    "DELETE FROM Markers WHERE RatingKey = @RatingKey",
+                    new { RatingKey = episodeKey });
+            }
+        }
+
+        // Delete episodes, series, then library
+        await conn.ExecuteAsync("DELETE FROM SeriesEpisode WHERE SeriesRatingKey IN (SELECT RatingKey FROM Series WHERE LibraryRatingKey = @LibraryRatingKey)", new { LibraryRatingKey = ratingKey });
+        await conn.ExecuteAsync("DELETE FROM Series WHERE LibraryRatingKey = @LibraryRatingKey", new { LibraryRatingKey = ratingKey });
+        await conn.ExecuteAsync("DELETE FROM Library WHERE RatingKey = @RatingKey", new { RatingKey = ratingKey });
     }
 
     public async Task<int> GetCountAsync()

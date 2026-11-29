@@ -25,7 +25,8 @@ async function handleSubmit() {
 
   const success = await authStore.login(password.value)
   if (success) {
-    await router.push('/')
+    const redirect = authStore.consumeRedirectPath()
+    await router.push(redirect || '/')
   } else {
     error.value = authStore.error || t('auth.invalidCredentials')
   }

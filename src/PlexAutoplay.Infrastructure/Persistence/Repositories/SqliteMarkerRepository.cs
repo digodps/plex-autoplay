@@ -72,4 +72,12 @@ public class SqliteMarkerRepository : IMarkerRepository
         using var conn = CreateConnection();
         return await conn.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM Markers");
     }
+
+    public async Task DeleteByEpisodeRatingKeyAsync(string episodeRatingKey)
+    {
+        using var conn = CreateConnection();
+        await conn.ExecuteAsync(
+            "DELETE FROM Markers WHERE RatingKey = @RatingKey",
+            new { RatingKey = episodeRatingKey });
+    }
 }

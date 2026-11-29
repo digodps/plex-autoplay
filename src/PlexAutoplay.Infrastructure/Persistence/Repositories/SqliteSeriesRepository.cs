@@ -83,9 +83,50 @@ public class SqliteSeriesRepository : ISeriesRepository
     public async Task DeleteByLibraryAsync(string libraryRatingKey)
     {
         using var conn = CreateConnection();
+        var seriesRatingKeys = await conn.QueryAsync<string>(
+            "SELECT RatingKey FROM Series WHERE LibraryRatingKey = @LibraryRatingKey",
+            new { LibraryRatingKey = libraryRatingKey });
+
+        foreach (var seriesKey in seriesRatingKeys)
+        {
+            var episodeRatingKeys = await conn.QueryAsync<string>(
+                "SELECT RatingKey FROM SeriesEpisode WHERE SeriesRatingKey = @SeriesRatingKey",
+                new { SeriesRatingKey = seriesKey });
+            foreach (var episodeKey in episodeRatingKeys)
+            {
+                await conn.ExecuteAsync(
+                    "DELETE FROM Markers WHERE RatingKey = @RatingKey",
+                    new { RatingKey = episodeKey });
+            }
+        }
+
+        await conn.ExecuteAsync(
+            "DELETE FROM SeriesEpisode WHERE SeriesRatingKey IN (SELECT RatingKey FROM Series WHERE LibraryRatingKey = @LibraryRatingKey)",
+            new { LibraryRatingKey = libraryRatingKey });
         await conn.ExecuteAsync(
             "DELETE FROM Series WHERE LibraryRatingKey = @LibraryRatingKey",
             new { LibraryRatingKey = libraryRatingKey });
+    }
+
+    public async Task DeleteByRatingKeyAsync(string ratingKey)
+    {
+        using var conn = CreateConnection();
+        var episodeRatingKeys = await conn.QueryAsync<string>(
+            "SELECT RatingKey FROM SeriesEpisode WHERE SeriesRatingKey = @SeriesRatingKey",
+            new { SeriesRatingKey = ratingKey });
+        foreach (var episodeKey in episodeRatingKeys)
+        {
+            await conn.ExecuteAsync(
+                "DELETE FROM Markers WHERE RatingKey = @RatingKey",
+                new { RatingKey = episodeKey });
+        }
+
+        await conn.ExecuteAsync(
+            "DELETE FROM SeriesEpisode WHERE SeriesRatingKey = @SeriesRatingKey",
+            new { SeriesRatingKey = ratingKey });
+        await conn.ExecuteAsync(
+            "DELETE FROM Series WHERE RatingKey = @RatingKey",
+            new { RatingKey = ratingKey });
     }
 
     public async Task<int> GetTotalCountAsync()

@@ -25,14 +25,10 @@ public sealed class SqliteAppSettingsStore : IAppSettingsStore
         var defaults = AppSettingsSnapshot.Defaults;
 
         var mediaRoots = MediaRoots.Parse(Get(values, AppSettingKeys.MediaRoots, ""));
-        if (mediaRoots.Count == 0)
-        {
-            mediaRoots = defaults.MediaRoots;
-        }
 
         return new AppSettingsSnapshot(
-            Get(values, AppSettingKeys.PlexUrl, defaults.PlexUrl),
-            Get(values, AppSettingKeys.PlexToken, defaults.PlexToken),
+            Get(values, AppSettingKeys.PlexUrl, ""),
+            Get(values, AppSettingKeys.PlexToken, ""),
             mediaRoots,
             GetInt(values, AppSettingKeys.SyncIntervalMinutes, defaults.SyncIntervalMinutes),
             GetBool(values, AppSettingKeys.AutoPlayEnabled, defaults.AutoPlayEnabled),
@@ -99,10 +95,10 @@ public static class AppSettingsSeeder
             {
                 var fallback = key switch
                 {
-                    AppSettingKeys.PlexUrl => AppSettingDefaults.PlexUrl,
-                    AppSettingKeys.PlexToken => AppSettingDefaults.PlexToken,
+                    AppSettingKeys.PlexUrl => "",
+                    AppSettingKeys.PlexToken => "",
                     AppSettingKeys.JwtSecret => GenerateJwtSecret(),
-                    AppSettingKeys.MediaRoots => MediaRoots.Serialize(MediaRootsFromEnvironment()),
+                    AppSettingKeys.MediaRoots => "",
                     AppSettingKeys.SyncIntervalMinutes => AppSettingDefaults.SyncIntervalMinutes.ToString(),
                     AppSettingKeys.AutoPlayEnabled => AppSettingDefaults.AutoPlayEnabled.ToString().ToLowerInvariant(),
                     _ => ""
@@ -142,11 +138,5 @@ public static class AppSettingsSeeder
             ON CONFLICT(Key) DO NOTHING
             """,
             new { Key = AppSettingKeys.JwtSecret, Value = secret });
-    }
-
-    private static IReadOnlyList<string> MediaRootsFromEnvironment()
-    {
-        var roots = MediaRoots.ParseEnvironment(Environment.GetEnvironmentVariable(AppSettingKeys.MediaRoots));
-        return roots.Count == 0 ? AppSettingDefaults.MediaRoots : roots;
     }
 }

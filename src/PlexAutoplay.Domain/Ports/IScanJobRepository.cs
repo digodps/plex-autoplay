@@ -24,8 +24,18 @@ public interface IScanJobRepository
     /// <summary>Obtém próximo job na fila (status=queued), priorizando manuais.</summary>
     Task<ScanJob?> GetQueuedAsync();
 
+    /// <summary>Remove jobs manuais pendentes (queued/running) para evitar duplicatas.</summary>
+    Task<int> RemovePendingManualJobsAsync();
+
     /// <summary>Obtém job por ID.</summary>
     Task<ScanJob?> GetByIdAsync(string jobId);
+
+    /// <summary>Atualiza campos de trace do job (fire-and-forget otimizado).</summary>
+    Task UpdateTraceAsync(string jobId, string step, string? libraryKey = null, string? libraryTitle = null,
+        string? seriesKey = null, string? seriesTitle = null,
+        string? episodeKey = null, string? episodeTitle = null,
+        int? seasonNumber = null, int? episodeNumber = null,
+        string? markerStatus = null, string? markerDetails = null, string? markerError = null);
 }
 
 /// <summary>Porta para persistência e recuperação de linhas de log de varredura.</summary>

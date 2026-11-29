@@ -110,8 +110,8 @@ public class SynchronizationBackgroundService : BackgroundService
                 };
                 await scanJobs.AddAsync(job);
 
-                var syncUseCase = scope.ServiceProvider.GetRequiredService<SynchronizationUseCase>();
-                await syncUseCase.RunAsync(jobId, stoppingToken);
+                var syncUseCase = scope.ServiceProvider.GetRequiredService<UnifiedSyncUseCase>();
+                await syncUseCase.RunAsync(stoppingToken, jobId);
 
                 SyncCounter.Add(1, new KeyValuePair<string, object?>("status", "success"));
             }

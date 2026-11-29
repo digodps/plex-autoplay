@@ -26,10 +26,8 @@ public static class AppSettingKeys
 /// <summary>Valores usados quando a chave não existe no banco nem no ambiente.</summary>
 public static class AppSettingDefaults
 {
-    public const string PlexUrl = "http://localhost:32400";
-    public const string PlexToken = "";
     public const string JwtSecret = "";
-    public static readonly IReadOnlyList<string> MediaRoots = ["/media"];
+    public const string PlexUrl = "";
     public const int SyncIntervalMinutes = 5;
     public const bool AutoPlayEnabled = true;
 }
@@ -46,9 +44,9 @@ public sealed record AppSettingsSnapshot(
     public bool PlexTokenSet => !string.IsNullOrEmpty(PlexToken);
 
     public static AppSettingsSnapshot Defaults => new(
-        AppSettingDefaults.PlexUrl,
-        AppSettingDefaults.PlexToken,
-        AppSettingDefaults.MediaRoots,
+        "",
+        "",
+        [],
         AppSettingDefaults.SyncIntervalMinutes,
         AppSettingDefaults.AutoPlayEnabled,
         "");

@@ -29,6 +29,8 @@
     "alreadyConfigured": "Already configured",
     "passwordMismatch": "Passwords do not match",
     "passwordTooShort": "Password must be at least {min} characters",
+    "passwordTooLong": "Password must be at most {max} characters",
+    "setupFailed": "Setup failed",
     "wrongCurrentPassword": "Wrong current password",
     "showPassword": "Show password",
     "hidePassword": "Hide password",

@@ -13,6 +13,7 @@ export const useAuthStore = defineStore('auth', () => {
   const isSetupComplete = ref(false)
   const loading = ref(false)
   const error = ref<string | null>(null)
+  const redirectPath = ref<string | null>(null)
 
   const isAuthenticated = computed(() => !!token.value)
   const userId = computed(() => user.value?.id ?? null)
@@ -184,6 +185,16 @@ export const useAuthStore = defineStore('auth', () => {
     isSetupComplete.value = false
   }
 
+  function setRedirectPath(path: string) {
+    redirectPath.value = path
+  }
+
+  function consumeRedirectPath(): string | null {
+    const path = redirectPath.value
+    redirectPath.value = null
+    return path
+  }
+
   // Initialize from localStorage on store creation
   function init() {
     const storedToken = localStorage.getItem('auth_token')
@@ -210,6 +221,8 @@ export const useAuthStore = defineStore('auth', () => {
     changePassword,
     checkSetupStatus,
     logout,
+    setRedirectPath,
+    consumeRedirectPath,
     init,
   }
 })

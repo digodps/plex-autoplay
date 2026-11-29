@@ -103,6 +103,7 @@ router.beforeEach(async (to, from, next) => {
       if (needsSetup) {
         return next({ name: 'setup' })
       }
+      authStore.setRedirectPath(to.fullPath)
       return next({ name: 'login' })
     }
 

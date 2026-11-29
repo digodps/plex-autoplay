@@ -29,6 +29,8 @@
     "alreadyConfigured": "Já configurado",
     "passwordMismatch": "As senhas não coincidem",
     "passwordTooShort": "A senha deve ter pelo menos {min} caracteres",
+    "passwordTooLong": "A senha deve ter no máximo {max} caracteres",
+    "setupFailed": "Falha na configuração",
     "wrongCurrentPassword": "Senha atual incorreta",
     "showPassword": "Mostrar senha",
     "hidePassword": "Ocultar senha",

@@ -152,12 +152,44 @@ public static class DatabaseInitializer
             """, false),
         (20, "CREATE INDEX IF NOT EXISTS IX_Movie_LibraryRatingKey ON Movie(LibraryRatingKey)", true),
         (21, "ALTER TABLE ScanJob ADD COLUMN Trigger TEXT NOT NULL DEFAULT 'scheduled'", true),
+        (22, "ALTER TABLE ScanJob ADD COLUMN CurrentStep TEXT", true),
+        (23, "ALTER TABLE ScanJob ADD COLUMN CurrentLibraryKey TEXT", true),
+        (24, "ALTER TABLE ScanJob ADD COLUMN CurrentLibraryTitle TEXT", true),
+        (25, "ALTER TABLE ScanJob ADD COLUMN CurrentSeriesKey TEXT", true),
+        (26, "ALTER TABLE ScanJob ADD COLUMN CurrentSeriesTitle TEXT", true),
+        (27, "ALTER TABLE ScanJob ADD COLUMN CurrentEpisodeKey TEXT", true),
+        (28, "ALTER TABLE ScanJob ADD COLUMN CurrentEpisodeTitle TEXT", true),
+        (29, "ALTER TABLE ScanJob ADD COLUMN CurrentSeasonNumber INTEGER", true),
+        (30, "ALTER TABLE ScanJob ADD COLUMN CurrentEpisodeNumber INTEGER", true),
+        (31, "ALTER TABLE ScanJob ADD COLUMN StepStartedAt TEXT", true),
+        (32, "ALTER TABLE ScanJob ADD COLUMN CurrentMarkerStatus TEXT", true),
+        (33, "ALTER TABLE ScanJob ADD COLUMN CurrentMarkerDetails TEXT", true),
+        (34, "ALTER TABLE ScanJob ADD COLUMN CurrentMarkerError TEXT", true),
+        (35, """
+            CREATE TABLE IF NOT EXISTS Markers_new (
+                RatingKey TEXT NOT NULL,
+                Kind TEXT NOT NULL,
+                StartMs INTEGER NOT NULL,
+                EndMs INTEGER NOT NULL,
+                Origin TEXT NOT NULL,
+                PRIMARY KEY (RatingKey, Kind),
+                FOREIGN KEY (RatingKey) REFERENCES SeriesEpisode(RatingKey) ON DELETE CASCADE
+            )
+            """, true),
+        (36, "INSERT INTO Markers_new SELECT * FROM Markers", true),
+        (37, "DROP TABLE Markers", true),
+        (38, "ALTER TABLE Markers_new RENAME TO Markers", true),
     ];
 
     public static async Task InitializeAsync(string connectionString)
     {
         // Garante que o diretório do banco existe (evita SQLite Error 14 em Docker/ZimaOS)
-        var dir = Path.GetDirectoryName(connectionString);
+        // Extract file path from connection string (format: "Data Source=/path/to/db")
+        var dataSourcePrefix = "Data Source=";
+        var filePath = connectionString.StartsWith(dataSourcePrefix, StringComparison.OrdinalIgnoreCase)
+            ? connectionString[dataSourcePrefix.Length..]
+            : connectionString;
+        var dir = Path.GetDirectoryName(filePath);
         if (!string.IsNullOrEmpty(dir))
         {
             Directory.CreateDirectory(dir);
@@ -167,6 +199,7 @@ public static class DatabaseInitializer
         await conn.OpenAsync();
         await conn.ExecuteAsync("PRAGMA journal_mode=WAL");
         await conn.ExecuteAsync("PRAGMA busy_timeout=5000");
+        await conn.ExecuteAsync("PRAGMA foreign_keys=ON");
         await conn.ExecuteAsync(
             "CREATE TABLE IF NOT EXISTS _Migrations (Version INTEGER NOT NULL PRIMARY KEY, AppliedAt TEXT NOT NULL DEFAULT (datetime('now')))");
 

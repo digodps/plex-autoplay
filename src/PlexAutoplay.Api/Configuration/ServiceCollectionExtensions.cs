@@ -101,13 +101,17 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<GetSeriesQuery>();
         services.AddSingleton<GetSeriesEpisodesQuery>();
         services.AddSingleton<UpdateWatchProgressCommand>();
-        services.AddTransient<CatalogSyncUseCase>();
-        services.AddTransient<EpisodeMarkerSyncUseCase>();
-        services.AddTransient<SynchronizationUseCase>();
+        services.AddTransient<CatalogSyncUseCase>(); // Kept for backward compatibility
+        services.AddTransient<EpisodeMarkerSyncUseCase>(); // Kept for backward compatibility
+        services.AddTransient<SynchronizationUseCase>(); // Kept for backward compatibility
+        services.AddTransient<UnifiedSyncUseCase>();
         services.AddSingleton<GetThemeQuery>();
         services.AddSingleton<SaveThemeCommand>();
         services.AddSingleton<GetAutoPlayPreferenceQuery>();
         services.AddSingleton<SetAutoPlayPreferenceCommand>();
+
+        // Marker Detection Service
+        services.AddTransient<IMarkerDetectionService, MarkerDetectionService>();
 
         services.Configure<Microsoft.AspNetCore.Http.Json.JsonOptions>(options =>
         {

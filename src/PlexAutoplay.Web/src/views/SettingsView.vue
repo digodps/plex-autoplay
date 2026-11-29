@@ -269,7 +269,7 @@ onMounted(() => {
 
             <div>
               <label class="block text-sm font-medium text-text-secondary mb-1.5">{{ t('settings.plexUrl') }}</label>
-              <input v-model="settings.plexUrl" type="url" class="input" placeholder="http://localhost:32400" />
+              <input v-model="settings.plexUrl" type="url" class="input" placeholder="https://plex.seu-dominio.com" />
             </div>
 
             <div>

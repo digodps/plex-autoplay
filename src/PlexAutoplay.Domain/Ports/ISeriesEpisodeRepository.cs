@@ -10,5 +10,6 @@ public interface ISeriesEpisodeRepository
     Task UpsertAsync(SeriesEpisode episode);
     Task UpdateWatchProgressAsync(string ratingKey, bool watched, int watchProgress);
     Task DeleteBySeriesRatingKeyAsync(string seriesRatingKey);
+    Task DeleteByRatingKeyAsync(string ratingKey);
     Task<int> GetTotalCountAsync();
 }

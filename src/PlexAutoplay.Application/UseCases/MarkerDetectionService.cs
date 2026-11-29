@@ -1,0 +1,139 @@
+using System.Diagnostics;
+using Microsoft.Extensions.Logging;
+using PlexAutoplay.Domain.Entities;
+using PlexAutoplay.Domain.Ports;
+
+namespace PlexAutoplay.Application.UseCases;
+
+/// <summary>
+/// Implementação da detecção de marcadores para um único episódio.
+/// </summary>
+public sealed class MarkerDetectionService : IMarkerDetectionService
+{
+    private readonly IMarkerDetector _markerDetector;
+    private readonly IMarkerRepository _markerRepository;
+    private readonly ISeriesEpisodeRepository _episodeRepository;
+    private readonly IPathResolver _pathResolver;
+    private readonly ILogger<MarkerDetectionService> _logger;
+
+    public MarkerDetectionService(
+        IMarkerDetector markerDetector,
+        IMarkerRepository markerRepository,
+        ISeriesEpisodeRepository episodeRepository,
+        IPathResolver pathResolver,
+        ILogger<MarkerDetectionService> logger)
+    {
+        _markerDetector = markerDetector;
+        _markerRepository = markerRepository;
+        _episodeRepository = episodeRepository;
+        _pathResolver = pathResolver;
+        _logger = logger;
+    }
+
+    public async Task<MarkerDetectionResult> DetectAsync(
+        EpisodeSeed seed,
+        IReadOnlyList<string> mediaRoots,
+        string? origin = null,
+        CancellationToken ct = default)
+    {
+        var ratingKey = seed.RatingKey;
+        var episodeId = $"S{seed.SeasonNumber:D2}E{seed.EpisodeNumber:D2} \"{seed.Title}\"";
+
+        try
+        {
+            // Upsert episode metadata first
+            await _episodeRepository.UpsertAsync(new SeriesEpisode
+            {
+                RatingKey = ratingKey,
+                SeriesRatingKey = seed.SeriesRatingKey,
+                SeasonNumber = seed.SeasonNumber,
+                EpisodeNumber = seed.EpisodeNumber,
+                Title = seed.Title,
+                UpdatedAt = DateTime.UtcNow
+            });
+
+            // Check if already has both markers
+            var hasIntro = await _markerRepository.ExistsAsync(ratingKey, "intro");
+            var hasCredits = await _markerRepository.ExistsAsync(ratingKey, "credits");
+
+            if (hasIntro && hasCredits)
+            {
+                return MarkerDetectionResult.Skipped("already has markers", "");
+            }
+
+            var localPath = _pathResolver.Resolve(mediaRoots, seed.FilePath);
+            if (string.IsNullOrEmpty(localPath) || !File.Exists(localPath))
+            {
+                return MarkerDetectionResult.Failed("file not found", localPath);
+            }
+
+            var detectStopwatch = Stopwatch.StartNew();
+            var markers = _markerDetector.Detect(localPath).ToList();
+            detectStopwatch.Stop();
+
+            if (markers.Count == 0)
+            {
+                return MarkerDetectionResult.Detected("none", null, null, null, null, localPath);
+            }
+
+            var addedMarkers = 0;
+            var detectedTypes = new List<string>();
+
+            foreach (var marker in markers)
+            {
+                if (!await _markerRepository.ExistsAsync(ratingKey, marker.Kind))
+                {
+                    await _markerRepository.AddAsync(marker with { RatingKey = ratingKey, Origin = origin ?? marker.Origin });
+                    addedMarkers++;
+                    detectedTypes.Add(marker.Kind);
+                    _logger.LogInformation("[EP {RatingKey}] ✓ MARCADOR {Kind} ADICIONADO: {EpisodeId} | Início: {StartMs/1000.0:F2}s, Fim: {EndMs/1000.0:F2}s",
+                        ratingKey, marker.Kind.ToUpper(), episodeId, marker.StartMs, marker.EndMs);
+                }
+            }
+
+            var markerType = detectedTypes.Count switch
+            {
+                2 => "intro+credits",
+                1 => detectedTypes[0],
+                _ => "none"
+            };
+
+            int? introStartMs = null, introEndMs = null, creditsStartMs = null, creditsEndMs = null;
+            foreach (var marker in markers)
+            {
+                if (marker.Kind == "intro")
+                {
+                    introStartMs = (int)marker.StartMs;
+                    introEndMs = (int)marker.EndMs;
+                }
+                else if (marker.Kind == "credits")
+                {
+                    creditsStartMs = (int)marker.StartMs;
+                    creditsEndMs = (int)marker.EndMs;
+                }
+            }
+
+            if (addedMarkers > 0)
+            {
+                _logger.LogInformation("[EP {RatingKey}] ✅ PROCESSADO COM SUCESSO: {EpisodeId} | Marcadores novos: {Added}/{Total}",
+                    ratingKey, episodeId, addedMarkers, markers.Count);
+            }
+            else
+            {
+                _logger.LogInformation("[EP {RatingKey}] = INALTERADO (marcadores já existentes): {EpisodeId}",
+                    ratingKey, episodeId);
+            }
+
+            return MarkerDetectionResult.Detected(
+                markerType,
+                introStartMs, introEndMs,
+                creditsStartMs, creditsEndMs,
+                localPath);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "[EP {RatingKey}] ✗ ERRO: {EpisodeId}", ratingKey, episodeId);
+            return MarkerDetectionResult.Failed(ex.Message, seed.FilePath);
+        }
+    }
+}

@@ -20,8 +20,9 @@ function buildUrl(path: string, params?: Record<string, string | number | boolea
 
 async function request<T>(path: string, options: RequestOptions = {}): Promise<Response> {
   const { useAuthStore } = await import('@/stores/auth')
+  const { useRouter } = await import('vue-router')
   const authStore = useAuthStore()
-  const toast = useToast()
+  const router = useRouter()
 
   const headers: HeadersInit = {
     'Content-Type': 'application/json',
@@ -38,9 +39,9 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<R
   })
 
   if (response.status === 401) {
+    authStore.setRedirectPath(router.currentRoute.value.fullPath)
     authStore.logout()
-    toast.error('Sessão expirada. Faça login novamente.')
-    // Redirect to login will be handled by router guard
+    await router.push({ name: 'login' })
     return response
   }
 

@@ -79,12 +79,11 @@ public class PlexAutoSkipBackgroundService : BackgroundService
     {
         var settings = await _settings.GetAsync();
         
-        // Valida se Plex está configurado (URL e Token não padrão/vazios)
+        // Valida se Plex está configurado (URL e Token não vazios)
         if (string.IsNullOrWhiteSpace(settings.PlexUrl) 
-            || settings.PlexUrl == AppSettingDefaults.PlexUrl
             || string.IsNullOrWhiteSpace(settings.PlexToken))
         {
-            _logger.LogDebug("Plex não configurado (URL/Token padrão ou vazio) — pulando ciclo de polling");
+            _logger.LogDebug("Plex não configurado (URL/Token vazio) — pulando ciclo de polling");
             return;
         }
 

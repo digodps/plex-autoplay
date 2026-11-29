@@ -82,4 +82,12 @@ public class SqliteSeriesEpisodeRepository : ISeriesEpisodeRepository
         using var conn = CreateConnection();
         return await conn.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM SeriesEpisode");
     }
+
+    public async Task DeleteByRatingKeyAsync(string ratingKey)
+    {
+        using var conn = CreateConnection();
+        await conn.ExecuteAsync(
+            "DELETE FROM SeriesEpisode WHERE RatingKey = @RatingKey",
+            new { RatingKey = ratingKey });
+    }
 }

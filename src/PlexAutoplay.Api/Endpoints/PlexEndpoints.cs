@@ -51,6 +51,9 @@ public static class PlexEndpoints
             [FromBody] SyncRequest request,
             CancellationToken ct) =>
         {
+            // Remove jobs manuais anteriores (queued ou running) para manter apenas o último na fila
+            await scanJobs.RemovePendingManualJobsAsync();
+
             var jobId = Guid.NewGuid().ToString("N");
 
             // Cria job manual na fila
@@ -64,21 +67,7 @@ public static class PlexEndpoints
             };
             await scanJobs.AddAsync(job);
 
-            // Fire-and-forget: dispara execução em background
-            _ = Task.Run(async () =>
-            {
-                try
-                {
-                    using var scope = serviceProvider.CreateScope();
-                    var syncUseCase = scope.ServiceProvider.GetRequiredService<SynchronizationUseCase>();
-                    await syncUseCase.RunAsync(jobId, CancellationToken.None);
-                }
-                catch (Exception ex)
-                {
-                    Log.Error(ex, "Job manual {JobId} falhou", jobId);
-                }
-            });
-
+            // Fire-and-forget: dispara execução em background (será processado pelo background service ou worker)
             return Results.Accepted($"/api/sync/jobs/{jobId}", new { jobId, status = "queued" });
         })
         .AllowAnonymous();

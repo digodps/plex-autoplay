@@ -23,4 +23,19 @@ public class ScanJob
     public DateTime UpdatedAt { get; set; }
     public long DurationSeconds { get; set; }
     public List<ScanLogEntry> Logs { get; } = [];
+
+    // Trace fields
+    public string? CurrentStep { get; set; }
+    public string? CurrentLibraryKey { get; set; }
+    public string? CurrentLibraryTitle { get; set; }
+    public string? CurrentSeriesKey { get; set; }
+    public string? CurrentSeriesTitle { get; set; }
+    public string? CurrentEpisodeKey { get; set; }
+    public string? CurrentEpisodeTitle { get; set; }
+    public int? CurrentSeasonNumber { get; set; }
+    public int? CurrentEpisodeNumber { get; set; }
+    public DateTime? StepStartedAt { get; set; }
+    public string? CurrentMarkerStatus { get; set; }
+    public string? CurrentMarkerDetails { get; set; }
+    public string? CurrentMarkerError { get; set; }
 }

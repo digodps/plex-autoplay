@@ -32,6 +32,11 @@ async function handleSubmit() {
     return
   }
 
+  if (form.value.newPassword.length > 128) {
+    toast.error(t('auth.passwordTooLong', { max: 128 }))
+    return
+  }
+
   loading.value = true
   error.value = ''
 

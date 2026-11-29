@@ -72,6 +72,53 @@ public sealed class SqliteScanJobRepository : IScanJobRepository
         return rows.Select(MapJob).ToList();
     }
 
+    public async Task UpdateTraceAsync(string jobId, string step, string? libraryKey = null, string? libraryTitle = null,
+        string? seriesKey = null, string? seriesTitle = null,
+        string? episodeKey = null, string? episodeTitle = null,
+        int? seasonNumber = null, int? episodeNumber = null,
+        string? markerStatus = null, string? markerDetails = null, string? markerError = null)
+    {
+        const string sql = """
+            UPDATE ScanJob
+            SET CurrentStep = @Step,
+                CurrentLibraryKey = @LibraryKey,
+                CurrentLibraryTitle = @LibraryTitle,
+                CurrentSeriesKey = @SeriesKey,
+                CurrentSeriesTitle = @SeriesTitle,
+                CurrentEpisodeKey = @EpisodeKey,
+                CurrentEpisodeTitle = @EpisodeTitle,
+                CurrentSeasonNumber = @SeasonNumber,
+                CurrentEpisodeNumber = @EpisodeNumber,
+                CurrentMarkerStatus = @MarkerStatus,
+                CurrentMarkerDetails = @MarkerDetails,
+                CurrentMarkerError = @MarkerError,
+                StepStartedAt = @StepStartedAt,
+                UpdatedAt = @UpdatedAt
+            WHERE JobId = @JobId
+            """;
+
+        await using var conn = CreateConnection();
+        await conn.OpenAsync();
+        await conn.ExecuteAsync(sql, new
+        {
+            JobId = jobId,
+            Step = step,
+            LibraryKey = libraryKey,
+            LibraryTitle = libraryTitle,
+            SeriesKey = seriesKey,
+            SeriesTitle = seriesTitle,
+            EpisodeKey = episodeKey,
+            EpisodeTitle = episodeTitle,
+            SeasonNumber = seasonNumber,
+            EpisodeNumber = episodeNumber,
+            MarkerStatus = markerStatus,
+            MarkerDetails = markerDetails,
+            MarkerError = markerError,
+            StepStartedAt = DateTime.UtcNow.ToString("o"),
+            UpdatedAt = DateTime.UtcNow.ToString("o")
+        });
+    }
+
     public async Task UpdateAsync(ScanJob job)
     {
         const string sql = """
@@ -137,6 +184,18 @@ public sealed class SqliteScanJobRepository : IScanJobRepository
         return row != null ? MapJob(row) : null;
     }
 
+    public async Task<int> RemovePendingManualJobsAsync()
+    {
+        const string sql = """
+            DELETE FROM ScanJob
+            WHERE Trigger = 'manual' AND Status IN ('queued', 'running')
+            """;
+
+        await using var conn = CreateConnection();
+        await conn.OpenAsync();
+        return await conn.ExecuteAsync(sql);
+    }
+
     private static ScanJob MapJob(dynamic row) => new ScanJob
     {
         JobId = row.JobId,
@@ -147,6 +206,19 @@ public sealed class SqliteScanJobRepository : IScanJobRepository
         Errors = (int)(long)row.Errors,
         ErrorMessage = row.ErrorMessage,
         CreatedAt = DateTime.Parse(row.CreatedAt),
-        UpdatedAt = DateTime.Parse(row.UpdatedAt)
+        UpdatedAt = DateTime.Parse(row.UpdatedAt),
+        CurrentStep = row.CurrentStep,
+        CurrentLibraryKey = row.CurrentLibraryKey,
+        CurrentLibraryTitle = row.CurrentLibraryTitle,
+        CurrentSeriesKey = row.CurrentSeriesKey,
+        CurrentSeriesTitle = row.CurrentSeriesTitle,
+        CurrentEpisodeKey = row.CurrentEpisodeKey,
+        CurrentEpisodeTitle = row.CurrentEpisodeTitle,
+        CurrentSeasonNumber = row.CurrentSeasonNumber != null ? (int)(long)row.CurrentSeasonNumber : null,
+        CurrentEpisodeNumber = row.CurrentEpisodeNumber != null ? (int)(long)row.CurrentEpisodeNumber : null,
+        StepStartedAt = row.StepStartedAt != null ? DateTime.Parse((string)row.StepStartedAt) : null,
+        CurrentMarkerStatus = row.CurrentMarkerStatus,
+        CurrentMarkerDetails = row.CurrentMarkerDetails,
+        CurrentMarkerError = row.CurrentMarkerError
     };
 }
