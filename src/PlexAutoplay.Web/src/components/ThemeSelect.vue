@@ -38,7 +38,7 @@ function cycleTheme() {
       :title="t('theme.cycleHint')"
     >
       <Icon :name="currentTheme.icon" :size="22" />
-      <span>{{ t(currentTheme.label) }}</span>
+      <span class="hidden md:inline">{{ t(currentTheme.label) }}</span>
     </button>
   </div>
 </template>

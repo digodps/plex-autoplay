@@ -39,7 +39,7 @@ function cycleLocale() {
       :title="t('locale.cycleHint')"
     >
       <FlagIcon :code="currentLocale.flag" :size="22" class="text-text-secondary" />
-      <span>{{ t(currentLocale.label) }}</span>
+      <span class="hidden md:inline">{{ t(currentLocale.label) }}</span>
     </button>
   </div>
 </template>
