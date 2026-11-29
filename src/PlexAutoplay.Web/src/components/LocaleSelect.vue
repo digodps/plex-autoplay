@@ -1,69 +1,46 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { computed } from 'vue'
 import { useLocaleStore } from '@/stores/locale'
 import { useI18n } from 'vue-i18n'
 import Icon from './Icon.vue'
 import FlagIcon from './FlagIcon.vue'
 
+const props = defineProps<{
+  fullWidth?: boolean
+  inline?: boolean
+}>()
+
 const localeStore = useLocaleStore()
 const { t } = useI18n()
-const isOpen = ref(false)
 
 const locales = [
-  { value: 'pt-BR', label: 'locale.pt-BR' },
-  { value: 'en', label: 'locale.en' },
-  { value: 'es', label: 'locale.es' },
+  { value: 'pt-BR', label: 'locale.pt-BR', flag: 'pt-BR' },
+  { value: 'en', label: 'locale.en', flag: 'en' },
+  { value: 'es', label: 'locale.es', flag: 'es' },
 ] as const
 
-const currentLocaleFlag = computed(() => localeStore.currentLocale)
+const currentIndex = computed(() => locales.findIndex(l => l.value === localeStore.currentLocale))
+const currentLocale = computed(() => locales[currentIndex.value >= 0 ? currentIndex.value : 0])
 
-function selectLocale(value: 'pt-BR' | 'en' | 'es') {
-  localeStore.setLocale(value)
-  isOpen.value = false
-}
-
-function closeMenu() {
-  isOpen.value = false
+function cycleLocale() {
+  const nextIndex = (currentIndex.value + 1) % locales.length
+  localeStore.setLocale(locales[nextIndex].value)
 }
 </script>
 
 <template>
-  <div class="relative" v-click-outside="closeMenu" data-testid="locale-select">
+  <div data-testid="locale-select">
     <button
-      class="btn btn-ghost p-2 rounded-lg flex items-center gap-1.5"
-      @click="isOpen = !isOpen"
-      aria-label="Select language"
-      :aria-expanded="isOpen"
-      aria-haspopup="listbox"
+      :class="[
+        'w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-base font-medium text-text-secondary hover:text-text-primary hover:bg-bg-secondary transition-colors',
+      ]"
+      @click="cycleLocale"
+      aria-label="Cycle language"
+      :title="t('locale.cycleHint')"
     >
-      <FlagIcon :code="currentLocaleFlag" :size="20" class="text-text-secondary" />
+      <FlagIcon :code="currentLocale.flag" :size="22" class="text-text-secondary" />
+      <span>{{ t(currentLocale.label) }}</span>
     </button>
-
-    <div
-      v-if="isOpen"
-      class="dropdown w-48"
-      role="listbox"
-      aria-label="Language options"
-    >
-      <template v-for="locale in locales" :key="locale.value">
-        <button
-          role="option"
-          :aria-selected="localeStore.currentLocale === locale.value"
-          class="dropdown-item flex items-center gap-3"
-          @click="selectLocale(locale.value)"
-          :data-testid="`locale-option-${locale.value}`"
-        >
-          <FlagIcon :code="locale.value" :size="20" class="text-text-secondary" />
-          <span class="whitespace-nowrap">{{ t(locale.label) }}</span>
-          <Icon
-            v-if="localeStore.currentLocale === locale.value"
-            name="Check"
-            :size="16"
-            class="text-accent ml-auto"
-          />
-        </button>
-      </template>
-    </div>
   </div>
 </template>
 

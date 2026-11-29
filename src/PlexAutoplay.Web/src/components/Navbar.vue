@@ -85,38 +85,41 @@ async function logout() {
           </template>
         </nav>
 
-        <!-- Right side: Theme, Locale, Logout -->
+        <!-- Right side: Theme, Locale, Logout (desktop) + Mobile menu button -->
         <div class="flex items-center gap-2">
-          <ThemeSelect data-testid="theme-select" />
-          <LocaleSelect data-testid="locale-select" />
+          <!-- Desktop: Theme, Locale, Logout -->
+          <div class="hidden md:flex items-center gap-1">
+            <ThemeSelect data-testid="theme-select" />
+            <LocaleSelect data-testid="locale-select" />
+            <button
+              class="btn btn-ghost p-2 rounded-lg flex items-center"
+              @click="logout"
+              :aria-label="t('auth.logout')"
+              data-testid="logout-btn"
+            >
+              <Icon name="LogOut" :size="18" class="text-text-secondary" />
+            </button>
+          </div>
+
+          <!-- Mobile: hamburger button -->
           <button
-            class="btn btn-ghost p-2 rounded-lg flex items-center gap-2"
-            @click="logout"
-            :aria-label="t('auth.logout')"
-            data-testid="logout-btn"
+            class="md:hidden p-2 rounded-lg text-text-secondary hover:text-text-primary hover:bg-bg-tertiary transition-colors"
+            @click="mobileMenuOpen = !mobileMenuOpen"
+            aria-label="Menu"
+            :aria-expanded="mobileMenuOpen"
           >
-            <Icon name="LogOut" :size="18" class="text-text-secondary" />
-            <span class="hidden sm:block">{{ t('auth.logout') }}</span>
+            <Icon :name="mobileMenuOpen ? 'X' : 'Menu'" :size="24" />
           </button>
         </div>
-
-        <!-- Mobile menu button -->
-        <button
-          class="md:hidden p-2 rounded-lg text-text-secondary hover:text-text-primary hover:bg-bg-tertiary transition-colors"
-          @click="mobileMenuOpen = !mobileMenuOpen"
-          aria-label="Menu"
-          :aria-expanded="mobileMenuOpen"
-        >
-          <Icon :name="mobileMenuOpen ? 'X' : 'Menu'" :size="24" />
-        </button>
       </div>
 
       <!-- Mobile drawer -->
       <div
         v-show="mobileMenuOpen"
-        class="md:hidden overflow-hidden transition-all duration-200 bg-bg-tertiary"
+        class="md:hidden overflow-hidden transition-all duration-200 bg-bg-tertiary border-t border-border-faint"
       >
         <nav class="px-4 py-4 space-y-1">
+          <!-- Navigation sections -->
           <template v-for="section in navSections" :key="section.path">
             <router-link
               :to="section.path"
@@ -132,6 +135,25 @@ async function logout() {
               <span>{{ t(section.label) }}</span>
             </router-link>
           </template>
+
+          <!-- Divider -->
+          <hr class="border-border-faint my-2" />
+
+          <!-- Theme selector -->
+          <ThemeSelect :inline="true" />
+
+          <!-- Locale selector -->
+          <LocaleSelect :inline="true" />
+
+          <!-- Logout -->
+          <button
+            class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-base font-medium text-text-secondary hover:text-text-primary hover:bg-bg-secondary transition-colors"
+            @click="logout"
+            :aria-label="t('auth.logout')"
+          >
+            <Icon name="LogOut" :size="22" />
+            <span>{{ t('auth.logout') }}</span>
+          </button>
         </nav>
       </div>
     </div>

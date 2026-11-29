@@ -1,12 +1,16 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed } from 'vue'
 import { useThemeStore } from '@/stores/theme'
 import { useI18n } from 'vue-i18n'
 import Icon from './Icon.vue'
 
+const props = defineProps<{
+  fullWidth?: boolean
+  inline?: boolean
+}>()
+
 const themeStore = useThemeStore()
 const { t } = useI18n()
-const isOpen = ref(false)
 
 const themes = [
   { value: 'auto', label: 'theme.auto', icon: 'Monitor' },
@@ -14,53 +18,28 @@ const themes = [
   { value: 'dark', label: 'theme.dark', icon: 'Moon' },
 ] as const
 
-function selectTheme(value: 'auto' | 'light' | 'dark') {
-  themeStore.setMode(value)
-  isOpen.value = false
-}
+const currentIndex = computed(() => themes.findIndex(t => t.value === themeStore.mode))
+const currentTheme = computed(() => themes[currentIndex.value >= 0 ? currentIndex.value : 0])
 
-function closeMenu() {
-  isOpen.value = false
+function cycleTheme() {
+  const nextIndex = (currentIndex.value + 1) % themes.length
+  themeStore.setMode(themes[nextIndex].value)
 }
 </script>
 
 <template>
-  <div class="relative" v-click-outside="closeMenu" data-testid="theme-select">
+  <div data-testid="theme-select">
     <button
-      class="btn btn-ghost p-2 rounded-lg"
-      @click="isOpen = !isOpen"
-      aria-label="Select theme"
-      :aria-expanded="isOpen"
-      aria-haspopup="listbox"
+      :class="[
+        'w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-base font-medium text-text-secondary hover:text-text-primary hover:bg-bg-secondary transition-colors',
+      ]"
+      @click="cycleTheme"
+      aria-label="Cycle theme"
+      :title="t('theme.cycleHint')"
     >
-      <Icon :name="themeStore.currentMode === 'dark' ? 'Moon' : themeStore.currentMode === 'light' ? 'Sun' : 'Monitor'" :size="20" />
+      <Icon :name="currentTheme.icon" :size="22" />
+      <span>{{ t(currentTheme.label) }}</span>
     </button>
-
-    <div
-      v-if="isOpen"
-      class="dropdown"
-      role="listbox"
-      aria-label="Theme options"
-    >
-      <template v-for="theme in themes" :key="theme.value">
-        <button
-          role="option"
-          :aria-selected="themeStore.mode === theme.value"
-          class="dropdown-item flex items-center gap-3"
-          @click="selectTheme(theme.value)"
-          :data-testid="`theme-option-${theme.value}`"
-        >
-          <Icon :name="theme.icon" :size="18" />
-          <span>{{ t(theme.label) }}</span>
-          <Icon
-            v-if="themeStore.mode === theme.value"
-            name="Check"
-            :size="16"
-            class="text-accent ml-auto"
-          />
-        </button>
-      </template>
-    </div>
   </div>
 </template>
 

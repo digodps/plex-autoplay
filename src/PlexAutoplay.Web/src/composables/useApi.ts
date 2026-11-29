@@ -81,10 +81,6 @@ export const api = {
 
   plex: {
     libraries: () => useApi().get('/api/plex/libraries'),
-    scanLibrary: (id: string) => useApi().post(`/api/plex/libraries/${id}/scan`, {}),
-    syncStatus: (page = 1, pageSize = 100) => useApi().get('/api/plex/sync/status', { page, pageSize }),
-    syncLogs: (params: { jobId?: string; from?: string; to?: string; level?: string; text?: string; page?: number; pageSize?: number }) =>
-      useApi().get('/api/plex/sync/logs', params),
     identity: (plexUrl: string, plexToken: string) => useApi().post('/api/plex/identity', { plexUrl, plexToken }),
   },
 
@@ -137,14 +133,13 @@ export const api = {
   },
 
   markers: {
-    sync: () => useApi().post('/api/markers/sync', {}),
+    sync: (mode = 'All', libraryKey?: string, seriesKey?: string, episodeRatingKey?: string) =>
+      useApi().post('/api/sync/run', { Mode: mode, LibraryKey: libraryKey, SeriesKey: seriesKey, EpisodeRatingKey: episodeRatingKey }),
     get: (ratingKey: string) => useApi().get(`/api/markers/${ratingKey}`),
     create: (data: { RatingKey: string; Kind: string; StartMs: number; EndMs: number }) =>
       useApi().post('/api/markers', data),
     update: (ratingKey: string, kind: string, data: { StartMs: number; EndMs: number }) =>
       useApi().put(`/api/markers/${ratingKey}/${kind}`, data),
     delete: (ratingKey: string, kind: string) => useApi().delete(`/api/markers/${kind}/${ratingKey}`),
-    reprocessSeries: (seriesKey: string) => useApi().post(`/api/markers/reprocess/${seriesKey}`, {}),
-    reprocessEpisode: (ratingKey: string) => useApi().post(`/api/markers/reprocess/episode/${ratingKey}`, {}),
   },
 }

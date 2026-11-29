@@ -231,6 +231,16 @@ button:disabled {
   margin: 0.25rem 0;
 }
 
+.dropdown-left {
+  right: auto !important;
+  left: 0;
+}
+
+/* Inline mode for mobile drawer - force left alignment */
+.btn-inline {
+  justify-content: flex-start !important;
+}
+
 /* ===== Modal overlay ===== */
 .modal-overlay {
   position: fixed;
