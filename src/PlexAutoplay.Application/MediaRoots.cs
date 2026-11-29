@@ -4,7 +4,7 @@ namespace PlexAutoplay.Application;
 
 /// <summary>
 /// Regras únicas da lista de raízes de mídia e da URL do Plex.
-/// Usado pelo setup inicial, pela página de Ajustes e pela validação de identidade.
+/// Usado pelo setup inicial, pela página de Configurações e pela validação de identidade.
 /// </summary>
 public static class MediaRoots
 {

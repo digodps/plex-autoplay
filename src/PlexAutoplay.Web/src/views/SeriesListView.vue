@@ -8,13 +8,17 @@ import Icon from '@/components/Icon.vue'
 import Card from '@/components/Card.vue'
 import Breadcrumb from '@/components/Breadcrumb.vue'
 
-const route = useRoute()
 const router = useRouter()
 const toast = useToast()
 const { t } = useI18n()
 
-const libraryKey = computed(() => route.params.libraryKey as string)
-const libraryTitle = computed(() => route.query.title as string || '')
+const props = defineProps<{
+  libraryKey: string
+  libraryTitle?: string
+}>()
+
+const libraryKey = computed(() => props.libraryKey)
+const libraryTitle = computed(() => props.libraryTitle || '')
 
 const series = ref<any[]>([])
 const loading = ref(false)
@@ -54,14 +58,14 @@ async function loadSeries(append = false) {
       // Plex not configured or connection failed
       const data = await response.json().catch(() => ({}))
       if (data?.error?.includes?.('Plex') || response.status === 502) {
-        toast.error('Plex não configurado. Configure nas Ajustes.')
+        toast.error('Plex não configurado. Configure nas Configurações.')
       } else {
         toast.error(t('toast.syncFailed'))
       }
     }
   } catch (e) {
     console.error('Failed to load series:', e)
-    toast.error('Plex não configurado. Configure nas Ajustes.')
+    toast.error('Plex não configurado. Configure nas Configurações.')
   } finally {
     loading.value = false
     loadingMore.value = false

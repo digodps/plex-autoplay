@@ -7,7 +7,7 @@
     "dashboard": "Painel",
     "libraries": "Bibliotecas",
     "logs": "Logs",
-    "settings": "Ajustes"
+    "settings": "Configurações"
   },
   "auth": {
     "login": "Entrar",
@@ -127,11 +127,13 @@
     "seriesCount": "séries",
     "searchSeries": "Buscar séries...",
     "noSeriesFound": "Nenhuma série encontrada",
-    "tryDifferentSearch": "Tente uma busca diferente"
+    "tryDifferentSearch": "Tente uma busca diferente",
+    "titleWithLibrary": "{title} - Bibliotecas",
+    "markersTitle": "Marcadores: {title}"
   },
   
   "settings": {
-    "title": "Ajustes",
+    "title": "Configurações",
     "general": "Geral",
     "plex": "Plex",
     "theme": "Tema",

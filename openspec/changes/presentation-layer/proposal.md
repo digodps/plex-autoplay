@@ -11,7 +11,7 @@ e uma **SPA Vue 3** separadas.
 
 A referência visual é a página de administração do oMLX (barra de menu superior
 flutuante + conteúdo em SPA, claro/escuro, Inter, cards arredondados), adaptada ao
-domínio do plex-autoplay (Bibliotecas, Séries, Marcadores, Ajustes).
+domínio do plex-autoplay (Bibliotecas, Séries, Marcadores, Configurações).
 
 ## What Changes
 
@@ -20,10 +20,10 @@ domínio do plex-autoplay (Bibliotecas, Séries, Marcadores, Ajustes).
   (auth/setup/change-password, plex libraries/scan/sync, markers CRUD, series,
   sessions, images proxy, settings, theme, logs/SSE), inicialização do banco e seeder de configuração.
 - **Nova SPA Vue 3** (`src/frontend/`): shell com navbar flutuante estilo
-  oMLX (Painel | Bibliotecas | Séries | Marcadores | Ajustes), tema claro/escuro/automático
+  oMLX (Painel | Bibliotecas | Séries | Marcadores | Configurações), tema claro/escuro/automático
   via dropdown, rotas SPA, auth gate (setup → login → dashboard), i18n pt-BR/en/es,
   e as views: Painel (dashboard + dropdowns Sessões/Logs), Bibliotecas, Séries
-  (catálogo paginado + busca), Marcadores (CRUD), Ajustes.
+  (catálogo paginado + busca), Marcadores (CRUD), Configurações.
 - **Stack**: Vue 3 + Vite + Pinia + Vue Router + Tailwind + vue-i18n (mesma stack do
   frontend anterior). SPA servida independentemente (dev server Vite em dev, arquivos estáticos em prod).
 - **Auth**: JWT via `Authorization` header (sem CSRF token).
@@ -36,7 +36,7 @@ domínio do plex-autoplay (Bibliotecas, Séries, Marcadores, Ajustes).
 ### New Capabilities
 - `api-host`: API .NET que expõe REST endpoints mapeando use cases (Program.cs, DI, middleware JWT, endpoints, inicialização do banco).
 - `spa-shell`: Shell da SPA — navbar flutuante estilo oMLX, tema claro/escuro/automático, rotas, i18n, gate de autenticação (setup → login → dashboard).
-- `spa-views`: Views principais — Painel (dashboard + dropdowns Sessões/Logs), Bibliotecas, Séries (catálogo paginado + busca), Marcadores (CRUD), Ajustes.
+- `spa-views`: Views principais — Painel (dashboard + dropdowns Sessões/Logs), Bibliotecas, Séries (catálogo paginado + busca), Marcadores (CRUD), Configurações.
 - `user-auth`: Fluxo de autenticação — login, setup wizard (primeiro acesso), change-password (SPA views + endpoints da API).
 
 ### Modified Capabilities

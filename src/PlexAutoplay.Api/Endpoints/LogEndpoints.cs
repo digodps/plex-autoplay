@@ -25,15 +25,16 @@ public static class LogEndpoints
             if (page < 1) page = 1;
             if (pageSize < 1 || pageSize > 500) pageSize = 100;
             var logs = await scanJobLogs.GetLogsAsync(jobId, from, to, level, text, page, pageSize);
-            return Results.Ok(logs.Select(l => new
+            var result = logs.Select(l => new
             {
                 timestamp = l.Timestamp.ToString("o"),
-                level = l.Level,
-                message = l.Message,
-                suggestion = l.Suggestion,
-                jobId = l.JobId,
-                jobStatus = l.JobStatus
-            }));
+                level = l.Level ?? "info",
+                message = l.Message ?? "",
+                suggestion = l.Suggestion ?? "",
+                jobId = l.JobId ?? "",
+                jobStatus = l.JobStatus ?? ""
+            }).ToList();
+            return Results.Json(result);
         });
 
         // Streaming de logs via Server-Sent Events (SSE)

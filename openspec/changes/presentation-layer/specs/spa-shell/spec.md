@@ -9,7 +9,7 @@ A SPA é um projeto Vite/Vue 3 independente que consome a API via HTTP (`VITE_AP
 ## ADDED Requirements
 
 ### Requirement: Floating pill navbar
-The system SHALL render a sticky, full-width top navbar with the app logo and title on the left, a floating pill navigation (centered) with exactly five sections — Painel, Bibliotecas, Séries, Marcadores, Ajustes — and a theme dropdown + locale dropdown + user menu on the right, plus a hamburger menu on mobile that exposes the same sections.
+The system SHALL render a sticky, full-width top navbar with the app logo and title on the left, a floating pill navigation (centered) with exactly five sections — Painel, Bibliotecas, Séries, Marcadores, Configurações — and a theme dropdown + locale dropdown + user menu on the right, plus a hamburger menu on mobile that exposes the same sections.
 
 #### Scenario: Desktop navigation
 - **WHEN** the viewport is desktop-width

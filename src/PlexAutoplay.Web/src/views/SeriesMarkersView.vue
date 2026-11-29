@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted, watch, computed, reactive } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { api } from '@/composables/useApi'
 import { useToast } from '@/composables/useToast'
@@ -9,15 +9,21 @@ import Icon from '@/components/Icon.vue'
 import Card from '@/components/Card.vue'
 import Breadcrumb from '@/components/Breadcrumb.vue'
 
-const route = useRoute()
 const router = useRouter()
 const toast = useToast()
 const { t } = useI18n()
 
-const libraryKey = computed(() => route.params.libraryKey as string)
-const seriesKey = computed(() => route.params.seriesKey as string)
-const seriesTitle = computed(() => route.query.seriesTitle as string || '')
-const libraryTitle = computed(() => route.query.libraryTitle as string || '')
+const props = defineProps<{
+  libraryKey: string
+  seriesKey: string
+  seriesTitle?: string
+  libraryTitle?: string
+}>()
+
+const libraryKey = computed(() => props.libraryKey)
+const seriesKey = computed(() => props.seriesKey)
+const seriesTitle = computed(() => props.seriesTitle || '')
+const libraryTitle = computed(() => props.libraryTitle || '')
 
 const episodes = ref<any[]>([])
 const loading = ref(true)
@@ -48,11 +54,11 @@ async function loadEpisodes() {
       episodes.value = data
       await Promise.all(data.map((ep: any) => loadMarkers(ep.rating_key)))
     } else if (response.status === 500 || response.status === 502) {
-      toast.error('Plex não configurado. Configure nas Ajustes.')
+      toast.error('Plex não configurado. Configure nas Configurações.')
     }
   } catch (e) {
     console.error('Failed to load episodes:', e)
-    toast.error('Plex não configurado. Configure nas Ajustes.')
+    toast.error('Plex não configurado. Configure nas Configurações.')
   } finally {
     loading.value = false
   }

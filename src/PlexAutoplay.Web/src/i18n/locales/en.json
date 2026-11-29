@@ -127,7 +127,9 @@
     "seriesCount": "series",
     "searchSeries": "Search series...",
     "noSeriesFound": "No series found",
-    "tryDifferentSearch": "Try a different search"
+    "tryDifferentSearch": "Try a different search",
+    "titleWithLibrary": "{title} - Libraries",
+    "markersTitle": "Markers: {title}"
   },
   
   "settings": {

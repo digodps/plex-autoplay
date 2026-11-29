@@ -51,7 +51,7 @@ cp infra/.env.example .env
 # HTTP : http://localhost:8080
 # WebSocket (PlexAutoSkip): ws://localhost:8081 (interno ao container)
 
-# 5️⃣  Crie o usuário admin → Conclua o setup → Em ⚙ Ajustes salve URL/Token do Plex
+# 5️⃣  Crie o usuário admin → Conclua o setup → Em ⚙ Configurações salve URL/Token do Plex
 #     → Em ▤ Bibliotecas → veja os cards das bibliotecas do Plex
 ```
 
@@ -63,7 +63,7 @@ cp infra/.env.example .env
 2. Faça login com a conta **Owner** do servidor (ou uma conta *Admin* convidada).
 3. Vá em **Configurações → Conta → Token de autenticação** (ou acesse `https://plex.tv/claim`).
 4. Copie o token (`XXXXXXXXXXXXXXXXXXXX`).
-5. Cole o token na página **⚙ Ajustes** (não no `.env`).
+5. Cole o token na página **⚙ Configurações** (não no `.env`).
 
 > **Importante:** o token **precisa ter permissão de escrita** (`addMarker` / `removeMarker`). Tokens de contas *restritas* (Home, Managed Users) **não funcionam**.
 
@@ -71,7 +71,7 @@ cp infra/.env.example .env
 
 ## ⚙️  Configuração
 
-Configurações operacionais são persistidas no SQLite e editadas em **⚙ Ajustes**:
+Configurações operacionais são persistidas no SQLite e editadas em **⚙ Configurações**:
 `PLEX_URL`, `PLEX_TOKEN`, `MEDIA_ROOTS` (lista de diretórios), `SYNC_INTERVAL_MINUTES` e
 `SYNC_CATALOG_INTERVAL_MINUTES`. No primeiro start, valores existentes no
 ambiente são copiados para o banco; depois disso, o banco é a fonte de verdade.
