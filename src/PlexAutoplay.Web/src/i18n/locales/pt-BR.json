@@ -47,7 +47,14 @@
     "setupPasswordTitle": "Definir senha do administrador",
     "setupPasswordDescription": "Crie a senha para acessar o painel. Depois você será redirecionado para configurar o Plex.",
     "setupPasswordSuccess": "Senha definida! Redirecionando para configuração do Plex...",
-    "changePasswordDescription": "Atualize a senha da sua conta"
+    "changePasswordDescription": "Atualize a senha da sua conta",
+    "forgotPassword": "Esqueci a senha",
+    "resetPasswordTitle": "Redefinir senha",
+    "resetPasswordDescription": "Digite a nova senha de administrador. Isso substituirá a senha atual.",
+    "newPasswordPlaceholder": "Nova senha",
+    "reset": "Redefinir",
+    "resetSuccess": "Senha redefinida com sucesso!",
+    "resetFailed": "Falha ao redefinir senha"
   },
   "theme": {
     "auto": "Automático",

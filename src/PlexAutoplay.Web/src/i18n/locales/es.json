@@ -47,7 +47,14 @@
     "setupPasswordTitle": "Establecer contraseña de administrador",
     "setupPasswordDescription": "Crea la contraseña para acceder al panel. Luego serás redirigido para configurar Plex.",
     "setupPasswordSuccess": "¡Contraseña establecida! Redirigiendo a configuración de Plex...",
-    "changePasswordDescription": "Actualiza la contraseña de tu cuenta"
+    "changePasswordDescription": "Actualiza la contraseña de tu cuenta",
+    "forgotPassword": "Olvidé la contraseña",
+    "resetPasswordTitle": "Restablecer contraseña",
+    "resetPasswordDescription": "Ingresa la nueva contraseña de administrador. Esto reemplazará la contraseña actual.",
+    "newPasswordPlaceholder": "Nueva contraseña",
+    "reset": "Restablecer",
+    "resetSuccess": "¡Contraseña restablecida exitosamente!",
+    "resetFailed": "Falló al restablecer la contraseña"
   },
   "theme": {
     "auto": "Automático",
