@@ -20,5 +20,29 @@ services:
       - "${WEB_PORT:-8080}:80"
     volumes:
       - ../data:/data
-      - /Volumes/dados/medias:/media
+      - test-media:/media:ro
       # Monte aqui os diretórios de mídia. Em "Pastas onde estão seus arquivos de vídeo" configure UMA raiz ampla (ex.: /media) que cubra todas as bibliotecas; o app varre recursivamente — não precisa adicionar pasta por pasta/série.
+    # Security hardening
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
+    user: "1001:1001"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:80/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  test-media:

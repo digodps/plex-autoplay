@@ -35,6 +35,11 @@ public class Pbkdf2PasswordHasher : IPasswordHasher
 
     public bool Verify(string password, string passwordHash)
     {
+        if (string.IsNullOrEmpty(passwordHash))
+        {
+            return false;
+        }
+
         var parts = passwordHash.Split('$');
         if (parts.Length != 4 || parts[0] != Prefix || !int.TryParse(parts[1], out var iterations))
         {

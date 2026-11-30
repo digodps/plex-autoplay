@@ -86,8 +86,8 @@ const router = createRouter({
 router.beforeEach(async (to, from, next) => {
   const authStore = useAuthStore()
 
-  // Initialize auth if not already done
-  if (!authStore.token && localStorage.getItem('auth_token')) {
+  // Initialize auth if not already done (check via cookie-based /api/auth/me)
+  if (!authStore.token) {
     await authStore.checkAuth()
   }
 

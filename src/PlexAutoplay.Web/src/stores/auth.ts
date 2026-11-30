@@ -1,6 +1,9 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { useApi } from '@/composables/useApi'
+import type { ApiNamespace } from '@/composables/useApi'
+
+const api = {} as ApiNamespace
 
 interface User {
   id: string
@@ -18,15 +21,8 @@ export const useAuthStore = defineStore('auth', () => {
   const isAuthenticated = computed(() => !!token.value)
   const userId = computed(() => user.value?.id ?? null)
 
-  const api = useApi()
-
   function setToken(newToken: string | null) {
     token.value = newToken
-    if (newToken) {
-      localStorage.setItem('auth_token', newToken)
-    } else {
-      localStorage.removeItem('auth_token')
-    }
   }
 
   function setUser(newUser: User | null) {
@@ -38,21 +34,16 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   async function checkAuth() {
-    const storedToken = localStorage.getItem('auth_token')
-    if (storedToken) {
-      token.value = storedToken
-      try {
-        const response = await api.get('/api/auth/me')
-        if (response.ok) {
-          const data = await response.json()
-          user.value = { id: data.userId }
-          isSetupComplete.value = data.isConfigured
-          return true
-        }
-      } catch {
-        // Token invalid, clear it
-        logout()
+    try {
+      const response = await api.auth.me()
+      if (response.ok) {
+        const data = await response.json()
+        user.value = { id: data.userId }
+        isSetupComplete.value = data.isConfigured
+        return true
       }
+    } catch {
+      // Not authenticated
     }
     return false
   }
@@ -61,7 +52,7 @@ export const useAuthStore = defineStore('auth', () => {
     loading.value = true
     error.value = null
     try {
-      const response = await api.post('/api/auth/login', { password })
+      const response = await api.auth.login(password)
       if (!response.ok) {
         let msg = 'Credenciais inválidas'
         try {
@@ -89,7 +80,7 @@ export const useAuthStore = defineStore('auth', () => {
     loading.value = true
     error.value = null
     try {
-      const response = await api.post('/api/auth/setup/password', { password })
+      const response = await api.auth.setupPassword(password)
       if (!response.ok) {
         let msg = 'Setup failed'
         try {
@@ -124,7 +115,7 @@ export const useAuthStore = defineStore('auth', () => {
     loading.value = true
     error.value = null
     try {
-      const response = await api.post('/api/auth/setup', data)
+      const response = await api.auth.setup(data)
       if (!response.ok) {
         const err = await response.json()
         throw new Error(err.errors?.[0] || 'Setup failed')
@@ -148,10 +139,7 @@ export const useAuthStore = defineStore('auth', () => {
     loading.value = true
     error.value = null
     try {
-      const response = await api.put('/api/auth/password', {
-        currentPassword,
-        newPassword,
-      })
+      const response = await api.auth.changePassword(currentPassword, newPassword)
       if (!response.ok) {
         const err = await response.json()
         throw new Error(err.message || 'Failed to change password')
@@ -167,7 +155,7 @@ export const useAuthStore = defineStore('auth', () => {
 
   async function checkSetupStatus() {
     try {
-      const response = await api.get('/api/auth/setup/status')
+      const response = await api.auth.setupStatus()
       if (response.ok) {
         const data = await response.json()
         isSetupComplete.value = !data.setupRequired
@@ -179,8 +167,13 @@ export const useAuthStore = defineStore('auth', () => {
     return false
   }
 
-  function logout() {
-    setToken(null)
+  async function logout() {
+    try {
+      await api.auth.logout()
+    } catch {
+      // Ignore errors, still clear local state
+    }
+    token.value = null
     user.value = null
     isSetupComplete.value = false
   }
@@ -193,14 +186,6 @@ export const useAuthStore = defineStore('auth', () => {
     const path = redirectPath.value
     redirectPath.value = null
     return path
-  }
-
-  // Initialize from localStorage on store creation
-  function init() {
-    const storedToken = localStorage.getItem('auth_token')
-    if (storedToken) {
-      token.value = storedToken
-    }
   }
 
   return {
@@ -223,6 +208,5 @@ export const useAuthStore = defineStore('auth', () => {
     logout,
     setRedirectPath,
     consumeRedirectPath,
-    init,
   }
 })

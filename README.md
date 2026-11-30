@@ -19,6 +19,7 @@
 | **Testes E2E** | ✅ Executor de testes dentro do Docker com Playwright + Plex mockado + captura de artefatos de falha. |
 | **Observabilidade** | ✅ OpenTelemetry (traces + métricas) + Serilog + correlation ID em todas as requisições. |
 | **Distribuição** | ✅ Imagens Docker **multi‑arch publicadas no GHCR** (`ghcr.io/digodps/plex-autoplay`) a cada tag `v*`. |
+| **Segurança Hardening** | ✅ 13 capabilities: JWT rotation (15m), refresh theft detection, password policy (HIBP), rate limiting, SSRF protection, CSP nonces, audit logging, container hardening (non-root, read-only rootfs, dropped caps). |
 
 > ⚠️ O auto‑skip **não funciona** em clientes que a Plex deixou de expor controle remoto (ex.: Plex Web em navegador e desktop moderno ≥ 1.46.1). Ver [Limitações](#-limitações-conhecidas--clientes).
 

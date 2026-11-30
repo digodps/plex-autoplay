@@ -1,14 +1,16 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
+using Microsoft.Extensions.Options;
 using PlexAutoplay.Application;
 using PlexAutoplay.Application.DTOs;
 using PlexAutoplay.Application.UseCases;
+using PlexAutoplay.Application.Events;
 
 namespace PlexAutoplay.Api.Endpoints;
 
 /// <summary>
-/// Endpoints de autenticação: setup inicial, login e troca de senha.
+/// Endpoints de autenticação: setup inicial, login, refresh, logout e troca de senha.
 /// </summary>
 public static class AuthEndpoints
 {
@@ -23,27 +25,30 @@ public static class AuthEndpoints
             [FromServices] LoginUseCase loginUseCase,
             [FromServices] IAuthCredentialStore credentials,
             [FromServices] IPasswordHasher hasher,
+            [FromServices] ISecurityEventLogger securityEventLogger,
+            [FromServices] IOptions<PasswordPolicyOptions> passwordPolicyOptions,
             [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] SetupPasswordRequest? request) =>
         {
             var password = request?.Password ?? "";
             
-            if (!PasswordPolicy.IsValid(password))
+            var validation = PasswordPolicy.Validate(password, passwordPolicyOptions.Value);
+            if (!validation.IsValid)
             {
-                return Results.BadRequest(new { errors = new[] { $"A senha deve ter entre {PasswordPolicy.MinLength} e {PasswordPolicy.MaxLength} caracteres" } });
+                return Results.BadRequest(new { errors = validation.Errors });
             }
 
             var result = await setupPasswordUseCase.ExecuteAsync(password);
             
             if (result.Status == SetInitialPasswordStatus.Success)
             {
-                return await Login(context, loginUseCase, new LoginRequest { Password = password });
+                return await Login(context, loginUseCase, securityEventLogger, new LoginRequest { Password = password });
             }
             
             if (result.Status == SetInitialPasswordStatus.AlreadyConfigured)
             {
                 // Always allow password reset via setup - update directly and auto-login
                 await credentials.UpdateAsync(hasher.Hash(password));
-                return await Login(context, loginUseCase, new LoginRequest { Password = password });
+                return await Login(context, loginUseCase, securityEventLogger, new LoginRequest { Password = password });
             }
             
             return Results.BadRequest(new { errors = new[] { result.Error } });
@@ -54,6 +59,7 @@ public static class AuthEndpoints
             HttpContext context,
             [FromServices] CompleteSetupUseCase setupUseCase,
             [FromServices] LoginUseCase loginUseCase,
+            [FromServices] ISecurityEventLogger securityEventLogger,
             [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] SetupRequest? request) =>
         {
             var result = await setupUseCase.ExecuteAsync(new CompleteSetupRequest(
@@ -65,7 +71,7 @@ public static class AuthEndpoints
             if (result.Status == SetupStatus.Success)
             {
                 // After successful setup, auto-login using the provided password
-                return await Login(context, loginUseCase, new LoginRequest { Password = request!.NewPassword });
+                return await Login(context, loginUseCase, securityEventLogger, new LoginRequest { Password = request!.NewPassword });
             }
 
             return result.Status switch
@@ -79,14 +85,100 @@ public static class AuthEndpoints
             };
         });
 
-        app.MapPost("/api/auth/login", Login);
-        app.MapPost("/auth/login", Login);
+        app.MapPost("/api/auth/login", async (
+            HttpContext context,
+            [FromServices] LoginUseCase loginUseCase,
+            [FromServices] ISecurityEventLogger securityEventLogger,
+            [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] LoginRequest? request) =>
+        {
+            return await Login(context, loginUseCase, securityEventLogger, request);
+        });
+        app.MapPost("/auth/login", async (
+            HttpContext context,
+            [FromServices] LoginUseCase loginUseCase,
+            [FromServices] ISecurityEventLogger securityEventLogger,
+            [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] LoginRequest? request) =>
+        {
+            return await Login(context, loginUseCase, securityEventLogger, request);
+        });
+
+        // Refresh endpoint - uses refresh token cookie to get new access token
+        app.MapPost("/api/auth/refresh", async (
+            HttpContext context,
+            [FromServices] IRefreshTokenService refreshTokenService,
+            [FromServices] ISecurityEventLogger securityEventLogger) =>
+        {
+            var refreshToken = context.Request.Cookies["refresh_token"];
+            if (string.IsNullOrEmpty(refreshToken))
+            {
+                await LogSecurityEventAsync(securityEventLogger, context, "auth.token.validation_failed", "failure", "missing_refresh_token");
+                return Results.Unauthorized();
+            }
+
+            // Hash the presented refresh token
+            var tokenHash = HashToken(refreshToken);
+            
+            // Check for theft first
+            var theftDetected = await refreshTokenService.DetectTheftAsync(tokenHash);
+            if (theftDetected)
+            {
+                ClearAuthCookies(context);
+                await LogSecurityEventAsync(securityEventLogger, context, "auth.token.validation_failed", "failure", "token_theft_detected");
+                return Results.Unauthorized();
+            }
+
+            // Rotate refresh token
+            var newRefreshToken = await refreshTokenService.RotateAsync(tokenHash);
+            if (newRefreshToken == null)
+            {
+                ClearAuthCookies(context);
+                await LogSecurityEventAsync(securityEventLogger, context, "auth.token.validation_failed", "failure", "refresh_token_invalid_or_expired");
+                return Results.Unauthorized();
+            }
+
+            // Generate new access token
+            var tokenService = context.RequestServices.GetRequiredService<ITokenService>();
+            var newAccessToken = tokenService.GenerateToken();
+
+            // Set new cookies
+            SetAuthCookies(context, newAccessToken, newRefreshToken);
+
+            await LogSecurityEventAsync(securityEventLogger, context, "auth.token.refreshed", "success");
+            return Results.Ok(new { success = true });
+        });
+
+        // Logout endpoint - revokes refresh tokens and clears cookies
+        app.MapPost("/api/auth/logout", async (
+            HttpContext context,
+            [FromServices] IRefreshTokenService refreshTokenService,
+            [FromServices] ISecurityEventLogger securityEventLogger) =>
+        {
+            await refreshTokenService.RevokeAllForUserAsync("admin");
+            ClearAuthCookies(context);
+            await LogSecurityEventAsync(securityEventLogger, context, "auth.logout", "success");
+            return Results.Ok(new { success = true });
+        });
 
         app.MapPut("/api/auth/password", async (
             [FromServices] ChangePasswordUseCase changePasswordUseCase,
+            [FromServices] ISecurityEventLogger securityEventLogger,
+            HttpContext context,
             [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] ChangePasswordRequest? request) =>
         {
             var result = await changePasswordUseCase.ExecuteAsync(request?.CurrentPassword, request?.NewPassword);
+
+            var outcome = result == ChangePasswordResult.Success ? "success" : "failure";
+            var reason = result switch
+            {
+                ChangePasswordResult.InvalidPassword => "invalid_password",
+                ChangePasswordResult.WrongCurrentPassword => "wrong_current_password",
+                ChangePasswordResult.NotConfigured => "not_configured",
+                ChangePasswordResult.PasswordReused => "password_reused",
+                ChangePasswordResult.BreachedPassword => "breached_password",
+                _ => "unknown"
+            };
+
+            await LogSecurityEventAsync(securityEventLogger, context, "auth.password.changed", outcome, reason);
 
             return result switch
             {
@@ -99,6 +191,12 @@ public static class AuthEndpoints
                 ChangePasswordResult.NotConfigured => Results.Json(
                     new { message = "Configuração inicial não concluída" },
                     statusCode: StatusCodes.Status409Conflict),
+                ChangePasswordResult.PasswordReused => Results.Json(
+                    new { message = "Senha não pode ser reutilizada (últimas 5 senhas)" },
+                    statusCode: StatusCodes.Status400BadRequest),
+                ChangePasswordResult.BreachedPassword => Results.Json(
+                    new { message = "Esta senha foi encontrada em vazamentos de dados conhecidos. Por favor, escolha outra senha." },
+                    statusCode: StatusCodes.Status400BadRequest),
                 _ => Results.StatusCode(StatusCodes.Status500InternalServerError)
             };
         });
@@ -113,25 +211,34 @@ public static class AuthEndpoints
         async Task<IResult> Login(
             HttpContext context,
             [FromServices] LoginUseCase loginUseCase,
+            [FromServices] ISecurityEventLogger securityEventLogger,
             [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] LoginRequest? request)
         {
             var (result, token) = await loginUseCase.TryGenerateAsync(request?.Password ?? "");
 
             if (result == LoginResult.Success)
             {
-                var cookieOptions = new CookieOptions
-                {
-                    HttpOnly = false,
-                    Secure = false,
-                    SameSite = SameSiteMode.Lax,
-                    Path = "/",
-                    IsEssential = true,
-                    MaxAge = TimeSpan.FromMinutes(30)
-                };
-                context.Response.Cookies.Delete("auth_token", cookieOptions);
-                context.Response.Cookies.Append("auth_token", token!, cookieOptions);
+                // Enforce single concurrent session: revoke all existing tokens for this user
+                var refreshTokenService = context.RequestServices.GetRequiredService<IRefreshTokenService>();
+                await refreshTokenService.RevokeAllForUserAsync("admin");
+                
+                // Generate new refresh token
+                var refreshToken = await refreshTokenService.GenerateRefreshTokenAsync("admin");
+
+                SetAuthCookies(context, token!, refreshToken);
+
+                await LogSecurityEventAsync(securityEventLogger, context, "auth.login.success", "success");
                 return Results.Ok(new { success = true, token });
             }
+
+            var reason = result switch
+            {
+                LoginResult.InvalidPassword => "invalid_password",
+                LoginResult.NotConfigured => "not_configured",
+                _ => "unknown"
+            };
+
+            await LogSecurityEventAsync(securityEventLogger, context, "auth.login.failed", "failure", reason);
 
             if (result == LoginResult.InvalidPassword)
             {
@@ -144,6 +251,85 @@ public static class AuthEndpoints
             }
 
             return Results.Unauthorized();
+        }
+
+        // Helper methods for cookie management
+        static void SetAuthCookies(HttpContext context, string accessToken, string refreshToken)
+        {
+            var env = context.RequestServices.GetRequiredService<IWebHostEnvironment>();
+            var isProduction = env.EnvironmentName == "Production";
+            
+            var accessCookieOptions = new CookieOptions
+            {
+                HttpOnly = true,
+                Secure = isProduction, // Allow HTTP in development for local testing
+                SameSite = isProduction ? SameSiteMode.Strict : SameSiteMode.Lax,
+                Path = "/",
+                IsEssential = true,
+                MaxAge = TimeSpan.FromMinutes(15) // Access token expiry
+            };
+            
+            var refreshCookieOptions = new CookieOptions
+            {
+                HttpOnly = true,
+                Secure = isProduction,
+                SameSite = isProduction ? SameSiteMode.Strict : SameSiteMode.Lax,
+                Path = "/",
+                IsEssential = true,
+                MaxAge = TimeSpan.FromDays(30) // Refresh token expiry
+            };
+
+            context.Response.Cookies.Delete("auth_token", new CookieOptions { Path = "/", Secure = isProduction, SameSite = isProduction ? SameSiteMode.Strict : SameSiteMode.Lax });
+            context.Response.Cookies.Delete("refresh_token", new CookieOptions { Path = "/", Secure = isProduction, SameSite = isProduction ? SameSiteMode.Strict : SameSiteMode.Lax });
+            
+            context.Response.Cookies.Append("auth_token", accessToken, accessCookieOptions);
+            context.Response.Cookies.Append("refresh_token", refreshToken, refreshCookieOptions);
+        }
+
+        static void ClearAuthCookies(HttpContext context)
+        {
+            var env = context.RequestServices.GetRequiredService<IWebHostEnvironment>();
+            var isProduction = env.EnvironmentName == "Production";
+            
+            var cookieOptions = new CookieOptions
+            {
+                Path = "/",
+                Secure = isProduction,
+                SameSite = isProduction ? SameSiteMode.Strict : SameSiteMode.Lax
+            };
+            
+            context.Response.Cookies.Delete("auth_token", cookieOptions);
+            context.Response.Cookies.Delete("refresh_token", cookieOptions);
+        }
+
+        static string HashToken(string token)
+        {
+            var bytes = System.Text.Encoding.UTF8.GetBytes(token);
+            var hash = System.Security.Cryptography.SHA256.HashData(bytes);
+            return Convert.ToBase64String(hash);
+        }
+
+        static async Task LogSecurityEventAsync(ISecurityEventLogger logger, HttpContext context, string eventType, string outcome, string? reason = null)
+        {
+            var correlationId = context.Items["X-Correlation-ID"]?.ToString() ?? "unknown";
+            var ipAddress = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+            
+            var details = new Dictionary<string, object?>();
+            if (reason != null)
+            {
+                details["reason"] = reason;
+            }
+
+            await logger.LogAsync(new SecurityEvent
+            {
+                EventType = eventType,
+                UserId = "admin",
+                IpAddress = ipAddress,
+                CorrelationId = correlationId,
+                Outcome = outcome,
+                Details = details,
+                Timestamp = DateTime.UtcNow
+            });
         }
     }
 }

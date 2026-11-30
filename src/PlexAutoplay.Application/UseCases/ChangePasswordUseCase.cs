@@ -1,11 +1,15 @@
 namespace PlexAutoplay.Application.UseCases;
 
+using Microsoft.Extensions.Options;
+
 public enum ChangePasswordResult
 {
     Success,
     InvalidPassword,
     WrongCurrentPassword,
-    NotConfigured
+    NotConfigured,
+    PasswordReused,
+    BreachedPassword
 }
 
 /// <summary>
@@ -15,18 +19,40 @@ public class ChangePasswordUseCase
 {
     private readonly IAuthCredentialStore _credentials;
     private readonly IPasswordHasher _hasher;
+    private readonly IHaveIBeenPwnedClient _hibpClient;
+    private readonly PasswordPolicyOptions _passwordPolicyOptions;
+    private readonly IPasswordHistoryRepository _passwordHistory;
 
-    public ChangePasswordUseCase(IAuthCredentialStore credentials, IPasswordHasher hasher)
+    public ChangePasswordUseCase(
+        IAuthCredentialStore credentials,
+        IPasswordHasher hasher,
+        IHaveIBeenPwnedClient hibpClient,
+        IOptions<PasswordPolicyOptions> passwordPolicyOptions,
+        IPasswordHistoryRepository passwordHistory)
     {
         _credentials = credentials;
         _hasher = hasher;
+        _hibpClient = hibpClient;
+        _passwordPolicyOptions = passwordPolicyOptions.Value;
+        _passwordHistory = passwordHistory;
     }
 
     public async Task<ChangePasswordResult> ExecuteAsync(string? currentPassword, string? newPassword)
     {
-        if (!PasswordPolicy.IsValid(newPassword))
+        var validation = PasswordPolicy.Validate(newPassword, _passwordPolicyOptions);
+        if (!validation.IsValid)
         {
             return ChangePasswordResult.InvalidPassword;
+        }
+
+        // Check for breached password (async, non-blocking if disabled)
+        if (_passwordPolicyOptions.EnableBreachCheck)
+        {
+            var isBreached = await _hibpClient.IsBreachedAsync(newPassword!);
+            if (isBreached)
+            {
+                return ChangePasswordResult.BreachedPassword;
+            }
         }
 
         var hash = await _credentials.GetHashAsync();
@@ -40,7 +66,26 @@ public class ChangePasswordUseCase
             return ChangePasswordResult.WrongCurrentPassword;
         }
 
-        var updated = await _credentials.UpdateAsync(_hasher.Hash(newPassword!));
-        return updated ? ChangePasswordResult.Success : ChangePasswordResult.NotConfigured;
+        // Check password history (last 5)
+        var history = await _passwordHistory.GetRecentHashesAsync("admin", _passwordPolicyOptions.HistoryCount);
+        foreach (var oldHash in history)
+        {
+            if (_hasher.Verify(newPassword!, oldHash))
+            {
+                return ChangePasswordResult.PasswordReused;
+            }
+        }
+
+        var newHash = _hasher.Hash(newPassword!);
+        var updated = await _credentials.UpdateAsync(newHash);
+        if (!updated)
+        {
+            return ChangePasswordResult.NotConfigured;
+        }
+
+        // Store in history
+        await _passwordHistory.AddAsync("admin", newHash);
+
+        return ChangePasswordResult.Success;
     }
 }

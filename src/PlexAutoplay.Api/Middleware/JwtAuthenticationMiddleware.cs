@@ -3,6 +3,7 @@ namespace PlexAutoplay.Api.Middleware;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Infrastructure;
 using PlexAutoplay.Application;
+using PlexAutoplay.Application.Events;
 using System.Threading.Tasks;
 
 public class JwtAuthenticationMiddleware
@@ -16,7 +17,7 @@ public class JwtAuthenticationMiddleware
         _tokenService = tokenService;
     }
 
-    public async Task InvokeAsync(HttpContext context, IAuthCredentialStore credentials)
+    public async Task InvokeAsync(HttpContext context, IAuthCredentialStore credentials, ISecurityEventLogger securityEventLogger)
     {
         var path = context.Request.Path.Value?.ToLowerInvariant() ?? "";
 
@@ -35,7 +36,7 @@ public class JwtAuthenticationMiddleware
         }
 
         // Public auth endpoints (always allowed without auth)
-        if (path is "/api/auth/login" or "/api/auth/setup" or "/api/auth/setup/status" or "/api/auth/setup/password")
+        if (path is "/api/auth/login" or "/api/auth/setup" or "/api/auth/setup/status" or "/api/auth/setup/password" or "/api/auth/refresh" or "/api/auth/logout")
         {
             await _next(context);
             return;
@@ -62,36 +63,6 @@ public class JwtAuthenticationMiddleware
             return;
         }
 
-        // Allow sync trigger (fire-and-forget job creation)
-        if (path == "/api/sync/run" && context.Request.Method == "POST")
-        {
-            await _next(context);
-            return;
-        }
-
-        // Allow job status polling (no auth required for own job status)
-        if (path.StartsWith("/api/sync/jobs/") && context.Request.Method == "GET")
-        {
-            await _next(context);
-            return;
-        }
-
-        // Allow trace endpoints (real-time sync progress)
-        if (path.StartsWith("/api/sync/trace/") && context.Request.Method == "GET")
-        {
-            await _next(context);
-            return;
-        }
-
-        // Conditional: allow filesystem & Plex identity only while not configured
-        // (for initial setup wizard)
-        if ((path is "/api/filesystem/directories" or "/api/plex/identity") &&
-            !await credentials.IsConfiguredAsync())
-        {
-            await _next(context);
-            return;
-        }
-
         // Check for bearer token on API routes
         var authHeader = context.Request.Headers["Authorization"].FirstOrDefault();
         if (authHeader != null && authHeader.StartsWith("Bearer "))
@@ -100,6 +71,12 @@ public class JwtAuthenticationMiddleware
             if (_tokenService.ValidateToken(token))
             {
                 await _next(context);
+                return;
+            }
+            else
+            {
+                await LogTokenValidationFailureAsync(securityEventLogger, context, "invalid_signature_or_expired");
+                context.Response.StatusCode = StatusCodes.Status401Unauthorized;
                 return;
             }
         }
@@ -111,15 +88,37 @@ public class JwtAuthenticationMiddleware
             await _next(context);
             return;
         }
-
-        // Also accept token from query string (for EventSource which can't send headers/cookies cross-origin)
-        var queryToken = context.Request.Query["access_token"].FirstOrDefault();
-        if (!string.IsNullOrEmpty(queryToken) && _tokenService.ValidateToken(queryToken))
+        else if (!string.IsNullOrEmpty(cookieToken))
         {
-            await _next(context);
+            await LogTokenValidationFailureAsync(securityEventLogger, context, "invalid_cookie_token");
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
             return;
         }
 
+        // No token provided
+        await LogTokenValidationFailureAsync(securityEventLogger, context, "missing_token");
         context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+    }
+
+    private async Task LogTokenValidationFailureAsync(ISecurityEventLogger logger, HttpContext context, string reason)
+    {
+        var correlationId = context.Items["X-Correlation-ID"]?.ToString() ?? "unknown";
+        var ipAddress = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        
+        var details = new Dictionary<string, object?>
+        {
+            ["reason"] = reason
+        };
+
+        await logger.LogAsync(new SecurityEvent
+        {
+            EventType = "auth.token.validation_failed",
+            UserId = "anonymous",
+            IpAddress = ipAddress,
+            CorrelationId = correlationId,
+            Outcome = "failure",
+            Details = details,
+            Timestamp = DateTime.UtcNow
+        });
     }
 }

@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using System.Text.Json.Serialization;
 using PlexAutoplay.Application;
+using PlexAutoplay.Application.Events;
 
 namespace PlexAutoplay.Api.Endpoints;
 
@@ -15,6 +16,8 @@ public static class PlexIdentityEndpoint
         app.MapPost("/api/plex/identity", async (
             [FromBody] PlexIdentityRequest request,
             [FromServices] IPlexApiClient plexClient,
+            [FromServices] IPlexUrlValidator plexUrlValidator,
+            [FromServices] ISecurityEventLogger securityEventLogger,
             [FromServices] ILoggerFactory loggerFactory) =>
         {
             try
@@ -30,10 +33,36 @@ public static class PlexIdentityEndpoint
                     return Results.BadRequest("URL do Plex deve começar com http:// ou https://");
                 }
 
-                var result = await plexClient.GetIdentityAsync(plexUrl, request.PlexToken ?? "");
+                // Validate URL against SSRF protection
+                var validation = await plexUrlValidator.ValidateAsync(plexUrl);
+                if (!validation.IsValid)
+                {
+                    var logger = loggerFactory.CreateLogger("PlexIdentityEndpoint");
+                    logger.LogWarning("SSRF validation failed for Plex URL: {Url}, Error: {Error}", plexUrl, validation.ErrorMessage);
+                    
+                    await securityEventLogger.LogAsync(new SecurityEvent
+                    {
+                        EventType = "security.ssrf.blocked",
+                        UserId = "anonymous",
+                        IpAddress = "unknown",
+                        CorrelationId = "unknown",
+                        Outcome = "blocked",
+                        Details = new Dictionary<string, object?>
+                        {
+                            ["rejected_url"] = plexUrl,
+                            ["resolved_ips"] = validation.ResolvedIps,
+                            ["error"] = validation.ErrorMessage
+                        },
+                        Timestamp = DateTime.UtcNow
+                    });
 
-                var logger = loggerFactory.CreateLogger("PlexIdentityEndpoint");
-                logger.LogInformation("Plex identity check: URL={Url}, Success={Success}", request.PlexUrl, !result.Failed);
+                    return Results.BadRequest(new { success = false, message = validation.ErrorMessage });
+                }
+
+                var result = await plexClient.GetIdentityAsync(validation.ValidatedUrl!, request.PlexToken ?? "");
+
+                var log = loggerFactory.CreateLogger("PlexIdentityEndpoint");
+                log.LogInformation("Plex identity check: URL={Url}, Success={Success}", request.PlexUrl, !result.Failed);
 
                 if (result.Failed)
                 {

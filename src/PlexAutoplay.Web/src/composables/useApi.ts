@@ -1,4 +1,5 @@
 import { useToast } from '@/composables/useToast'
+import { useRouter } from 'vue-router'
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || ''
 
@@ -18,6 +19,17 @@ function buildUrl(path: string, params?: Record<string, string | number | boolea
   return url.toString()
 }
 
+let isRefreshing = false
+let refreshPromise: Promise<Response> | null = null
+
+async function refreshAccessToken(): Promise<Response> {
+  const response = await fetch(buildUrl('/api/auth/refresh'), {
+    method: 'POST',
+    credentials: 'include',
+  })
+  return response
+}
+
 async function request<T>(path: string, options: RequestOptions = {}): Promise<Response> {
   const { useAuthStore } = await import('@/stores/auth')
   const { useRouter } = await import('vue-router')
@@ -29,21 +41,68 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<R
     ...options.headers,
   }
 
-  if (authStore.token) {
-    ;(headers as Record<string, string>)['Authorization'] = `Bearer ${authStore.token}`
-  }
-
   const response = await fetch(buildUrl(path, options.params), {
     ...options,
     headers,
+    credentials: 'include',
   })
 
-  // Skip 401 redirect for login endpoint - let caller handle it
-  if (response.status === 401 && !path.includes('/api/auth/login')) {
-    const currentPath = router.currentRoute?.value?.fullPath || '/'
-    authStore.setRedirectPath(currentPath)
+  // Handle 401 with silent token refresh (except for auth endpoints)
+  if (response.status === 401 && !path.includes('/api/auth/')) {
+    if (!isRefreshing) {
+      isRefreshing = true
+      refreshPromise = refreshAccessToken().finally(() => {
+        isRefreshing = false
+        refreshPromise = null
+      })
+    }
+
+    try {
+      const refreshResponse = await refreshPromise!
+      if (refreshResponse.ok) {
+        const retryResponse = await fetch(buildUrl(path, options.params), {
+          ...options,
+          headers,
+          credentials: 'include',
+        })
+        return retryResponse
+      }
+    } catch {
+      // Refresh failed - will fall through to logout
+    }
+
     authStore.logout()
+    authStore.setRedirectPath(router.currentRoute?.value?.fullPath || '/')
     await router.push({ name: 'login' })
+    return response
+  }
+
+  // Handle 429 with Retry-After header
+  if (response.status === 429) {
+    const retryAfter = response.headers.get('Retry-After')
+    const seconds = retryAfter ? parseInt(retryAfter, 10) : 60
+    const toast = useToast()
+    toast.warning('Rate limit exceeded', `Retrying in ${seconds}s...`, seconds * 1000)
+
+    const maxRetries = 3
+    let retryCount = 0
+
+    while (retryCount < maxRetries) {
+      await new Promise(resolve => setTimeout(resolve, seconds * 1000))
+      const retryResponse = await fetch(buildUrl(path, options.params), {
+        ...options,
+        headers,
+        credentials: 'include',
+      })
+
+      if (retryResponse.status !== 429) {
+        return retryResponse
+      }
+      retryCount++
+      toast.info(`Retry ${retryCount}/${maxRetries}`, 'Please wait...')
+    }
+
+    toast.error('Rate limit exceeded', 'Please try again later.')
     return response
   }
 
@@ -70,7 +129,63 @@ export function useApi() {
 }
 
 // Type-safe API helpers
-export const api = {
+export interface ApiNamespace {
+  auth: {
+    login: (password: string) => Promise<Response>
+    setupPassword: (password: string) => Promise<Response>
+    setup: (data: { newPassword: string; plexUrl: string; plexToken: string; mediaRoots: string[] }) => Promise<Response>
+    changePassword: (currentPassword: string, newPassword: string) => Promise<Response>
+    me: () => Promise<Response>
+    setupStatus: () => Promise<Response>
+    logout: () => Promise<Response>
+  }
+  plex: {
+    libraries: () => Promise<Response>
+    identity: (plexUrl: string, plexToken: string) => Promise<Response>
+  }
+  series: {
+    list: (sectionKey: string, params?: { page?: number; pageSize?: number; query?: string }) => Promise<Response>
+    episodes: (sectionKey: string, seriesKey: string) => Promise<Response>
+  }
+  sessions: {
+    list: () => Promise<Response>
+  }
+  dashboard: {
+    summary: () => Promise<Response>
+  }
+  settings: {
+    get: () => Promise<Response>
+    update: (data: { plexUrl?: string; plexToken?: string; mediaRoots?: string[]; syncIntervalMinutes?: number }) => Promise<Response>
+  }
+  theme: {
+    get: () => Promise<Response>
+    set: (data: { mode: 'light' | 'dark' | 'auto' }) => Promise<Response>
+  }
+  logs: {
+    list: (params: { jobId?: string; from?: string; to?: string; level?: string; text?: string; page?: number; pageSize?: number }) => Promise<Response>
+    stream: () => Promise<Response>
+  }
+  images: {
+    proxy: (path: string) => string
+  }
+  sync: {
+    run: (scope: string) => Promise<Response>
+    traceActive: () => Promise<Response>
+    trace: (jobId: string) => Promise<Response>
+  }
+  filesystem: {
+    directories: (path?: string) => Promise<Response>
+  }
+  markers: {
+    sync: (mode?: string, libraryKey?: string, seriesKey?: string, episodeRatingKey?: string) => Promise<Response>
+    get: (ratingKey: string) => Promise<Response>
+    create: (data: { RatingKey: string; Kind: string; StartMs: number; EndMs: number }) => Promise<Response>
+    update: (ratingKey: string, kind: string, data: { StartMs: number; EndMs: number }) => Promise<Response>
+    delete: (ratingKey: string, kind: string) => Promise<Response>
+  }
+}
+
+export const api: ApiNamespace = {
   auth: {
     login: (password: string) => useApi().post('/api/auth/login', { password }),
     setupPassword: (password: string) => useApi().post('/api/auth/setup/password', { password }),
@@ -80,6 +195,7 @@ export const api = {
       useApi().put('/api/auth/password', { currentPassword, newPassword }),
     me: () => useApi().get('/api/auth/me'),
     setupStatus: () => useApi().get('/api/auth/setup/status'),
+    logout: () => useApi().post('/api/auth/logout', {}),
   },
 
   plex: {
