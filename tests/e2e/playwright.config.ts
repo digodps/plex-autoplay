@@ -18,7 +18,7 @@ export default defineConfig({
     {
       name: 'auth',
       testMatch: /auth\.spec\.ts/,
-      use: { storageState: { cookies: [], origins: [] } },
+      use: { storageState: { cookies: [], origins: [] }, viewport: { width: 1280, height: 720 } },
     },
     {
       name: 'chromium',

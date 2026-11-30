@@ -14,8 +14,13 @@ export class LoginPage {
   }
 
   async goto() {
-    await this.page.goto('/login');
-    await this.page.waitForURL('**/login');
+    const currentUrl = this.page.url();
+    if (!currentUrl.includes('/login')) {
+      await this.page.goto('/login');
+      await this.page.waitForURL('**/login');
+    }
+    // Wait for password input to be visible (indicates Vue app mounted)
+    await this.passwordInput.waitFor({ state: 'visible', timeout: 15000 });
   }
 
   async fillPassword(password: string) {
@@ -29,7 +34,9 @@ export class LoginPage {
   async login(password: string = '@admin123') {
     await this.fillPassword(password);
     await this.submit();
-    await this.page.waitForURL('**/');
+    await this.page.waitForLoadState('networkidle');
+    // Wait for navigation to complete (router guard may redirect)
+    await this.page.waitForURL('**/', { timeout: 30000 });
   }
 
   async expectError(message?: string) {

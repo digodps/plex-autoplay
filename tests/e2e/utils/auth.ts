@@ -2,23 +2,27 @@ import { type Page } from '@playwright/test';
 import { LoginPage } from '../page-objects/LoginPage';
 import { SetupPage } from '../page-objects/SetupPage';
 
-export async function loginAsAdmin(page: Page, password: string = '@admin123') {
+const DEFAULT_PASSWORD = '@Admin123';
+
+export async function loginAsAdmin(page: Page, password: string = DEFAULT_PASSWORD) {
   const loginPage = new LoginPage(page);
+  
+  // Always ensure we're at login page with form ready
+  // Use goto() which handles navigation and form readiness
   await loginPage.goto();
   
-  // If already logged in, the login page will redirect to dashboard
-  // Wait to see if we get redirected
-  try {
-    await page.waitForURL('**/', { timeout: 3000 });
-    return; // Already logged in, redirected to dashboard
-  } catch {
-    // Not logged in, proceed with login
-  }
-  
   await loginPage.login(password);
+  
+  // Wait for auth cookie to be set and auth state to be restored
+  await page.waitForLoadState('networkidle');
+  await page.waitForTimeout(5000);
+  
+  // Debug: check cookies
+  const cookies = await page.context().cookies();
+  console.log('Cookies after login:', cookies.filter(c => c.name.includes('auth') || c.name.includes('refresh')));
 }
 
-export async function setupInitialPassword(page: Page, password: string = '@admin123') {
+export async function setupInitialPassword(page: Page, password: string = DEFAULT_PASSWORD) {
   const setupPage = new SetupPage(page);
   await setupPage.goto();
   await setupPage.setup(password);
@@ -32,4 +36,36 @@ export async function logout(page: Page) {
 
 export async function getStorageState(page: Page): Promise<string> {
   return JSON.stringify(await page.context().storageState());
+}
+
+export async function clearAuth(page: Page) {
+  // Clear all cookies
+  await page.context().clearCookies();
+  console.log('clearAuth - cookies cleared');
+  // Full page reload to reinitialize Vue app after cookie clear
+  await page.reload({ waitUntil: 'networkidle' });
+  console.log('clearAuth - after reload, URL:', page.url());
+  // Wait for Vue app to fully initialize after reload
+  await page.waitForLoadState('networkidle');
+  await page.waitForTimeout(3000);
+  // Navigate to login (triggers router guard which calls checkAuth)
+  await page.goto('/login', { waitUntil: 'networkidle' });
+  console.log('clearAuth - after goto, URL:', page.url());
+  await page.waitForURL('**/login');
+  console.log('clearAuth - after waitForURL, URL:', page.url());
+  // Clear localStorage and sessionStorage (must be on a real page, not about:blank)
+  await page.evaluate(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+  });
+  console.log('clearAuth - localStorage/sessionStorage cleared');
+  // Wait for Vue app to mount and login form to be ready
+  await page.waitForLoadState('networkidle');
+  await page.waitForTimeout(3000); // Extra wait for Vue to mount
+  const content = await page.content();
+  console.log('clearAuth - page content length:', content.length);
+  console.log('clearAuth - content includes login-form:', content.includes('login-form'));
+  console.log('clearAuth - content includes password-input:', content.includes('password-input'));
+  await page.locator('[data-testid="password-input"]').first().waitFor({ state: 'visible', timeout: 30000 });
+  console.log('clearAuth - password input visible');
 }

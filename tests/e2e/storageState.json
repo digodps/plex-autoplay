@@ -2,11 +2,21 @@
   "cookies": [
     {
       "name": "auth_token",
-      "value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJodHRwOi8vc2NoZW1hcy54bWxzb2FwLm9yZy93cy8yMDA1LzA1L2lkZW50aXR5L2NsYWltcy9uYW1lIjoiYWRtaW4iLCJodHRwOi8vc2NoZW1hcy5taWNyb3NvZnQuY29tL3dzLzIwMDgvMDYvaWRlbnRpdHkvY2xhaW1zL3JvbGUiOiJhZG1pbiIsImp0aSI6IjMwNmQ1NTM3LWMzZGEtNDZhNS1hMmVlLWU1NWNhMzdiODIyNyIsImV4cCI6MTc5NTkyOTk1OSwiaXNzIjoicGxleC1hdXRvcGxheSIsImF1ZCI6InBsZXgtYXV0b3BsYXkifQ.H8qzwNtDTx_dauEg_RqcaERjqN4FGw-tB1KpuRwsnCo",
+      "value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJodHRwOi8vc2NoZW1hcy54bWxzb2FwLm9yZy93cy8yMDA1LzA1L2lkZW50aXR5L2NsYWltcy9uYW1lIjoiYWRtaW4iLCJodHRwOi8vc2NoZW1hcy5taWNyb3NvZnQuY29tL3dzLzIwMDgvMDYvaWRlbnRpdHkvY2xhaW1zL3JvbGUiOiJhZG1pbiIsImp0aSI6IjA0ZWJiMzg1LThjMDUtNDBkOS05NjZlLTEzZDI5NTI5M2FjNSIsImV4cCI6MTc5NjAyODExOSwiaXNzIjoicGxleC1hdXRvcGxheSIsImF1ZCI6InBsZXgtYXV0b3BsYXkifQ.DPC5Ca1OtDFPm5OqBH2lDJrpTRslx2st-o9Zzjh1PEg",
       "domain": "localhost",
       "path": "/",
-      "expires": 1795929959.930908,
-      "httpOnly": false,
+      "expires": 1796028119.046957,
+      "httpOnly": true,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "refresh_token",
+      "value": "D4l%2BN7I922EW3u9KVdoj7SAzpWUEf9iHrlb0sgqlicM%3D",
+      "domain": "localhost",
+      "path": "/",
+      "expires": 1798619219.046987,
+      "httpOnly": true,
       "secure": false,
       "sameSite": "Lax"
     }
@@ -17,11 +27,7 @@
       "localStorage": [
         {
           "name": "theme_mode",
-          "value": "light"
-        },
-        {
-          "name": "auth_token",
-          "value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJodHRwOi8vc2NoZW1hcy54bWxzb2FwLm9yZy93cy8yMDA1LzA1L2lkZW50aXR5L2NsYWltcy9uYW1lIjoiYWRtaW4iLCJodHRwOi8vc2NoZW1hcy5taWNyb3NvZnQuY29tL3dzLzIwMDgvMDYvaWRlbnRpdHkvY2xhaW1zL3JvbGUiOiJhZG1pbiIsImp0aSI6IjMwNmQ1NTM3LWMzZGEtNDZhNS1hMmVlLWU1NWNhMzdiODIyNyIsImV4cCI6MTc5NTkyOTk1OSwiaXNzIjoicGxleC1hdXRvcGxheSIsImF1ZCI6InBsZXgtYXV0b3BsYXkifQ.H8qzwNtDTx_dauEg_RqcaERjqN4FGw-tB1KpuRwsnCo"
+          "value": "auto"
         }
       ]
     }
