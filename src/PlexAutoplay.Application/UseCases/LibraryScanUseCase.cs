@@ -166,7 +166,10 @@ public class LibraryScanUseCase
             catch (Exception ex)
             {
                 Interlocked.Increment(ref errorsCount);
-                Log("error", $"[EP {ratingKey}] ✗ ERRO: {episodeId} - {FormatDuration(episodeStopwatch.Elapsed)} - {ex.Message}", jobId, scanJobLogs);
+                var errorDetail = $"{ex.GetType().Name}: {ex.Message}";
+                if (ex.InnerException != null)
+                    errorDetail += $" | Inner: {ex.InnerException.GetType().Name}: {ex.InnerException.Message}";
+                Log("error", $"[EP {ratingKey}] ✗ ERRO: {episodeId} - {FormatDuration(episodeStopwatch.Elapsed)} - {errorDetail}", jobId, scanJobLogs);
             }
         });
 
