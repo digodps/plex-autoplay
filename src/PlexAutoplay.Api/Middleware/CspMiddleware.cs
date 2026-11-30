@@ -6,6 +6,7 @@ using PlexAutoplay.Api.Configuration;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 
 /// <summary>
 /// Middleware for Content Security Policy with per-request nonce generation.
@@ -38,15 +39,8 @@ public class CspMiddleware
         var headerName = _options.ReportOnly ? "Content-Security-Policy-Report-Only" : "Content-Security-Policy";
         context.Response.Headers[headerName] = cspHeader;
 
-        // Inject CSP nonce into index.html if this is the SPA root
-        if (context.Request.Path == "/" || context.Request.Path == "/index.html")
-        {
-            await InjectCspNonceIntoSpa(context, nonce);
-        }
-        else
-        {
-            await _next(context);
-        }
+        // Inject CSP nonce into any HTML response (including SPA fallback routes like /login)
+        await InjectCspNonceIntoSpa(context, nonce);
     }
 
     private async Task InjectCspNonceIntoSpa(HttpContext context, string nonce)
@@ -61,29 +55,31 @@ public class CspMiddleware
             // Call the next middleware to get the static file response
             await _next(context);
 
-            // If it's HTML and contains the placeholder, replace it
+            // If it's HTML, inject nonce into placeholders and script tags
             if (context.Response.ContentType?.StartsWith("text/html") == true)
             {
                 memoryStream.Position = 0;
                 var body = await new StreamReader(memoryStream).ReadToEndAsync();
-                
+
+                // Replace nonce placeholders
                 if (body.Contains("__CSP_NONCE_PLACEHOLDER__") || body.Contains("__DEV_CSP_NONCE_PLACEHOLDER__") || body.Contains("<%= cspNonce %>"))
                 {
                     body = body
                         .Replace("__CSP_NONCE_PLACEHOLDER__", nonce)
                         .Replace("__DEV_CSP_NONCE_PLACEHOLDER__", nonce)
                         .Replace("<%= cspNonce %>", nonce);
-                    
-                    var bytes = Encoding.UTF8.GetBytes(body);
-                    context.Response.ContentLength = bytes.Length;
-                    await originalBody.WriteAsync(bytes);
                 }
-                else
-                {
-                    // No placeholder found, copy original response
-                    memoryStream.Position = 0;
-                    await memoryStream.CopyToAsync(originalBody);
-                }
+
+                // Inject nonce into script tags for CSP compliance
+                // Match <script ...> tags without nonce and add it
+                body = Regex.Replace(body, @"<script([^>]*)>", m => {
+                    var attrs = m.Groups[1].Value;
+                    if (attrs.Contains("nonce=")) return m.Value; // Already has nonce
+                    return $"<script nonce=\"{nonce}\" {attrs.TrimStart()}>"; });
+
+                var bytes = Encoding.UTF8.GetBytes(body);
+                context.Response.ContentLength = bytes.Length;
+                await originalBody.WriteAsync(bytes);
             }
             else
             {
