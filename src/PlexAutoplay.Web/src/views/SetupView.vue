@@ -103,14 +103,14 @@ async function handleSubmit() {
           </div>
         </div>
 
-        </form>
-
         <button
           type="submit"
           class="btn btn-primary w-full py-2.5 text-lg"
           :disabled="loading"
           data-testid="submit-btn"
         >
+
+        </form>
           <span v-if="loading" class="flex items-center justify-center gap-2">
             <span class="loading-spinner" />
             {{ t('common.loading') }}
