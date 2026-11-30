@@ -1,9 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
-import { useApi } from '@/composables/useApi'
-import type { ApiNamespace } from '@/composables/useApi'
-
-const api = {} as ApiNamespace
+import { useApi, api } from '@/composables/useApi'
 
 interface User {
   id: string
