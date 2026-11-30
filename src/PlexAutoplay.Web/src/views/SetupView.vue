@@ -106,9 +106,8 @@ async function handleSubmit() {
         </form>
 
         <button
-          type="button"
+          type="submit"
           class="btn btn-primary w-full py-2.5 text-lg"
-          @click="handleSubmit"
           :disabled="loading"
           data-testid="submit-btn"
         >

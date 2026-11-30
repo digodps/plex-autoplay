@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { useApi, api } from '@/composables/useApi'
+import { useI18n } from 'vue-i18n'
 
 interface User {
   id: string
@@ -11,11 +12,12 @@ export const useAuthStore = defineStore('auth', () => {
   const token = ref<string | null>(null)
   const user = ref<User | null>(null)
   const isSetupComplete = ref(false)
+  const hasValidSession = ref(false)
   const loading = ref(false)
   const error = ref<string | null>(null)
   const redirectPath = ref<string | null>(null)
 
-  const isAuthenticated = computed(() => !!token.value)
+  const isAuthenticated = computed(() => !!token.value || hasValidSession.value)
   const userId = computed(() => user.value?.id ?? null)
 
   function setToken(newToken: string | null) {
@@ -30,18 +32,31 @@ export const useAuthStore = defineStore('auth', () => {
     isSetupComplete.value = complete
   }
 
+  function setHasValidSession(valid: boolean) {
+    hasValidSession.value = valid
+  }
+
   async function checkAuth() {
+    console.log('[checkAuth] called, hasValidSession:', hasValidSession.value, 'token:', token.value ? 'present' : 'null')
     try {
       const response = await api.auth.me()
+      console.log('[checkAuth] api.auth.me response:', response.status, response.ok)
       if (response.ok) {
         const data = await response.json()
         user.value = { id: data.userId }
         isSetupComplete.value = data.isConfigured
+        hasValidSession.value = true
         return true
       }
-    } catch {
+    } catch (e) {
+      console.log('[checkAuth] error:', e)
       // Not authenticated
     }
+    // Clear token on auth failure
+    token.value = null
+    user.value = null
+    isSetupComplete.value = false
+    hasValidSession.value = false
     return false
   }
 
@@ -64,6 +79,7 @@ export const useAuthStore = defineStore('auth', () => {
       setToken(data.token)
       user.value = { id: 'admin' } // Single admin user
       isSetupComplete.value = true
+      hasValidSession.value = true
       return true
     } catch (e: unknown) {
       error.value = e instanceof Error ? e.message : 'Login failed'
@@ -76,13 +92,17 @@ export const useAuthStore = defineStore('auth', () => {
   async function setupPassword(password: string) {
     loading.value = true
     error.value = null
+    const { t } = useI18n()
     try {
       const response = await api.auth.setupPassword(password)
       if (!response.ok) {
-        let msg = 'Setup failed'
+        let msg = t('auth.setupFailed')
         try {
           const err = await response.json()
-          msg = err.errors?.[0] || err.message || msg
+          const errorCode = err.errors?.[0] || err.message
+          if (errorCode) {
+            msg = t(`auth.${errorCode}`)
+          }
         } catch {
           // empty body
         }
@@ -92,6 +112,7 @@ export const useAuthStore = defineStore('auth', () => {
       if (result?.token) {
         setToken(result.token)
         user.value = { id: 'admin' }
+        hasValidSession.value = true
       }
       isSetupComplete.value = true
       return true
@@ -121,6 +142,7 @@ export const useAuthStore = defineStore('auth', () => {
       if (result?.token) {
         setToken(result.token)
         user.value = { id: 'admin' }
+        hasValidSession.value = true
       }
       isSetupComplete.value = true
       return true
@@ -135,15 +157,18 @@ export const useAuthStore = defineStore('auth', () => {
   async function changePassword(currentPassword: string, newPassword: string) {
     loading.value = true
     error.value = null
+    const { t } = useI18n()
     try {
       const response = await api.auth.changePassword(currentPassword, newPassword)
       if (!response.ok) {
         const err = await response.json()
-        throw new Error(err.message || 'Failed to change password')
+        const errorCodes = err.errors || []
+        let msg = errorCodes.length > 0 ? t(`auth.${errorCodes[0]}`) : t('auth.changePasswordFailed')
+        throw new Error(msg)
       }
       return true
     } catch (e: unknown) {
-      error.value = e instanceof Error ? e.message : 'Failed to change password'
+      error.value = e instanceof Error ? e.message : t('auth.changePasswordFailed')
       return false
     } finally {
       loading.value = false
@@ -173,6 +198,7 @@ export const useAuthStore = defineStore('auth', () => {
     token.value = null
     user.value = null
     isSetupComplete.value = false
+    hasValidSession.value = false
   }
 
   function setRedirectPath(path: string) {
@@ -189,6 +215,7 @@ export const useAuthStore = defineStore('auth', () => {
     token,
     user,
     isSetupComplete,
+    hasValidSession,
     loading,
     error,
     isAuthenticated,
@@ -196,6 +223,7 @@ export const useAuthStore = defineStore('auth', () => {
     setToken,
     setUser,
     setSetupComplete,
+    setHasValidSession,
     checkAuth,
     login,
     setupPassword,

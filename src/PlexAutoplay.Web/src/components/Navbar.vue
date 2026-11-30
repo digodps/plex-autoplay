@@ -45,8 +45,18 @@ onUnmounted(() => {
 })
 
 async function logout() {
-  await authStore.logout()
+  console.log('[Navbar] logout function called')
+  try {
+    console.log('[Navbar] calling authStore.logout()')
+    await authStore.logout()
+    console.log('[Navbar] authStore.logout done, hasValidSession:', authStore.hasValidSession)
+  } catch (e) {
+    console.error('[Navbar] Logout API error:', e)
+  }
+  // Use router.push to trigger router guard which verifies auth state
+  console.log('[Navbar] pushing to /login via router')
   await router.push('/login')
+  console.log('[Navbar] push done, current route:', router.currentRoute.value.fullPath)
 }
 </script>
 
@@ -151,6 +161,7 @@ async function logout() {
             class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-base font-medium text-text-secondary hover:text-text-primary hover:bg-bg-secondary transition-colors"
             @click="logout"
             :aria-label="t('auth.logout')"
+            data-testid="logout-btn"
           >
             <Icon name="LogOut" :size="22" />
             <span>{{ t('auth.logout') }}</span>

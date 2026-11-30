@@ -10,6 +10,7 @@ import PasswordInput from '@/components/PasswordInput.vue'
 const router = useRouter()
 const authStore = useAuthStore()
 const toast = useToast()
+const { toasts, removeToast } = useToast()
 const { t } = useI18n()
 
 const form = ref({
@@ -37,6 +38,8 @@ async function handleSubmit() {
 
   if (success) {
     toast.success(t('toast.passwordChanged'))
+    // Allow toast to be visible before navigation
+    await new Promise(resolve => setTimeout(resolve, 1000))
     await router.push('/')
   }
 
@@ -121,6 +124,23 @@ function goBack() {
           </button>
         </form>
       </div>
+    </div>
+  </div>
+
+  <!-- Toast container (ChangePasswordView is outside DefaultLayout) -->
+  <div class="toast-container" v-if="toasts.length">
+    <div
+      v-for="toast in toasts"
+      :key="toast.id"
+      :class="['toast', `toast-${toast.type}`]"
+      :data-testid="`toast-${toast.type}`"
+      @click="removeToast(toast.id)"
+    >
+      <div class="flex-1 min-w-0">
+        <p class="font-medium text-text-primary">{{ toast.title }}</p>
+        <p v-if="toast.message" class="text-sm text-text-secondary mt-0.5">{{ toast.message }}</p>
+      </div>
+      <Icon name="X" :size="18" class="text-text-muted flex-shrink-0" />
     </div>
   </div>
 </template>

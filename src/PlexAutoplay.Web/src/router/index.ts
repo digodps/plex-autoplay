@@ -86,10 +86,10 @@ const router = createRouter({
 router.beforeEach(async (to, from, next) => {
   const authStore = useAuthStore()
 
-  // Initialize auth if not already done (check via cookie-based /api/auth/me)
-  if (!authStore.token) {
-    await authStore.checkAuth()
-  }
+  // Always verify auth state on navigation (handles stale token after cookie clear)
+  console.log('Router guard - navigating to:', to.fullPath)
+  const authResult = await authStore.checkAuth()
+  console.log('Router guard - checkAuth result:', authResult, 'isAuthenticated:', authStore.isAuthenticated, 'hasValidSession:', authStore.hasValidSession)
 
   const isPublic = to.matched.some(record => record.meta.public)
   const requiresAuth = to.matched.some(record => record.meta.requiresAuth)
