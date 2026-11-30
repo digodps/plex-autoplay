@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
 using NetEscapades.AspNetCore.SecurityHeaders;
 using PlexAutoplay.Api.Configuration;
 using PlexAutoplay.Api.Endpoints;
@@ -93,6 +94,15 @@ app.UseCors(policy => policy
     .AllowAnyHeader()
     .AllowAnyMethod()
     .AllowCredentials());
+
+// CSP: additional allowed connect hosts from env (beyond auto-detected request host)
+var cspAllowedConnectHosts = Environment.GetEnvironmentVariable("CSP_ALLOWED_CONNECT_HOSTS")?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? Array.Empty<string>();
+if (cspAllowedConnectHosts.Length > 0)
+{
+    using var scope = app.Services.CreateScope();
+    var options = scope.ServiceProvider.GetRequiredService<IOptionsMonitor<CspOptions>>();
+    options.CurrentValue.AllowedConnectHosts.AddRange(cspAllowedConnectHosts);
+}
 
 // Static files (for SPA in production) - BEFORE auth so assets work without token
 app.UseStaticFiles();

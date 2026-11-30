@@ -36,4 +36,10 @@ public sealed class CspOptions
     /// Additional connect sources (for API calls, WebSockets, etc.).
     /// </summary>
     public List<string> ConnectSources { get; init; } = new();
+
+    /// <summary>
+    /// Additional allowed hosts for connect-src (e.g., "example.com:8081", "192.168.1.100").
+    /// Supports host:port format. Use '*' for any port on a host.
+    /// </summary>
+    public List<string> AllowedConnectHosts { get; init; } = new();
 }

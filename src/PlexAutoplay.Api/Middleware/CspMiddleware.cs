@@ -32,8 +32,8 @@ public class CspMiddleware
         // Store nonce in HttpContext.Items for use by views/SPA
         context.Items[NonceKey] = nonce;
 
-        // Build CSP header value
-        var cspHeader = BuildCspHeader(nonce);
+        // Build CSP header value with request context for dynamic host/port
+        var cspHeader = BuildCspHeader(nonce, context);
 
         // Set the appropriate header based on environment
         var headerName = _options.ReportOnly ? "Content-Security-Policy-Report-Only" : "Content-Security-Policy";
@@ -94,7 +94,7 @@ public class CspMiddleware
         }
     }
 
-    private string BuildCspHeader(string nonce)
+    private string BuildCspHeader(string nonce, HttpContext context)
     {
         var directives = new List<string>
         {
@@ -143,6 +143,35 @@ public class CspMiddleware
             var connectSrc = directives.First(d => d.StartsWith("connect-src"));
             var additional = string.Join(" ", _options.ConnectSources);
             directives[directives.IndexOf(connectSrc)] = $"{connectSrc} {additional}";
+        }
+
+        if (_options.AllowedConnectHosts.Count > 0)
+        {
+            var connectSrc = directives.First(d => d.StartsWith("connect-src"));
+            var additional = string.Join(" ", _options.AllowedConnectHosts);
+            directives[directives.IndexOf(connectSrc)] = $"{connectSrc} {additional}";
+        }
+
+        // Automatically allow the host:port the request came from (for reverse proxy / different ports)
+        // Priority: X-Forwarded-Host > Host header (reverse proxy should forward Host, but some don't)
+        var forwardedHost = context.Request.Headers["X-Forwarded-Host"].FirstOrDefault();
+        var forwardedPort = context.Request.Headers["X-Forwarded-Port"].FirstOrDefault();
+        var requestHost = context.Request.Host.ToString(); // includes port if non-standard
+
+        string effectiveHost;
+        if (!string.IsNullOrEmpty(forwardedHost))
+        {
+            effectiveHost = string.IsNullOrWhiteSpace(forwardedPort) ? forwardedHost : $"{forwardedHost}:{forwardedPort}";
+        }
+        else
+        {
+            effectiveHost = requestHost;
+        }
+
+        if (!string.IsNullOrEmpty(effectiveHost) && effectiveHost != "localhost:80" && effectiveHost != "localhost:443")
+        {
+            var connectSrc = directives.First(d => d.StartsWith("connect-src"));
+            directives[directives.IndexOf(connectSrc)] = $"{connectSrc} {effectiveHost}";
         }
 
         return string.Join("; ", directives);
