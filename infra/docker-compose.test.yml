@@ -47,11 +47,10 @@ services:
       - plex-test-network
 
   plex-autoplay:
-    build:
-      context: ..
-      dockerfile: infra/Dockerfile
+    image: plex-autoplay-test:latest
     container_name: plex-autoplay-test
     restart: "no"
+    env_file: ../.env
     depends_on:
       plex-mock:
         condition: service_started
@@ -62,11 +61,8 @@ services:
       - ../test-media:/media:ro
     environment:
       - PLEX_URL=http://plex-mock:32400
-      - PLEX_TOKEN=${PLEX_TOKEN}
       - MEDIA_ROOTS=/media
-      - JWT_SECRET=${JWT_SECRET}
-      - ADMIN_PASSWORD=${ADMIN_PASSWORD}
-      - SETUP_TOKEN=${SETUP_TOKEN}
+      - DISABLE_RATE_LIMITING=true
     networks:
       - plex-test-network
 

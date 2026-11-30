@@ -1,9 +1,12 @@
 # Build do frontend (Node 20+ + pnpm) + publicação .NET API, tudo em uma imagem.
+ARG FRONTEND_CACHE_BUST=1
 FROM node:20-slim AS frontend
 WORKDIR /app/web
 RUN corepack enable pnpm
 COPY src/PlexAutoplay.Web/package*.json src/PlexAutoplay.Web/pnpm-lock.yaml ./
 RUN pnpm approve-builds esbuild && pnpm install --frozen-lockfile
+ARG FRONTEND_CACHE_BUST
+RUN echo "Cache bust: $FRONTEND_CACHE_BUST" > /tmp/cache_bust.txt
 COPY src/PlexAutoplay.Web/ ./
 RUN pnpm run build
 
