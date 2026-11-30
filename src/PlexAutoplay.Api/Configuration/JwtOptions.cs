@@ -17,5 +17,5 @@ public sealed class JwtOptions
     public string Audience { get; set; } = "plex-autoplay";
 
     /// <summary>Tempo de expiração do access token em minutos.</summary>
-    public int ExpirationMinutes { get; set; } = 60 * 24 * 30; // 30 dias
+    public int ExpirationMinutes { get; set; } = 15; // 15 minutos
 }

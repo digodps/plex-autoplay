@@ -66,8 +66,8 @@ public sealed class SqliteScanJobRepository : IScanJobRepository
         const string sql = """
             SELECT * FROM ScanJob
             WHERE Status IN ('running', 'queued')
-            ORDER BY CASE WHEN Status = 'running' THEN 0 ELSE 1 END,
-                     CASE WHEN Trigger = 'manual' THEN 0 ELSE 1 END,
+            ORDER BY CASE WHEN CurrentStep IS NOT NULL THEN 0 ELSE 1 END,
+                     CASE WHEN Status = 'running' THEN 0 ELSE 1 END,
                      CreatedAt DESC
             LIMIT 1
             """;
@@ -81,7 +81,8 @@ public sealed class SqliteScanJobRepository : IScanJobRepository
         const string fallbackSql = """
             SELECT * FROM ScanJob
             WHERE Status NOT IN ('completed', 'failed', 'cancelled', 'interrupted')
-            ORDER BY UpdatedAt DESC
+            ORDER BY CASE WHEN CurrentStep IS NOT NULL THEN 0 ELSE 1 END,
+                     UpdatedAt DESC
             LIMIT 1
             """;
         var fallbackRow = await conn.QueryFirstOrDefaultAsync(fallbackSql);

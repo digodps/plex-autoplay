@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using PlexAutoplay.Application;
 
 namespace PlexAutoplay.Api.Endpoints;
 
@@ -12,13 +13,30 @@ public static class FileSystemEndpoints
 
     public static void MapFileSystemEndpoints(this IEndpointRouteBuilder app)
     {
-        app.MapGet("/api/filesystem/directories", ([FromQuery] string? path) =>
+        app.MapGet("/api/filesystem/directories", async (
+            [FromQuery] string? path,
+            [FromServices] IFileSystemAuthorizationService authService) =>
         {
             var requested = string.IsNullOrWhiteSpace(path) ? "/" : path.Trim();
 
             if (!Path.IsPathRooted(requested))
             {
                 return Results.BadRequest(new { errors = new[] { $"path: {requested} não é um caminho absoluto" } });
+            }
+
+            // Check path authorization
+            var authResult = await authService.AuthorizePathAsync(requested);
+            if (!authResult.IsAllowed && authResult.MediaRootsNotConfigured)
+            {
+                return Results.Json(
+                    new { message = "Diretórios de mídia não configurados" },
+                    statusCode: StatusCodes.Status409Conflict);
+            }
+            if (!authResult.IsAllowed)
+            {
+                return Results.Json(
+                    new { message = $"Acesso negado: {requested} não está dentro dos diretórios de mídia configurados" },
+                    statusCode: StatusCodes.Status403Forbidden);
             }
 
             var full = Path.GetFullPath(requested);

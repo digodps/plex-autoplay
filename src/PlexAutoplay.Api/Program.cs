@@ -77,8 +77,14 @@ app.UseSecurityHeaders(policies =>
     policies.AddReferrerPolicyStrictOriginWhenCrossOrigin();
 });
 
+// CSP middleware (with per-request nonce)
+app.UseMiddleware<CspMiddleware>();
+
 // Correlation ID middleware
 app.UseMiddleware<CorrelationIdMiddleware>();
+
+// Rate Limiting middleware (early in pipeline)
+app.UseMiddleware<RateLimitingMiddleware>();
 
 // CORS
 var corsOrigins = Environment.GetEnvironmentVariable("CORS_ORIGINS")?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? ["http://localhost:5173"];

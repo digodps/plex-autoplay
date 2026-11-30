@@ -105,8 +105,7 @@
       "level": "Level",
       "jobId": "Job ID",
       "jobStatus": "Job Status",
-      "message": "Message",
-      "suggestion": "Suggestion"
+      "message": "Message"
     },
     "level": {
       "debug": "Debug",
@@ -158,8 +157,9 @@
     "test": "Test",
     "connectionSuccess": "Connection successful!",
     "connectionFailed": "Connection failed",
-    "mediaRoots": "Library Folders",
-    "addMediaRoot": "Add Library Folder",
+    "mediaRoots": "Folders where your video files are",
+    "mediaRootsHelp": "Point to the root folder(s) where your episodes and movies live inside the container. Example: if your Plex libraries point to <code>/data/series</code> and <code>/data/movies</code>, add <code>/data</code> here (a parent folder containing everything). The app searches recursively in all subfolders — <strong>no need to add each series or season separately</strong>.",
+    "addMediaRoot": "Add folder (e.g., /data, /media)",
     "browseFolders": "Browse Folders",
     "syncInterval": "Sync Interval (minutes)",
     "themeMode": "Theme Mode",

@@ -1,5 +1,7 @@
 namespace PlexAutoplay.Application.UseCases;
 
+using Microsoft.Extensions.Options;
+
 public enum SetupStatus
 {
     Success,
@@ -32,17 +34,26 @@ public class CompleteSetupUseCase
     private readonly IPasswordHasher _hasher;
     private readonly IAppSettingsStore _settings;
     private readonly IPlexApiClient _plexClient;
+    private readonly IPlexUrlValidator _plexUrlValidator;
+    private readonly IHaveIBeenPwnedClient _hibpClient;
+    private readonly PasswordPolicyOptions _passwordPolicyOptions;
 
     public CompleteSetupUseCase(
         IAuthCredentialStore credentials,
         IPasswordHasher hasher,
         IAppSettingsStore settings,
-        IPlexApiClient plexClient)
+        IPlexApiClient plexClient,
+        IPlexUrlValidator plexUrlValidator,
+        IHaveIBeenPwnedClient hibpClient,
+        IOptions<PasswordPolicyOptions> passwordPolicyOptions)
     {
         _credentials = credentials;
         _hasher = hasher;
         _settings = settings;
         _plexClient = plexClient;
+        _plexUrlValidator = plexUrlValidator;
+        _hibpClient = hibpClient;
+        _passwordPolicyOptions = passwordPolicyOptions.Value;
     }
 
     public async Task<CompleteSetupResult> ExecuteAsync(CompleteSetupRequest request)
@@ -52,11 +63,20 @@ public class CompleteSetupUseCase
             return CompleteSetupResult.Fail(SetupStatus.AlreadyConfigured, "Configuração inicial já concluída");
         }
 
-        if (!PasswordPolicy.IsValid(request.NewPassword))
+        var validation = PasswordPolicy.Validate(request.NewPassword, _passwordPolicyOptions);
+        if (!validation.IsValid)
         {
-            return CompleteSetupResult.Fail(
-                SetupStatus.InvalidPassword,
-                $"A senha deve ter entre {PasswordPolicy.MinLength} e {PasswordPolicy.MaxLength} caracteres");
+            return CompleteSetupResult.Fail(SetupStatus.InvalidPassword, validation.Errors.ToArray());
+        }
+
+        // Check for breached password (async, non-blocking if disabled)
+        if (_passwordPolicyOptions.EnableBreachCheck)
+        {
+            var isBreached = await _hibpClient.IsBreachedAsync(request.NewPassword!);
+            if (isBreached)
+            {
+                return CompleteSetupResult.Fail(SetupStatus.InvalidPassword, "Esta senha foi encontrada em vazamentos de dados conhecidos. Por favor, escolha outra senha.");
+            }
         }
 
         var (plexUrl, plexUrlError) = PlexUrlRules.Normalize(request.PlexUrl);
@@ -68,6 +88,16 @@ public class CompleteSetupUseCase
         if (string.IsNullOrWhiteSpace(request.PlexToken))
         {
             errors.Add("plex_token: informe o token de acesso do Plex");
+        }
+
+        // SSRF protection: validate Plex URL against allowlist and private IP ranges
+        if (!string.IsNullOrWhiteSpace(plexUrl))
+        {
+            var urlValidation = await _plexUrlValidator.ValidateAsync(plexUrl);
+            if (!urlValidation.IsValid)
+            {
+                errors.Add($"plex_url: {urlValidation.ErrorMessage}");
+            }
         }
 
         if (errors.Count > 0)

@@ -19,6 +19,7 @@
 | **Testes E2E** | ✅ Executor de testes dentro do Docker com Playwright + Plex mockado + captura de artefatos de falha. |
 | **Observabilidade** | ✅ OpenTelemetry (traces + métricas) + Serilog + correlation ID em todas as requisições. |
 | **Distribuição** | ✅ Imagens Docker **multi‑arch publicadas no GHCR** (`ghcr.io/digodps/plex-autoplay`) a cada tag `v*`. |
+| **Segurança Hardening** | ✅ 13 capabilities: JWT rotation (15m), refresh theft detection, password policy (HIBP), rate limiting, SSRF protection, CSP nonces, audit logging, container hardening (non-root, read-only rootfs, dropped caps). |
 
 > ⚠️ O auto‑skip **não funciona** em clientes que a Plex deixou de expor controle remoto (ex.: Plex Web em navegador e desktop moderno ≥ 1.46.1). Ver [Limitações](#-limitações-conhecidas--clientes).
 
@@ -32,7 +33,7 @@
 | Docker Compose (plugin) | 2.x |
 | Plex Media Server | qualquer versão recente, acessível pelo container |
 | Conta Plex com **Owner / Admin** | – |
-| Mídia legível no container | arquivos montados como volumes e listados em `MEDIA_ROOTS` (necessário para a detecção com ffmpeg) |
+| Mídia legível no container | arquivos montados como volumes e informados em **Pastas onde estão seus arquivos de vídeo** (configuração `MEDIA_ROOTS`) — **configure uma raiz ampla** (ex.: `/media` ou `/data`) que cubra todas as bibliotecas; o app varre recursivamente, não precisa adicionar pasta por pasta/série |
 
 ---
 
@@ -45,7 +46,7 @@ cd plex-autoplay
 
 # 2️⃣  Crie o arquivo .env com variáveis bootstrap
 cp .env.example .env
-# Edite .env: PLEX_URL, PLEX_TOKEN, ADMIN_PASSWORD, MEDIA_ROOTS
+# Edite .env: PLEX_URL, PLEX_TOKEN, ADMIN_PASSWORD, MEDIA_ROOTS (pastas dos seus arquivos de vídeo)
 # JWT_SECRET é auto-gerado no primeiro start; porta interna é 80.
 
 # 3️⃣  Build + up
@@ -56,7 +57,7 @@ cp .env.example .env
 # Health: http://localhost:8080/health
 
 # 5️⃣  No wizard de setup (/setup) crie a senha admin
-#     → Em ⚙ Configurações confirme URL/Token do Plex e MEDIA_ROOTS
+#     → Em ⚙ Configurações confirme URL/Token do Plex e **Pastas onde estão seus arquivos de vídeo** (raiz ampla ex.: `/media`; o app varre recursivamente)
 #     → Em ▤ Bibliotecas → séries → episódios → sincronize os marcadores
 ```
 
@@ -85,7 +86,7 @@ docker compose -f docker-compose.ghcr.yml up -d
 ## ⚙️  Configuração
 
 Configurações operacionais são persistidas no SQLite e editadas em **⚙ Configurações**:
-`PLEX_URL`, `PLEX_TOKEN`, `MEDIA_ROOTS` (lista de diretórios) e `SYNC_INTERVAL_MINUTES`.
+`PLEX_URL`, `PLEX_TOKEN`, `MEDIA_ROOTS` (pastas dos seus arquivos de vídeo) e `SYNC_INTERVAL_MINUTES`.
 No primeiro start, valores existentes no ambiente são copiados para o banco;
 depois disso, o banco é a fonte de verdade.
 
@@ -134,14 +135,14 @@ O container roda .NET 10 ASP.NET Core + Vue SPA + SQLite + ffmpeg.
 
 - **HTTP** na porta 80 do container (mapeada para 8080 no host por padrão).
 - **TLS/HTTPS** é responsabilidade da infraestrutura do usuário (reverse proxy: NGINX, Traefik, Caddy, ou load balancer cloud).
-- **Volumes**: bind mount de `/data` (SQLite) e um ou mais diretórios de mídia listados em `MEDIA_ROOTS`.
+- **Volumes**: bind mount de `/data` (SQLite) e diretórios de mídia. Em **Pastas onde estão seus arquivos de vídeo** configure **uma raiz ampla** (ex.: `/media`) que cubra todas as bibliotecas; o app varre recursivamente — não precisa adicionar pasta por pasta/série.
 - **ffmpeg** é instalado na imagem para a detecção automática de marcadores (capítulos + silence detect).
 
 ---
 
 ## 🔍  Detecção automática de marcadores
 
-O detector (`FfmpegMarkerDetector`) roda para cada arquivo de vídeo encontrado em `MEDIA_ROOTS`:
+O detector (`FfmpegMarkerDetector`) roda para cada arquivo de vídeo encontrado **recursivamente** nas **Pastas onde estão seus arquivos de vídeo** (configure uma raiz ampla, ex.: `/media`):
 
 1. **Capítulos**: se o arquivo tem capítulos nomeados (`intro`/`op`/`opening`, `credits`/`ed`/`ending`…), usa-os diretamente (origem `detected-chapter`).
 2. **Análise de silêncio** (fallback): quando não há capítulos, o `ffmpeg` faz silence/loudness detect:
@@ -209,7 +210,7 @@ O serviço embutido **substitui** a antiga abordagem do PlexAutoSkip via WebSock
 | `GET` | `/api/logs` | Logs recentes |
 | `GET` | `/api/logs/stream` | Logs em tempo real via **SSE** |
 | `GET` | `/api/images/{imagePath}` | Proxy de imagens do Plex |
-| `GET` | `/api/filesystem/directories` | Diretórios disponíveis para `MEDIA_ROOTS` |
+| `GET` | `/api/filesystem/directories` | Navegar diretórios do container para escolher **Pastas onde estão seus arquivos de vídeo** (raiz ampla) |
 | `GET` | `/health`, `/api/health` | Health check (público) |
 
 > Autenticação via **JWT Bearer** em todas as rotas de `/api/` (exceto auth/setup e health). Rotas não‑API servem a SPA (fallback para `index.html`).
@@ -225,7 +226,7 @@ O serviço embutido **substitui** a antiga abordagem do PlexAutoSkip via WebSock
 | `/libraries/:key/series/:key/markers` | Episódios + marcadores (edição manual + sincronizar) |
 | `/logs` | Logs da aplicação (SSE) |
 | `/trace` | Trilha detalhada do sync em andamento |
-| `/settings` | Configurações do Plex, `MEDIA_ROOTS`, intervalo de sync e conta |
+| `/settings` | Configurações do Plex, **Pastas onde estão seus arquivos de vídeo** (raiz ampla p/ ffmpeg), intervalo de sync e conta |
 | `/change-password` | Alterar senha |
 
 ---
@@ -234,7 +235,7 @@ O serviço embutido **substitui** a antiga abordagem do PlexAutoSkip via WebSock
 
 1. **Manual**: botão **Sincronizar** na UI → `POST /api/sync/run` → job `queued` (apenas o último job manual fica na fila).
 2. **Automático**: a cada `SYNC_INTERVAL_MINUTES` o background service dispara uma sync de catálogo + marcadores.
-3. O worker processa o job: para cada episódio, localiza o arquivo em `MEDIA_ROOTS` e roda a **detecção ffmpeg** (capítulos → silêncio).
+3. O worker processa o job: para cada episódio, localiza o arquivo **recursivamente** nas **Pastas onde estão seus arquivos de vídeo** (raiz ampla, ex.: `/media`) e roda a **detecção ffmpeg** (capítulos → silêncio).
 4. Marcadores detectados/manuais são gravados no SQLite; o progresso é publicado por **SSE** (telas **Trace**/**Dashboard**).
 5. O **auto‑skip server‑side** já enxerga os novos marcadores no próximo ciclo de polling (2 s).
 

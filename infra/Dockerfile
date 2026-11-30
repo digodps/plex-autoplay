@@ -3,7 +3,7 @@ FROM node:20-slim AS frontend
 WORKDIR /app/web
 RUN corepack enable pnpm
 COPY src/PlexAutoplay.Web/package*.json src/PlexAutoplay.Web/pnpm-lock.yaml ./
-RUN pnpm install --frozen-lockfile
+RUN pnpm approve-builds esbuild && pnpm install --frozen-lockfile
 COPY src/PlexAutoplay.Web/ ./
 RUN pnpm run build
 
@@ -20,9 +20,22 @@ COPY --from=frontend /app/web/dist/ /app/publish/wwwroot/
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
 ARG GIT_COMMIT=local
 LABEL org.opencontainers.image.revision=$GIT_COMMIT
+
+# Create non-root user (UID 1001 to avoid conflicts with base image)
+RUN groupadd -r appgroup && useradd -r -g appgroup -u 1001 -m -d /home/appuser appuser
+
+# Install runtime dependencies
 RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /app
 COPY --from=dotnet /app/publish .
+
+# Create data directories with correct permissions
+RUN mkdir -p /data /tmp && chown -R appuser:appgroup /data /tmp /app
+
+# Switch to non-root user
+USER appuser
+
 EXPOSE 80
 ENV ASPNETCORE_URLS=http://+:80 \
     LOG_LEVEL=Information

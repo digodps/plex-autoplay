@@ -202,10 +202,9 @@ onMounted(() => {
             <tr>
               <th class="w-[160px]">{{ t('logs.columns.timestamp') }}</th>
               <th class="w-[100px]">{{ t('logs.columns.level') }}</th>
-              <th class="w-[80px]">{{ t('logs.columns.jobId') }}</th>
-              <th class="w-[100px]">{{ t('logs.columns.jobStatus') }}</th>
+              <th class="w-[80px] hidden sm:table-cell">{{ t('logs.columns.jobId') }}</th>
+              <th class="w-[100px] hidden sm:table-cell">{{ t('logs.columns.jobStatus') }}</th>
               <th>{{ t('logs.columns.message') }}</th>
-              <th class="w-[200px]">{{ t('logs.columns.suggestion') }}</th>
             </tr>
           </thead>
           <tbody>
@@ -222,17 +221,16 @@ onMounted(() => {
                   {{ log.level }}
                 </span>
               </td>
-              <td class="font-mono text-xs text-text-secondary">
+              <td class="font-mono text-xs text-text-secondary hidden sm:table-cell">
                 {{ log.jobId ? log.jobId.substring(0, 8) : '-' }}
               </td>
-              <td>
+              <td class="hidden sm:table-cell">
                 <span v-if="log.jobStatus" class="badge" :class="getStatusBadgeClass(log.jobStatus)">
                   {{ log.jobStatus }}
                 </span>
                 <span v-else class="text-text-muted">-</span>
               </td>
               <td class="max-w-[400px] truncate" :title="log.message">{{ log.message }}</td>
-              <td class="max-w-[200px] truncate text-text-secondary" :title="log.suggestion">{{ log.suggestion || '-' }}</td>
             </tr>
           </tbody>
         </table>
@@ -281,12 +279,6 @@ onMounted(() => {
             </div>
           </div>
 
-          <div v-if="selectedLog.suggestion">
-            <span class="font-semibold text-text-secondary block text-xs uppercase">Sugestão</span>
-            <div class="bg-warning/10 text-warning-content border border-warning/20 p-3 rounded mt-1 text-xs">
-              {{ selectedLog.suggestion }}
-            </div>
-          </div>
         </div>
 
         <template #footer>

@@ -179,6 +179,29 @@ public static class DatabaseInitializer
         (36, "INSERT INTO Markers_new SELECT * FROM Markers", true),
         (37, "DROP TABLE Markers", true),
         (38, "ALTER TABLE Markers_new RENAME TO Markers", true),
+        (39, """
+            CREATE TABLE IF NOT EXISTS RefreshToken (
+                TokenHash TEXT NOT NULL PRIMARY KEY,
+                UserId TEXT NOT NULL,
+                ExpiresAt TEXT NOT NULL,
+                CreatedAt TEXT NOT NULL,
+                RevokedAt TEXT,
+                ReplacedByTokenHash TEXT,
+                FamilyId TEXT NOT NULL
+            )
+            """, false),
+        (40, "CREATE INDEX IF NOT EXISTS IX_RefreshToken_UserId ON RefreshToken(UserId)", true),
+        (41, "CREATE INDEX IF NOT EXISTS IX_RefreshToken_ExpiresAt ON RefreshToken(ExpiresAt)", true),
+        (42, "CREATE INDEX IF NOT EXISTS IX_RefreshToken_FamilyId ON RefreshToken(FamilyId)", true),
+        (43, """
+            CREATE TABLE IF NOT EXISTS PasswordHistory (
+                Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                UserId TEXT NOT NULL,
+                PasswordHash TEXT NOT NULL,
+                CreatedAt TEXT NOT NULL DEFAULT (datetime('now'))
+            )
+            """, false),
+        (44, "CREATE INDEX IF NOT EXISTS IX_PasswordHistory_UserId ON PasswordHistory(UserId)", true),
     ];
 
     public static async Task InitializeAsync(string connectionString)

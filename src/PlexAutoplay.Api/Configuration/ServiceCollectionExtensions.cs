@@ -1,7 +1,9 @@
+using Microsoft.Extensions.Options;
 using PlexAutoplay.Application;
 using PlexAutoplay.Application.UseCases;
 using PlexAutoplay.Application.UseCases.Series;
 using PlexAutoplay.Application.UseCases.UserPreferences;
+using PlexAutoplay.Application.Events;
 using PlexAutoplay.Domain;
 using PlexAutoplay.Domain.Ports;
 using PlexAutoplay.Infrastructure.Auth;
@@ -13,6 +15,8 @@ using PlexAutoplay.Infrastructure.Detection;
 using PlexAutoplay.Infrastructure.PlexProxy;
 using PlexAutoplay.Infrastructure.Sync;
 using PlexAutoplay.Infrastructure.Telemetry;
+using PlexAutoplay.Infrastructure.Security;
+using PlexAutoplay.Infrastructure.Logging;
 
 namespace PlexAutoplay.Api.Configuration;
 
@@ -65,15 +69,26 @@ public static class ServiceCollectionExtensions
         {
             var settingsStore = sp.GetRequiredService<IAppSettingsStore>();
             var logger = sp.GetRequiredService<ILogger<JwtTokenService>>();
+            var options = sp.GetRequiredService<IOptions<RefreshTokenOptions>>();
             var settings = settingsStore.GetAsync().GetAwaiter().GetResult();
             var jwtSecret = settings.JwtSecret;
-            return new JwtTokenService(jwtSecret, logger);
+            JwtTokenService.ValidateSecret(jwtSecret); // Fail fast if secret is weak/missing
+            return new JwtTokenService(jwtSecret, logger, options);
         });
         services.AddSingleton<ITokenService>(sp => sp.GetRequiredService<JwtTokenService>());
 
         // Plex configuration is resolved per request from the database
         services.AddTransient<PlexRequestHandler>();
-        services.AddHttpClient<PlexApiClient>()
+        services.AddHttpClient<PlexApiClient>(client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(10);
+            client.DefaultRequestHeaders.ConnectionClose = false; // Keep-alive for connection pooling
+            client.MaxResponseContentBufferSize = 1_048_576; // 1 MB limit
+        })
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
+            {
+                AutomaticDecompression = System.Net.DecompressionMethods.GZip | System.Net.DecompressionMethods.Deflate
+            })
             .AddHttpMessageHandler<PlexRequestHandler>();
         services.AddTransient<IPlexApiClient>(sp => sp.GetRequiredService<PlexApiClient>());
 
@@ -145,5 +160,31 @@ public static class ServiceCollectionExtensions
 
         // Local media path resolver (probes the filesystem)
         services.AddSingleton<IPathResolver, PlexAutoplay.Infrastructure.Platform.PathResolver>();
+
+        // Security services
+        services.AddSingleton<IRefreshTokenRepository>(sp =>
+            new SqliteRefreshTokenRepository(sqliteConnectionString));
+        services.AddSingleton<IRefreshTokenService, RefreshTokenService>();
+        services.AddSingleton<IRateLimitPolicyProvider, RateLimitPolicyProvider>();
+        services.AddSingleton<IPlexUrlValidator, PlexUrlValidator>();
+        services.AddSingleton<ISecurityEventLogger, SerilogSecurityEventLogger>();
+        services.AddSingleton<IFileSystemAuthorizationService, FileSystemAuthorizationService>();
+        services.AddSingleton<IFailedLoginTracker, InMemoryFailedLoginTracker>();
+        services.AddHttpClient<IHaveIBeenPwnedClient, HaveIBeenPwnedClient>();
+        services.AddMemoryCache();
+        services.AddSingleton<IPasswordHistoryRepository>(sp =>
+            new SqlitePasswordHistoryRepository(sqliteConnectionString));
+
+        // Rate limiting configuration
+        services.Configure<RateLimitOptions>(builder.Configuration.GetSection(RateLimitOptions.SectionName));
+        services.Configure<PlexUrlValidatorOptions>(builder.Configuration.GetSection(PlexUrlValidatorOptions.SectionName));
+
+        // Security configuration
+        services.Configure<RefreshTokenOptions>(builder.Configuration.GetSection(RefreshTokenOptions.SectionName));
+        services.Configure<PasswordPolicyOptions>(builder.Configuration.GetSection(PasswordPolicyOptions.SectionName));
+        services.Configure<CspOptions>(builder.Configuration.GetSection(CspOptions.SectionName));
+
+        // Background service for refresh token cleanup
+        services.AddHostedService<RefreshTokenCleanupBackgroundService>();
     }
 }

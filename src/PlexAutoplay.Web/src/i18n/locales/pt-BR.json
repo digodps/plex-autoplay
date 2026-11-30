@@ -105,8 +105,7 @@
       "level": "Nível",
       "jobId": "Job ID",
       "jobStatus": "Status do Job",
-      "message": "Mensagem",
-      "suggestion": "Sugestão"
+      "message": "Mensagem"
     },
     "level": {
       "debug": "Debug",
@@ -158,8 +157,9 @@
     "test": "Testar",
     "connectionSuccess": "Conexão bem-sucedida!",
     "connectionFailed": "Falha na conexão",
-    "mediaRoots": "Pastas das bibliotecas",
-    "addMediaRoot": "Adicionar pasta das bibliotecas",
+    "mediaRoots": "Pastas onde estão seus arquivos de vídeo",
+    "mediaRootsHelp": "Indique a(s) pasta(s) raiz onde seus episódios e filmes ficam salvos dentro do container. Exemplo: se no Plex suas bibliotecas apontam para <code>/data/series</code> e <code>/data/filmes</code>, adicione aqui <code>/data</code> (uma pasta pai que contenha tudo). O app busca recursivamente em todas as subpastas — <strong>não precisa cadastrar cada série ou temporada separadamente</strong>.",
+    "addMediaRoot": "Adicionar pasta (ex.: /data, /media)",
     "browseFolders": "Navegar Pastas",
     "browseError": "Falha ao listar diretório",
     "noFolders": "Nenhuma subpasta",

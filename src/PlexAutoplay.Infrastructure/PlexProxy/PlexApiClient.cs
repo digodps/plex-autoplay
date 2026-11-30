@@ -105,7 +105,7 @@ public partial class PlexApiClient : IPlexApiClient
                 activity?.SetTag("http.status_code", (int)response.StatusCode);
                 activity?.SetTag("error", true);
                 var statusCode = (int)response.StatusCode;
-                var errorMessage = $"Plex API retornou status {{statusCode}} ao buscar episódios da seção {{sectionKey}}. Verifique a conexão com o servidor Plex.";
+                var errorMessage = $"Plex API retornou status {statusCode} ao buscar episódios da seção {sectionKey}. Verifique a conexão com o servidor Plex.";
                 _logger.LogWarning("Plex API returned {{StatusCode}} for GetEpisodes", statusCode);
                 return PlexEpisodesResult.FailedResult(errorMessage);
             }
