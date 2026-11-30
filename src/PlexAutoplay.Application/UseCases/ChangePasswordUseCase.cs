@@ -12,6 +12,12 @@ public enum ChangePasswordResult
     BreachedPassword
 }
 
+public record ChangePasswordValidationResult
+{
+    public bool IsValid { get; init; }
+    public string[] Errors { get; init; } = Array.Empty<string>();
+}
+
 /// <summary>
 /// Troca a senha do operador autenticado após validar a senha atual.
 /// </summary>
@@ -37,12 +43,12 @@ public class ChangePasswordUseCase
         _passwordHistory = passwordHistory;
     }
 
-    public async Task<ChangePasswordResult> ExecuteAsync(string? currentPassword, string? newPassword)
+    public async Task<(ChangePasswordResult Result, ChangePasswordValidationResult? Validation)> ExecuteAsync(string? currentPassword, string? newPassword)
     {
         var validation = PasswordPolicy.Validate(newPassword, _passwordPolicyOptions);
         if (!validation.IsValid)
         {
-            return ChangePasswordResult.InvalidPassword;
+            return (ChangePasswordResult.InvalidPassword, new ChangePasswordValidationResult { IsValid = false, Errors = validation.Errors.ToArray() });
         }
 
         // Check for breached password (async, non-blocking if disabled)
@@ -51,19 +57,19 @@ public class ChangePasswordUseCase
             var isBreached = await _hibpClient.IsBreachedAsync(newPassword!);
             if (isBreached)
             {
-                return ChangePasswordResult.BreachedPassword;
+                return (ChangePasswordResult.BreachedPassword, null);
             }
         }
 
         var hash = await _credentials.GetHashAsync();
         if (hash is null)
         {
-            return ChangePasswordResult.NotConfigured;
+            return (ChangePasswordResult.NotConfigured, null);
         }
 
         if (!_hasher.Verify(currentPassword ?? "", hash))
         {
-            return ChangePasswordResult.WrongCurrentPassword;
+            return (ChangePasswordResult.WrongCurrentPassword, null);
         }
 
         // Check password history (last 5)
@@ -72,7 +78,7 @@ public class ChangePasswordUseCase
         {
             if (_hasher.Verify(newPassword!, oldHash))
             {
-                return ChangePasswordResult.PasswordReused;
+                return (ChangePasswordResult.PasswordReused, null);
             }
         }
 
@@ -80,12 +86,12 @@ public class ChangePasswordUseCase
         var updated = await _credentials.UpdateAsync(newHash);
         if (!updated)
         {
-            return ChangePasswordResult.NotConfigured;
+            return (ChangePasswordResult.NotConfigured, null);
         }
 
         // Store in history
         await _passwordHistory.AddAsync("admin", newHash);
 
-        return ChangePasswordResult.Success;
+        return (ChangePasswordResult.Success, null);
     }
 }

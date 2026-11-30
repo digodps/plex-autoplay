@@ -15,37 +15,37 @@ public static class PasswordPolicy
 
         if (string.IsNullOrEmpty(password))
         {
-            return new PasswordValidationResult { IsValid = false, Errors = new[] { "Password cannot be empty" } };
+            return new PasswordValidationResult { IsValid = false, Errors = new[] { ErrorCodes.PasswordCannotBeEmpty } };
         }
 
         if (password.Length < opts.MinLength)
         {
-            errors.Add($"Password must be at least {opts.MinLength} characters");
+            errors.Add(ErrorCodes.PasswordTooShort);
         }
 
         if (password.Length > opts.MaxLength)
         {
-            errors.Add($"Password must not exceed {opts.MaxLength} characters");
+            errors.Add(ErrorCodes.PasswordTooLong);
         }
 
         if (opts.RequireUppercase && !password.Any(char.IsUpper))
         {
-            errors.Add("Password must contain at least one uppercase letter");
+            errors.Add(ErrorCodes.PasswordRequireUppercase);
         }
 
         if (opts.RequireLowercase && !password.Any(char.IsLower))
         {
-            errors.Add("Password must contain at least one lowercase letter");
+            errors.Add(ErrorCodes.PasswordRequireLowercase);
         }
 
         if (opts.RequireDigit && !password.Any(char.IsDigit))
         {
-            errors.Add("Password must contain at least one digit");
+            errors.Add(ErrorCodes.PasswordRequireDigit);
         }
 
         if (opts.RequireSpecialChar && !password.Any(c => !char.IsLetterOrDigit(c)))
         {
-            errors.Add("Password must contain at least one special character");
+            errors.Add(ErrorCodes.PasswordRequireSpecialChar);
         }
 
         return new PasswordValidationResult
@@ -60,6 +60,20 @@ public static class PasswordPolicy
     /// </summary>
     public static bool IsValid(string? password) =>
         password is not null && password.Length >= MinLength && password.Length <= MaxLength;
+
+    /// <summary>
+    /// Error codes for password validation. Frontend uses these to look up localized messages.
+    /// </summary>
+    public static class ErrorCodes
+    {
+        public const string PasswordCannotBeEmpty = "passwordCannotBeEmpty";
+        public const string PasswordTooShort = "passwordTooShort";
+        public const string PasswordTooLong = "passwordTooLong";
+        public const string PasswordRequireUppercase = "passwordRequireUppercase";
+        public const string PasswordRequireLowercase = "passwordRequireLowercase";
+        public const string PasswordRequireDigit = "passwordRequireDigit";
+        public const string PasswordRequireSpecialChar = "passwordRequireSpecialChar";
+    }
 }
 
 /// <summary>

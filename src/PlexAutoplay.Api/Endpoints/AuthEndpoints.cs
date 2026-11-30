@@ -6,6 +6,7 @@ using PlexAutoplay.Application;
 using PlexAutoplay.Application.DTOs;
 using PlexAutoplay.Application.UseCases;
 using PlexAutoplay.Application.Events;
+using System.Text.Json;
 
 namespace PlexAutoplay.Api.Endpoints;
 
@@ -165,7 +166,7 @@ public static class AuthEndpoints
             HttpContext context,
             [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] ChangePasswordRequest? request) =>
         {
-            var result = await changePasswordUseCase.ExecuteAsync(request?.CurrentPassword, request?.NewPassword);
+            var (result, validation) = await changePasswordUseCase.ExecuteAsync(request?.CurrentPassword, request?.NewPassword);
 
             var outcome = result == ChangePasswordResult.Success ? "success" : "failure";
             var reason = result switch
@@ -183,19 +184,18 @@ public static class AuthEndpoints
             return result switch
             {
                 ChangePasswordResult.Success => Results.NoContent(),
-                ChangePasswordResult.InvalidPassword => Results.BadRequest(
-                    new { message = $"A senha deve ter entre {PasswordPolicy.MinLength} e {PasswordPolicy.MaxLength} caracteres" }),
+                ChangePasswordResult.InvalidPassword => Results.BadRequest(new { errors = validation?.Errors ?? Array.Empty<string>() }),
                 ChangePasswordResult.WrongCurrentPassword => Results.Json(
-                    new { message = "Senha atual incorreta" },
+                    new { errors = new[] { "wrongCurrentPassword" } },
                     statusCode: StatusCodes.Status403Forbidden),
                 ChangePasswordResult.NotConfigured => Results.Json(
-                    new { message = "Configuração inicial não concluída" },
+                    new { errors = new[] { "notConfigured" } },
                     statusCode: StatusCodes.Status409Conflict),
                 ChangePasswordResult.PasswordReused => Results.Json(
-                    new { message = "Senha não pode ser reutilizada (últimas 5 senhas)" },
+                    new { errors = new[] { "passwordReused" } },
                     statusCode: StatusCodes.Status400BadRequest),
                 ChangePasswordResult.BreachedPassword => Results.Json(
-                    new { message = "Esta senha foi encontrada em vazamentos de dados conhecidos. Por favor, escolha outra senha." },
+                    new { errors = new[] { "breachedPassword" } },
                     statusCode: StatusCodes.Status400BadRequest),
                 _ => Results.StatusCode(StatusCodes.Status500InternalServerError)
             };

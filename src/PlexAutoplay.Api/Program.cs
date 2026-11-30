@@ -84,8 +84,21 @@ app.UseMiddleware<CspMiddleware>();
 // Correlation ID middleware
 app.UseMiddleware<CorrelationIdMiddleware>();
 
-// Rate Limiting middleware (early in pipeline)
-app.UseMiddleware<RateLimitingMiddleware>();
+// Rate Limiting middleware (early in pipeline) - disable for testing
+var disableRateLimiting = Environment.GetEnvironmentVariable("DISABLE_RATE_LIMITING");
+Console.WriteLine($"[DEBUG] DISABLE_RATE_LIMITING = {disableRateLimiting ?? "null"}");
+Log.Information("DISABLE_RATE_LIMITING = {Value}", disableRateLimiting ?? "null");
+if (disableRateLimiting != "true")
+{
+    Console.WriteLine("[DEBUG] Rate limiting ENABLED");
+    Log.Information("Rate limiting ENABLED");
+    app.UseMiddleware<RateLimitingMiddleware>();
+}
+else
+{
+    Console.WriteLine("[DEBUG] Rate limiting DISABLED");
+    Log.Information("Rate limiting DISABLED");
+}
 
 // CORS
 var corsOrigins = Environment.GetEnvironmentVariable("CORS_ORIGINS")?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? ["http://localhost:5173"];
