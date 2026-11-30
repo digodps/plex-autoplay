@@ -25,13 +25,13 @@ const TAB_STORAGE_KEY = 'settings-active-tab'
 const VALID_TABS = ['plex', 'theme', 'security'] as const
 
 function getInitialTab(): string {
-  const stored = localStorage.getItem(TAB_STORAGE_KEY)
-  if (stored && VALID_TABS.includes(stored as typeof VALID_TABS[number])) {
-    return stored
-  }
   const queryTab = route.query.tab as string
   if (queryTab && VALID_TABS.includes(queryTab as typeof VALID_TABS[number])) {
     return queryTab
+  }
+  const stored = localStorage.getItem(TAB_STORAGE_KEY)
+  if (stored && VALID_TABS.includes(stored as typeof VALID_TABS[number])) {
+    return stored
   }
   return 'plex'
 }
