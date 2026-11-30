@@ -109,14 +109,13 @@ async function handleSubmit() {
           :disabled="loading"
           data-testid="submit-btn"
         >
-
-        </form>
           <span v-if="loading" class="flex items-center justify-center gap-2">
             <span class="loading-spinner" />
             {{ t('common.loading') }}
           </span>
           <span v-else>{{ t('auth.submit') }}</span>
         </button>
+        </form>
       </div>
     </div>
 
