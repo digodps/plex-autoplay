@@ -100,10 +100,9 @@ else
     Log.Information("Rate limiting DISABLED");
 }
 
-// CORS
-var corsOrigins = Environment.GetEnvironmentVariable("CORS_ORIGINS")?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? ["http://localhost:5173"];
+// CORS - allow any origin with credentials (echoes Origin header back)
 app.UseCors(policy => policy
-    .WithOrigins(corsOrigins)
+    .SetIsOriginAllowed(_ => true)
     .AllowAnyHeader()
     .AllowAnyMethod()
     .AllowCredentials());
