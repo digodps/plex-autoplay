@@ -88,3 +88,16 @@ data/
 publish/
 publish/
 docker-compose.override.yml
+
+# Generated test files and debug artifacts
+*.txt
+tests/e2e/*.png
+tests/e2e/mock-plex/
+tests/e2e/fixtures.ts
+
+# Dockerfile variants
+infra/Dockerfile.*
+!infra/Dockerfile
+!infra/Dockerfile.test
+!infra/docker-compose*.yml
+infra/Dockerfile.test
