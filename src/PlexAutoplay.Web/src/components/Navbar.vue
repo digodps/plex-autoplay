@@ -45,18 +45,13 @@ onUnmounted(() => {
 })
 
 async function logout() {
-  console.log('[Navbar] logout function called')
   try {
-    console.log('[Navbar] calling authStore.logout()')
     await authStore.logout()
-    console.log('[Navbar] authStore.logout done, hasValidSession:', authStore.hasValidSession)
   } catch (e) {
     console.error('[Navbar] Logout API error:', e)
   }
   // Use router.push to trigger router guard which verifies auth state
-  console.log('[Navbar] pushing to /login via router')
   await router.push('/login')
-  console.log('[Navbar] push done, current route:', router.currentRoute.value.fullPath)
 }
 </script>
 

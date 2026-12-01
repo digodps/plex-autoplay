@@ -57,6 +57,9 @@ export const useThemeStore = defineStore('theme', () => {
   }
 
   function init() {
+    // localStorage é a fonte da verdade (ver syncWithApi): se o modo já foi
+    // escolhido localmente, não deixa um valor defasado do servidor (ex.:
+    // PUT ainda em voo no momento do reload) sobrescrevê-lo.
     const storedMode = localStorage.getItem('theme_mode') as ThemeMode | null
     if (storedMode) mode.value = storedMode
     applyTheme()
@@ -68,7 +71,7 @@ export const useThemeStore = defineStore('theme', () => {
       }
     })
 
-    loadFromApi()
+    if (!storedMode) loadFromApi()
   }
 
   watch(mode, applyTheme)

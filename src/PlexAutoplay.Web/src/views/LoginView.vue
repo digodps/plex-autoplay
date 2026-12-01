@@ -19,9 +19,7 @@ const showResetModal = ref(false)
 const resetPassword = ref('')
 const resetLoading = ref(false)
 
-console.log('[LoginView] component loaded')
 onMounted(async () => {
-  console.log('[LoginView] onMounted')
   if (authStore.isAuthenticated) {
     await authStore.checkAuth()
     if (!authStore.isSetupComplete) {
@@ -31,7 +29,6 @@ onMounted(async () => {
 })
 
 async function handleSubmit() {
-  console.log('[LoginView] handleSubmit called')
   if (!password.value.trim()) {
     error.value = t('auth.passwordTooShort', { min: 1 })
     return
@@ -42,7 +39,6 @@ async function handleSubmit() {
 
   try {
     const response = await useApi().post('/api/auth/login', { password: password.value })
-    console.log('[LoginView] login response:', response.status, response.ok)
     if (!response.ok) {
       if (response.status === 409) {
         await router.push({ name: 'setup' })
@@ -58,19 +54,17 @@ async function handleSubmit() {
     }
     
     const data = await response.json()
-    console.log('[LoginView] login successful, setting auth state')
     authStore.setToken(data.token)
     authStore.setUser({ id: 'admin' })
     authStore.setSetupComplete(true)
     authStore.setHasValidSession(true)
-    console.log('[LoginView] hasValidSession set to:', authStore.hasValidSession)
-    
+
     await new Promise(resolve => setTimeout(resolve, 500))
     
     const redirect = authStore.consumeRedirectPath()
     await router.push(redirect || '/')
   } catch (e) {
-    console.log('[LoginView] login error:', e)
+    console.error('[LoginView] login error:', e)
     error.value = t('auth.invalidCredentials')
   } finally {
     loading.value = false
