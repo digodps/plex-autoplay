@@ -1,4 +1,6 @@
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using NetEscapades.AspNetCore.SecurityHeaders;
 using PlexAutoplay.Api.Configuration;
@@ -120,7 +122,25 @@ if (cspAllowedConnectHosts.Length > 0)
 }
 
 // Static files (for SPA in production) - BEFORE auth so assets work without token
-app.UseStaticFiles();
+// Cache strategy (evita o Ctrl-Shift R após deploy de nova imagem):
+// - HTML/ícones/manifest: no-cache -> o navegador sempre revalida, então o
+//   index.html novo (que referencia os bundles novos) é pego em um reload normal.
+// - /assets/*: bundles com hash de conteúdo no nome -> seguros para cache imutável.
+app.UseStaticFiles(new StaticFileOptions
+{
+    OnPrepareResponse = ctx =>
+    {
+        var path = ctx.Context.Request.Path.Value ?? string.Empty;
+        if (path.StartsWith("/assets/", StringComparison.OrdinalIgnoreCase))
+        {
+            ctx.Context.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
+        }
+        else
+        {
+            ctx.Context.Response.Headers.CacheControl = "no-cache";
+        }
+    }
+});
 
 // JWT Authentication middleware (before routing)
 app.UseMiddleware<JwtAuthenticationMiddleware>();
@@ -152,7 +172,25 @@ app.MapGet("/api/health", () => Results.Ok(new { status = "healthy", timestamp =
     .AllowAnonymous();
 
 // SPA fallback (for production - serves index.html for non-API routes)
-app.MapFallbackToFile("index.html").AllowAnonymous();
+// no-cache garante que o HTML de entrada seja sempre revalidado: após deploy
+// de uma nova imagem, um reload normal já carrega o index.html novo (com os
+// bundles novos referenciados) - sem necessidade de hard refresh.
+app.MapFallback(async context =>
+{
+    var fileProvider = context.RequestServices.GetRequiredService<IWebHostEnvironment>().WebRootFileProvider;
+    var fileInfo = fileProvider.GetFileInfo("index.html");
+    if (!fileInfo.Exists)
+    {
+        context.Response.StatusCode = StatusCodes.Status404NotFound;
+        return;
+    }
+
+    context.Response.Headers.CacheControl = "no-cache";
+    context.Response.ContentType = "text/html; charset=utf-8";
+    context.Response.Headers["Last-Modified"] = fileInfo.LastModified.ToString("R");
+
+    await context.Response.SendFileAsync(fileInfo);
+}).AllowAnonymous();
 
 // --- Database schema initialization (composition root, before serving) ---
 Log.Information("Inicializando schema do banco...");
