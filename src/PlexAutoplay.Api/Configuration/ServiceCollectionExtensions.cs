@@ -178,6 +178,17 @@ public static class ServiceCollectionExtensions
         // Rate limiting configuration
         services.Configure<RateLimitOptions>(builder.Configuration.GetSection(RateLimitOptions.SectionName));
         services.Configure<PlexUrlValidatorOptions>(builder.Configuration.GetSection(PlexUrlValidatorOptions.SectionName));
+        // PLEX_ALLOWED_HOSTS é comma-separated (ex.: "plex.lan,*.plex.direct").
+        // Parse explícito: o binder de configuração não divide string simples
+        // em List<string>, então a var da seção sozinha não chegaria aqui.
+        var allowedHostsEnv = Environment.GetEnvironmentVariable(PlexUrlValidatorOptions.AllowedHostsEnvVar);
+        if (!string.IsNullOrWhiteSpace(allowedHostsEnv))
+        {
+            var allowedHosts = allowedHostsEnv
+                .Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+                .ToList();
+            services.PostConfigure<PlexUrlValidatorOptions>(o => o.AllowedHosts = allowedHosts);
+        }
 
         // Security configuration
         services.Configure<RefreshTokenOptions>(builder.Configuration.GetSection(RefreshTokenOptions.SectionName));

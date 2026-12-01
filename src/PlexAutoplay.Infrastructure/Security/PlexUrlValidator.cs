@@ -7,7 +7,10 @@ using System.Net;
 using System.Text.RegularExpressions;
 
 /// <summary>
-/// Validates Plex URLs against allowlist and blocks private IP ranges to prevent SSRF.
+/// Validates Plex URLs. Defaults suit self-hosted LAN deployments: the
+/// allowlist is optional (empty = allow all) and private IP ranges are
+/// allowed (Plex lives on the LAN). Both can be hardened via
+/// PLEX_ALLOWED_HOSTS (comma-separated) / PLEXURLVALIDATOR__ALLOWPRIVATENETWORKS.
 /// </summary>
 public class PlexUrlValidator : IPlexUrlValidator
 {
@@ -52,13 +55,8 @@ public class PlexUrlValidator : IPlexUrlValidator
             return PlexUrlValidationResult.Failure("URL must use HTTP or HTTPS scheme");
         }
 
-        // Enforce HTTPS in production
-        var isProduction = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") == "Production";
-        if (isProduction && uri.Scheme == "http")
-        {
-            _logger.LogWarning("HTTP Plex URL rejected in production: {Url}", url);
-            return PlexUrlValidationResult.Failure("HTTPS is required for Plex URLs in production");
-        }
+        // HTTP é permitido: o app é self-hosted e o Plex costuma estar na
+        // mesma LAN (http://). Sem exigência dura de HTTPS.
 
         // Extract host
         var host = uri.Host;
@@ -83,9 +81,9 @@ public class PlexUrlValidator : IPlexUrlValidator
             {
                 resolvedIps.Add(address.ToString());
                 
-                if (IsPrivateIp(address))
+                if (!_options.AllowPrivateNetworks && IsPrivateIp(address))
                 {
-                    _logger.LogWarning("Plex URL resolves to private IP: {Host} -> {Ip}", host, address);
+                    _logger.LogWarning("Plex URL resolves to private IP (blocked by configuration): {Host} -> {Ip}", host, address);
                     return PlexUrlValidationResult.Failure($"Host '{host}' resolves to a private/internal IP address");
                 }
             }
@@ -109,8 +107,9 @@ public class PlexUrlValidator : IPlexUrlValidator
     {
         if (_options.AllowedHosts == null || _options.AllowedHosts.Count == 0)
         {
-            _logger.LogWarning("PLEX_ALLOWED_HOSTS not configured - denying all hosts");
-            return false;
+            // Allowlist vazia = allow all (hardening opcional, não gate
+            // obrigatório): deploys self-hosted apontam para hosts da LAN.
+            return true;
         }
 
         foreach (var allowedPattern in _options.AllowedHosts)
@@ -126,6 +125,12 @@ public class PlexUrlValidator : IPlexUrlValidator
 
     private static bool MatchHostPattern(string host, string pattern)
     {
+        // Allow-all wildcard
+        if (pattern == "*")
+        {
+            return true;
+        }
+
         // Exact match
         if (pattern == host)
         {

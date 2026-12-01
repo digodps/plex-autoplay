@@ -11,6 +11,7 @@ using Moq;
 using PlexAutoplay.Application;
 using PlexAutoplay.Domain.Entities;
 using PlexAutoplay.Infrastructure.Auth;
+using PlexAutoplay.Infrastructure.Security;
 using Xunit;
 
 namespace PlexAutoplay.Tests;
@@ -416,6 +417,81 @@ public class PlexUrlValidatorOptionsTests
 
         options.AllowedHosts.Should().NotBeNull();
         options.AllowedHosts.Should().BeEmpty();
+        options.AllowPrivateNetworks.Should().BeTrue();
+    }
+}
+
+public class PlexUrlValidatorTests
+{
+    private static PlexUrlValidator CreateValidator(PlexUrlValidatorOptions options) =>
+        new(Options.Create(options), Microsoft.Extensions.Logging.Abstractions.NullLogger<PlexUrlValidator>.Instance);
+
+    [Fact]
+    public async Task PrivateIp_AllowedByDefault_SelfHostedLan()
+    {
+        var validator = CreateValidator(new PlexUrlValidatorOptions());
+
+        var result = await validator.ValidateAsync("http://192.168.18.3:32400");
+
+        result.IsValid.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task PrivateIp_BlockedWhenAllowPrivateNetworksIsFalse()
+    {
+        var validator = CreateValidator(new PlexUrlValidatorOptions { AllowPrivateNetworks = false });
+
+        var result = await validator.ValidateAsync("http://192.168.18.3:32400");
+
+        result.IsValid.Should().BeFalse();
+        result.ErrorMessage.Should().Contain("private/internal IP");
+    }
+
+    [Fact]
+    public async Task PublicIp_AlwaysAllowed()
+    {
+        var validator = CreateValidator(new PlexUrlValidatorOptions { AllowPrivateNetworks = false });
+
+        var result = await validator.ValidateAsync("http://93.184.216.34:32400");
+
+        result.IsValid.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task EmptyAllowlist_AllowsAnyHost()
+    {
+        var validator = CreateValidator(new PlexUrlValidatorOptions());
+
+        var result = await validator.ValidateAsync("http://93.184.216.34:32400");
+
+        result.IsValid.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Allowlist_RestrictsHosts()
+    {
+        var validator = CreateValidator(new PlexUrlValidatorOptions
+        {
+            AllowedHosts = new List<string> { "*.plex.direct" }
+        });
+
+        var result = await validator.ValidateAsync("http://192.168.18.3:32400");
+
+        result.IsValid.Should().BeFalse();
+        result.ErrorMessage.Should().Contain("allowed hosts");
+    }
+
+    [Fact]
+    public async Task AllowlistWildcardStar_AllowsAnyHost()
+    {
+        var validator = CreateValidator(new PlexUrlValidatorOptions
+        {
+            AllowedHosts = new List<string> { "*" }
+        });
+
+        var result = await validator.ValidateAsync("http://192.168.18.3:32400");
+
+        result.IsValid.Should().BeTrue();
     }
 }
 
