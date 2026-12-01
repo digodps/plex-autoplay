@@ -95,6 +95,7 @@ Variáveis abaixo são apenas bootstrap e continuam vindo do `.env`/ambiente:
 | Variável | Descrição | Padrão |
 |----------|-----------|--------|
 | `ADMIN_PASSWORD` | Senha inicial do admin (usada no seed do primeiro start) | – |
+| `PASSWORD_RESET` | Definida (ex: `true`), o app inicia em modo de setup permitindo redefinir a senha do admin — uso único: ao concluir, é consumida e removida do ambiente do processo (remova daqui também) | – (desabilitada) |
 | `SYNC_INTERVAL_MINUTES` | Intervalo entre sincronizações automáticas (seed) | 5 |
 | `CORS_ORIGINS` | Origens permitidas no CORS (separadas por vírgula) | `http://localhost:5173` |
 | `ASPNETCORE_ENVIRONMENT` | Ambiente ASP.NET Core | Development |
@@ -114,6 +115,17 @@ Variáveis abaixo são apenas bootstrap e continuam vindo do `.env`/ambiente:
 - `APP_CONFIG_PATH` → default `/data/app-config.json`
 
 Todas as variáveis são lidas exclusivamente de variáveis de ambiente. O arquivo `app-config.json` não é usado para configuração.
+
+### 🔑 Redefinir a senha do admin
+
+Não existe mais "esqueci a senha" na interface — a redefinição é um fluxo **de uso único** ativado por variável de ambiente:
+
+1. Defina `PASSWORD_RESET=true` no `.env` (ou no compose/`docker run -e`) e reinicie o app.
+2. O app inicia em **modo de setup**: qualquer acesso não autenticado é redirecionado para `/setup`, onde você digita a **nova senha** (a atual é substituída).
+3. Ao concluir, o app faz login automático e **consome o sinal**: a variável é removida do ambiente do processo e o modo de setup termina.
+4. Remova `PASSWORD_RESET` do `.env`. Para redefinir a senha outra vez, adicione a variável novamente e reinicie (o consumo é por inicialização do processo).
+
+A redefinição é auditada em logs de segurança como `auth.password_reset` e o endpoint continua protegido por rate limit.
 
 ---
 

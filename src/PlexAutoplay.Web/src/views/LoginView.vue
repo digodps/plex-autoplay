@@ -6,7 +6,6 @@ import { useI18n } from 'vue-i18n'
 import { useApi } from '@/composables/useApi'
 import Icon from '@/components/Icon.vue'
 import PasswordInput from '@/components/PasswordInput.vue'
-import { ElMessageBox, ElMessage } from 'element-plus'
 
 const router = useRouter()
 const authStore = useAuthStore()
@@ -15,9 +14,6 @@ const { t } = useI18n()
 const password = ref('')
 const loading = ref(false)
 const error = ref('')
-const showResetModal = ref(false)
-const resetPassword = ref('')
-const resetLoading = ref(false)
 
 onMounted(async () => {
   if (authStore.isAuthenticated) {
@@ -70,44 +66,6 @@ async function handleSubmit() {
     loading.value = false
   }
 }
-
-async function handleResetPassword() {
-  if (!resetPassword.value.trim()) {
-    ElMessage.error(t('auth.passwordTooShort', { min: 1 }))
-    return
-  }
-
-  resetLoading.value = true
-  try {
-    const response = await useApi().post('/api/auth/setup/password', { password: resetPassword.value })
-    if (!response.ok) {
-      const err = await response.json()
-      ElMessage.error(err.errors?.[0] || t('auth.resetFailed'))
-      return
-    }
-    const data = await response.json()
-    authStore.setToken(data.token)
-    authStore.setUser({ id: 'admin' })
-    authStore.setSetupComplete(true)
-    authStore.setHasValidSession(true)
-    showResetModal.value = false
-    resetPassword.value = ''
-    ElMessage.success(t('auth.resetSuccess'))
-    
-    await new Promise(resolve => setTimeout(resolve, 500))
-    const redirect = authStore.consumeRedirectPath()
-    await router.push(redirect || '/')
-  } catch (e) {
-    ElMessage.error(t('auth.resetFailed'))
-  } finally {
-    resetLoading.value = false
-  }
-}
-
-function openResetModal() {
-  showResetModal.value = true
-  resetPassword.value = ''
-}
 </script>
 
 <template>
@@ -157,36 +115,7 @@ function openResetModal() {
             <span v-else>{{ t('auth.submit') }}</span>
           </button>
         </form>
-
-        <div class="mt-4 text-center">
-          <a href="#" @click.prevent="openResetModal" class="text-sm text-text-primary hover:underline" data-testid="forgot-password-link">
-            {{ t('auth.forgotPassword') }}
-          </a>
-        </div>
       </div>
     </div>
   </div>
-
-  <el-dialog v-model="showResetModal" :title="t('auth.resetPasswordTitle')" width="400px" :before-close="() => true" destroy-on-close>
-    <div class="space-y-4">
-      <p class="text-text-secondary text-sm">{{ t('auth.resetPasswordDescription') }}</p>
-      <div>
-        <label class="block text-sm font-medium text-text-secondary mb-1.5">
-          {{ t('auth.newPassword') }}
-        </label>
-        <PasswordInput
-          v-model="resetPassword"
-          :disabled="resetLoading"
-          @keypress.enter="handleResetPassword"
-          class="input"
-          :placeholder="t('auth.newPasswordPlaceholder')"
-          autocomplete="new-password"
-        />
-      </div>
-      <div class="flex gap-2 justify-end pt-2">
-        <el-button @click="showResetModal = false" :loading="resetLoading">{{ t('common.cancel') }}</el-button>
-        <el-button type="primary" @click="handleResetPassword" :loading="resetLoading">{{ t('auth.reset') }}</el-button>
-      </div>
-    </div>
-  </el-dialog>
 </template>

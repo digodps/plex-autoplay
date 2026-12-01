@@ -63,6 +63,19 @@ public static class ServiceCollectionExtensions
         services.AddTransient<CompleteSetupUseCase>();
         services.AddTransient<SetInitialPasswordUseCase>();
         services.AddSingleton<ChangePasswordUseCase>();
+        services.AddSingleton<IPasswordResetSignal>(sp =>
+        {
+            var signal = new PasswordResetSignal();
+            if (signal.Pending)
+            {
+                sp.GetRequiredService<ILogger<PasswordResetSignal>>()
+                    .LogWarning(
+                        "{EnvVar} está definida: redefinição de senha de uso único habilitada. " +
+                        "O app entrou em modo de setup; após definir a nova senha a variável será consumida e removida do ambiente do processo.",
+                        PasswordResetSignal.EnvVarName);
+            }
+            return signal;
+        });
 
         // JWT token service - lê segredo do banco (gerado no primeiro start via AppSettingsSeeder)
         services.AddSingleton<JwtTokenService>(sp =>

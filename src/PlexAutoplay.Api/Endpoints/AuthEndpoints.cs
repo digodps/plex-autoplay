@@ -17,8 +17,10 @@ public static class AuthEndpoints
 {
     public static void MapAuthEndpoints(this IEndpointRouteBuilder app)
     {
-        app.MapGet("/api/auth/setup/status", async ([FromServices] IAuthCredentialStore credentials) =>
-            Results.Ok(new { setupRequired = !await credentials.IsConfiguredAsync() }));
+        app.MapGet("/api/auth/setup/status", async ([FromServices] IAuthCredentialStore credentials, [FromServices] IPasswordResetSignal resetSignal) =>
+            // Com a variável de ambiente PASSWORD_RESET definida, o app entra em modo de setup
+            // (redefinição de senha de uso único) mesmo com a credencial já configurada.
+            Results.Ok(new { setupRequired = !await credentials.IsConfiguredAsync() || resetSignal.Pending }));
 
         app.MapPost("/api/auth/setup/password", async (
             HttpContext context,
@@ -26,6 +28,7 @@ public static class AuthEndpoints
             [FromServices] LoginUseCase loginUseCase,
             [FromServices] IAuthCredentialStore credentials,
             [FromServices] IPasswordHasher hasher,
+            [FromServices] IPasswordResetSignal resetSignal,
             [FromServices] ISecurityEventLogger securityEventLogger,
             [FromServices] IOptions<PasswordPolicyOptions> passwordPolicyOptions,
             [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] SetupPasswordRequest? request) =>
@@ -49,9 +52,20 @@ public static class AuthEndpoints
                 
                 if (result.Status == SetInitialPasswordStatus.AlreadyConfigured)
                 {
-                    // Always allow password reset via setup - update directly and auto-login
-                    await credentials.UpdateAsync(hasher.Hash(password));
-                    return await Login(context, loginUseCase, securityEventLogger, new LoginRequest { Password = password });
+                    if (resetSignal.Pending)
+                    {
+                        // One-shot reset via PASSWORD_RESET env var: overwrite the credential,
+                        // consume the signal (single use) and auto-login.
+                        await credentials.UpdateAsync(hasher.Hash(password));
+                        resetSignal.Consume();
+                        await LogSecurityEventAsync(securityEventLogger, context, "auth.password_reset", "success", "one_shot_env_var");
+                        return await Login(context, loginUseCase, securityEventLogger, new LoginRequest { Password = password });
+                    }
+
+                    // Sem a variável PASSWORD_RESET, o setup já concluído não pode ser refeito
+                    // (não existe mais reset aberto pela interface).
+                    await LogSecurityEventAsync(securityEventLogger, context, "auth.password_reset", "failure", "no_pending_reset");
+                    return Results.BadRequest(new { errors = new[] { "Redefinição de senha indisponível: a variável de ambiente PASSWORD_RESET não está definida." } });
                 }
                 
                 return Results.BadRequest(new { errors = new[] { result.Error } });

@@ -47,14 +47,7 @@
     "setupPasswordTitle": "Set admin password",
     "setupPasswordDescription": "Create the password to access the dashboard. You'll then be redirected to configure Plex.",
     "setupPasswordSuccess": "Password set! Redirecting to Plex configuration...",
-    "changePasswordDescription": "Update your account password",
-    "forgotPassword": "Forgot password",
-    "resetPasswordTitle": "Reset password",
-    "resetPasswordDescription": "Enter the new admin password. This will replace the current password.",
-    "newPasswordPlaceholder": "New password",
-    "reset": "Reset",
-    "resetSuccess": "Password reset successfully!",
-    "resetFailed": "Failed to reset password"
+    "changePasswordDescription": "Update your account password"
   },
   "theme": {
     "auto": "Auto",
