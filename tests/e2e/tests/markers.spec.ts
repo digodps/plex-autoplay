@@ -4,7 +4,7 @@ import { MarkersPage } from '../page-objects/MarkersPage';
 
 test.describe('Markers', () => {
   test('MRK-01: Lista marcadores (RatingKey, Kind, Start, End, Origin)', async ({ page }) => {
-    await loginAsAdmin(page, '@admin123');
+    await loginAsAdmin(page);
 
     const markers = new MarkersPage(page);
     await markers.goto();
@@ -14,7 +14,7 @@ test.describe('Markers', () => {
   });
 
   test('MRK-02: Criar marker via modal → aparece na tabela', async ({ page }) => {
-    await loginAsAdmin(page, '@admin123');
+    await loginAsAdmin(page);
 
     const markers = new MarkersPage(page);
     await markers.goto();
@@ -30,7 +30,7 @@ test.describe('Markers', () => {
   });
 
   test('MRK-03: Editar marker → timestamps alterados', async ({ page }) => {
-    await loginAsAdmin(page, '@admin123');
+    await loginAsAdmin(page);
 
     const markers = new MarkersPage(page);
     await markers.goto();
@@ -39,7 +39,7 @@ test.describe('Markers', () => {
   });
 
   test('MRK-04: Deletar marker → confirm modal → removido', async ({ page }) => {
-    await loginAsAdmin(page, '@admin123');
+    await loginAsAdmin(page);
 
     const markers = new MarkersPage(page);
     await markers.goto();
@@ -53,7 +53,7 @@ test.describe('Markers', () => {
   });
 
   test('MRK-05: Sync markers → job completed → contadores atualizados', async ({ page }) => {
-    await loginAsAdmin(page, '@admin123');
+    await loginAsAdmin(page);
 
     const markers = new MarkersPage(page);
     await markers.goto();
@@ -62,7 +62,7 @@ test.describe('Markers', () => {
   });
 
   test('MRK-06: Reprocess série → job → markers detectados', async ({ page }) => {
-    await loginAsAdmin(page, '@admin123');
+    await loginAsAdmin(page);
 
     const markers = new MarkersPage(page);
     await markers.goto();
@@ -71,7 +71,7 @@ test.describe('Markers', () => {
   });
 
   test('MRK-07: Reprocess biblioteca → todas séries processadas', async ({ page }) => {
-    await loginAsAdmin(page, '@admin123');
+    await loginAsAdmin(page);
 
     const markers = new MarkersPage(page);
     await markers.goto();

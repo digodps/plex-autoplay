@@ -26,7 +26,7 @@ export class SetupPage {
     await this.submitBtn.click();
   }
 
-  async setup(password: string = '@admin123') {
+  async setup(password: string = '@Admin123') {
     await this.fillPassword(password);
     await this.submit();
     await this.page.waitForURL('**/');

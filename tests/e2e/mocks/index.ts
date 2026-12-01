@@ -4,19 +4,11 @@ import { plexFixtures } from '../fixtures/plex-data';
 export const mockHandlers = [];
 
 export function setupPlexMocks(page: Page) {
-  // GET /identity
-  page.route('*/identity', async (route: Route) => {
-    await route.fulfill({
-      json: {
-        machineIdentifier: 'mock-machine-id',
-        friendlyName: 'Mock Plex Server',
-        version: '1.40.0.7899',
-        myPlex: true,
-        myPlexMappingState: 'mapped',
-        myPlexSigninState: 'signedin',
-      },
-    });
-  });
+  // Obs: NÃO mockar */identity aqui. O fluxo de teste de conexão é
+  // browser -> POST /api/plex/identity (API real) -> app -> Plex. A camada
+  // app->Plex é coberta pelo serviço plex-mock do docker-compose.test.yml
+  // (tests/e2e/mock-plex/server.cjs). Um page.route('*/identity') sequestra
+  // a chamada à API do próprio app e quebra a validação.
 
   // GET /library/sections
   page.route('*/library/sections', async (route: Route) => {

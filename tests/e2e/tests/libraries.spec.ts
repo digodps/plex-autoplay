@@ -5,7 +5,7 @@ import { Navbar } from '../page-objects/Navbar';
 
 test.describe('Libraries', () => {
   test('LIB-01: Lista 2 bibliotecas com contadores', async ({ page }) => {
-    await loginAsAdmin(page, '@admin123');
+    await loginAsAdmin(page);
 
     const libraries = new LibrariesPage(page);
     await libraries.goto();
@@ -15,7 +15,7 @@ test.describe('Libraries', () => {
   });
 
   test('LIB-02: Scan manual → toast → badge running', async ({ page }) => {
-    await loginAsAdmin(page, '@admin123');
+    await loginAsAdmin(page);
 
     const libraries = new LibrariesPage(page);
     await libraries.goto();
@@ -24,7 +24,7 @@ test.describe('Libraries', () => {
   });
 
   test('LIB-03: Sync status badge (completed/running/failed)', async ({ page }) => {
-    await loginAsAdmin(page, '@admin123');
+    await loginAsAdmin(page);
 
     const libraries = new LibrariesPage(page);
     await libraries.goto();
@@ -33,7 +33,7 @@ test.describe('Libraries', () => {
   });
 
   test('LIB-04: Ver logs abre drawer com paginação/filtro', async ({ page }) => {
-    await loginAsAdmin(page, '@admin123');
+    await loginAsAdmin(page);
 
     const libraries = new LibrariesPage(page);
     await libraries.goto();

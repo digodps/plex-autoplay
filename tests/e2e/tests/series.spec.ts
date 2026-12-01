@@ -5,7 +5,7 @@ import { EpisodesDrawer } from '../page-objects/EpisodesDrawer';
 
 test.describe('Series', () => {
   test('SER-01: Lista paginada (24/page), busca por título', async ({ page }) => {
-    await loginAsAdmin(page, '@admin123');
+    await loginAsAdmin(page);
 
     const series = new SeriesPage(page);
     await series.goto('1');
@@ -20,7 +20,7 @@ test.describe('Series', () => {
   });
 
   test('SER-02: Abre drawer episódios (season/episode, watched, progress, thumb)', async ({ page }) => {
-    await loginAsAdmin(page, '@admin123');
+    await loginAsAdmin(page);
 
     const series = new SeriesPage(page);
     await series.goto('1');
@@ -33,7 +33,7 @@ test.describe('Series', () => {
   });
 
   test('SER-03: Toggle watched → API call → UI update', async ({ page }) => {
-    await loginAsAdmin(page, '@admin123');
+    await loginAsAdmin(page);
 
     const series = new SeriesPage(page);
     await series.goto('1');
@@ -47,7 +47,7 @@ test.describe('Series', () => {
   });
 
   test('SER-04: Slider progress → salva → reload mantém', async ({ page }) => {
-    await loginAsAdmin(page, '@admin123');
+    await loginAsAdmin(page);
 
     const series = new SeriesPage(page);
     await series.goto('1');
@@ -68,7 +68,7 @@ test.describe('Series', () => {
   });
 
   test('SER-05: Autoplay toggle em Settings → persiste', async ({ page }) => {
-    await loginAsAdmin(page, '@admin123');
+    await loginAsAdmin(page);
 
     const { SettingsPage } = await import('../page-objects/SettingsPage');
     const settings = new SettingsPage(page);

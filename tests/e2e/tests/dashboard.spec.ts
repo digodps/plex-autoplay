@@ -5,7 +5,7 @@ import { Navbar } from '../page-objects/Navbar';
 
 test.describe('Dashboard', () => {
   test('DASH-01: Cards estatísticas (libraries=2, series=23, episodes=115, markers=20)', async ({ page }) => {
-    await loginAsAdmin(page, '@admin123');
+    await loginAsAdmin(page);
 
     const dashboard = new DashboardPage(page);
     await dashboard.goto();
@@ -17,7 +17,7 @@ test.describe('Dashboard', () => {
   });
 
   test('DASH-02: Tabela sessões ativas (colunas visíveis)', async ({ page }) => {
-    await loginAsAdmin(page, '@admin123');
+    await loginAsAdmin(page);
 
     const dashboard = new DashboardPage(page);
     await dashboard.goto();
@@ -26,7 +26,7 @@ test.describe('Dashboard', () => {
   });
 
   test('DASH-03: Último processamento (status, processed, skipped, errors)', async ({ page }) => {
-    await loginAsAdmin(page, '@admin123');
+    await loginAsAdmin(page);
 
     const dashboard = new DashboardPage(page);
     await dashboard.goto();
@@ -35,7 +35,7 @@ test.describe('Dashboard', () => {
   });
 
   test('DASH-04: Botões ação rápida navegam corretamente', async ({ page }) => {
-    await loginAsAdmin(page, '@admin123');
+    await loginAsAdmin(page);
 
     const dashboard = new DashboardPage(page);
     await dashboard.goto();

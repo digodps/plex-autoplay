@@ -6,7 +6,7 @@ test('logs page test', async ({ page }) => {
 
   // If redirected to login, fill password
   if (page.url().includes('/login') || page.url().includes('/setup')) {
-    await page.fill('input[type="password"]', '@admin123');
+    await page.fill('input[type="password"]', '@Admin123');
     await page.click('button[type="submit"]');
   }
 

@@ -31,7 +31,7 @@ export class LoginPage {
     await this.submitBtn.click();
   }
 
-  async login(password: string = '@admin123') {
+  async login(password: string = '@Admin123') {
     await this.fillPassword(password);
     await this.submit();
     await this.page.waitForLoadState('networkidle');

@@ -269,7 +269,7 @@ onMounted(() => {
 
             <div>
               <label class="block text-sm font-medium text-text-secondary mb-1.5">{{ t('settings.plexUrl') }}</label>
-              <input v-model="settings.plexUrl" type="url" class="input" placeholder="https://plex.seu-dominio.com" />
+              <input v-model="settings.plexUrl" type="url" class="input" placeholder="https://plex.seu-dominio.com" data-testid="plex-url-input" />
             </div>
 
             <div>
@@ -280,8 +280,9 @@ onMounted(() => {
                   class="flex-1"
                   placeholder="••••••••••"
                   autocomplete="off"
+                  data-testid="plex-token-input"
                 />
-                <button class="btn btn-secondary px-3 py-2 text-sm whitespace-nowrap" @click="testPlexConnection" :disabled="connectionTesting || !settings.plexUrl || !settings.plexToken" :title="t('settings.testConnection')">
+                <button class="btn btn-secondary px-3 py-2 text-sm whitespace-nowrap" @click="testPlexConnection" :disabled="connectionTesting || !settings.plexUrl || !settings.plexToken" :title="t('settings.testConnection')" data-testid="validate-plex-btn">
                   <span v-if="connectionTesting" class="flex items-center gap-1.5">
                     <span class="loading-spinner" :style="{ width: '14px', height: '14px', borderWidth: '2px' }" />
                     {{ t('common.loading') }}
@@ -295,12 +296,12 @@ onMounted(() => {
               <p class="text-xs text-text-muted mt-1">Leave blank to keep current token</p>
             </div>
 
-            <div v-if="connectionSuccess" class="p-3 bg-success-soft border border-success-line rounded-lg text-success text-sm flex items-center gap-2">
+            <div v-if="connectionSuccess" class="p-3 bg-success-soft border border-success-line rounded-lg text-success text-sm flex items-center gap-2" data-testid="plex-connection-success">
               <Icon name="CheckCircle" :size="18" />
               {{ t('settings.connectionSuccess') }}
             </div>
 
-            <div v-if="connectionError" class="p-3 bg-danger-soft border border-danger-line rounded-lg text-danger text-sm">
+            <div v-if="connectionError" class="p-3 bg-danger-soft border border-danger-line rounded-lg text-danger text-sm" data-testid="plex-connection-error">
               {{ connectionError }}
             </div>
           </div>
@@ -317,17 +318,18 @@ onMounted(() => {
                   class="input flex-1"
                   :placeholder="t('settings.addMediaRoot')"
                   @keypress.enter="addMediaRoot"
+                  data-testid="media-root-input"
                 />
                 <button type="button" class="btn btn-secondary" @click="showFileBrowser = true" :title="t('settings.browseFolders')" aria-label="Browse folders">
                   <Icon name="FolderSearch" :size="18" />
                 </button>
-                <button type="button" class="btn btn-secondary" @click="addMediaRoot">
+                <button type="button" class="btn btn-secondary" @click="addMediaRoot" data-testid="media-root-add-btn">
                   <Icon name="Plus" :size="16" class="mr-1" />
                   {{ t('common.add') }}
                 </button>
               </div>
 
-              <div v-for="(root, index) in settings.mediaRoots" :key="index" class="flex items-center gap-2 p-2 bg-bg-secondary rounded-lg">
+              <div v-for="(root, index) in settings.mediaRoots" :key="index" class="flex items-center gap-2 p-2 bg-bg-secondary rounded-lg" data-testid="media-root-item">
                 <Icon name="Folder" :size="18" class="text-text-muted" />
                 <span class="flex-1 text-sm text-text-primary truncate">{{ root }}</span>
                 <button type="button" class="btn btn-ghost p-1.5 text-danger" @click="removeMediaRoot(index)" aria-label="Remove">
@@ -343,7 +345,7 @@ onMounted(() => {
           </div>
 
           <div class="border-t border-border-faint pt-6">
-            <button class="btn btn-primary w-full md:w-auto" @click="saveSettings" :disabled="saving">
+            <button class="btn btn-primary w-full md:w-auto" @click="saveSettings" :disabled="saving" data-testid="settings-save-btn">
               <span v-if="saving" class="flex items-center gap-2">
                 <span class="loading-spinner" :style="{ width: '16px', height: '16px', borderWidth: '2px' }" />
                 {{ t('common.loading') }}
@@ -358,7 +360,7 @@ onMounted(() => {
           <div>
             <label class="block text-sm font-medium text-text-secondary mb-1.5">{{ t('settings.themeMode') }}</label>
             <div class="flex gap-4">
-              <label v-for="mode in ['auto', 'light', 'dark']" :key="mode" class="flex items-center gap-2 cursor-pointer">
+              <label v-for="mode in ['auto', 'light', 'dark']" :key="mode" class="flex items-center gap-2 cursor-pointer" :data-testid="`theme-mode-${mode}`">
                 <input
                   type="radio"
                   :value="mode"
@@ -396,6 +398,7 @@ onMounted(() => {
                 class="input"
                 autocomplete="current-password"
                 :placeholder="t('settings.currentPassword')"
+                data-testid="current-password-input"
               />
             </div>
 
@@ -406,6 +409,7 @@ onMounted(() => {
                 class="input"
                 autocomplete="new-password"
                 :placeholder="t('settings.newPassword')"
+                data-testid="new-password-input"
               />
             </div>
 
@@ -416,12 +420,13 @@ onMounted(() => {
                 class="input"
                 autocomplete="new-password"
                 :placeholder="t('settings.confirmPassword')"
+                data-testid="confirm-password-input"
               />
             </div>
           </div>
 
           <div class="border-t border-border-faint pt-6">
-            <button class="btn btn-primary w-full md:w-auto" @click="changePassword" :disabled="changingPassword">
+            <button class="btn btn-primary w-full md:w-auto" @click="changePassword" :disabled="changingPassword" data-testid="change-password-btn">
               <span v-if="changingPassword" class="flex items-center gap-2">
                 <span class="loading-spinner" :style="{ width: '16px', height: '16px', borderWidth: '2px' }" />
                 {{ t('common.loading') }}

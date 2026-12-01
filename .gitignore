@@ -92,7 +92,6 @@ docker-compose.override.yml
 # Generated test files and debug artifacts
 *.txt
 tests/e2e/*.png
-tests/e2e/mock-plex/
 tests/e2e/fixtures.ts
 
 # Dockerfile variants
@@ -102,3 +101,7 @@ infra/Dockerfile.*
 !infra/docker-compose*.yml
 infra/Dockerfile.test
 src/PlexAutoplay.Web/package-lock.json
+
+# Estado de storage do browser gerado pelo global-setup (contém JWT válido;
+# não é usado pelo playwright.config, que define storageState vazio por projeto)
+tests/e2e/storageState.json

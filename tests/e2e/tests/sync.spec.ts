@@ -3,7 +3,7 @@ import { loginAsAdmin } from '../utils/auth';
 
 test.describe('Sync API (/api/sync/run) - UI Integration', () => {
   test.beforeEach(async ({ page }) => {
-    await loginAsAdmin(page, '@admin123');
+    await loginAsAdmin(page);
   });
 
   test('SYNC-01: Dashboard sync button → calls /api/sync/run with mode All and shows success', async ({ page }) => {
