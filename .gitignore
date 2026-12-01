@@ -101,3 +101,4 @@ infra/Dockerfile.*
 !infra/Dockerfile.test
 !infra/docker-compose*.yml
 infra/Dockerfile.test
+src/PlexAutoplay.Web/package-lock.json
