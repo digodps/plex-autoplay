@@ -284,14 +284,19 @@ public static class AuthEndpoints
         // Helper methods for cookie management
         static void SetAuthCookies(HttpContext context, string accessToken, string refreshToken)
         {
-            var env = context.RequestServices.GetRequiredService<IWebHostEnvironment>();
-            var isProduction = env.EnvironmentName == "Production";
-            
+            // Secure/SameSite acompanham o transporte real do request, não o
+            // ASPNETCORE_ENVIRONMENT: em HTTP puro (acesso via LAN) o cookie
+            // NAO pode ser Secure, senão o navegador descarta e o /me fica 401.
+            // Se um reverse proxy terminar TLS no futuro, configurar
+            // ForwardedHeaders para IsHttps refletir o esquema original.
+            var secure = context.Request.IsHttps;
+            var sameSite = secure ? SameSiteMode.Strict : SameSiteMode.Lax;
+
             var accessCookieOptions = new CookieOptions
             {
                 HttpOnly = true,
-                Secure = isProduction, // Allow HTTP in development for local testing
-                SameSite = isProduction ? SameSiteMode.Strict : SameSiteMode.Lax,
+                Secure = secure,
+                SameSite = sameSite,
                 Path = "/",
                 IsEssential = true,
                 MaxAge = TimeSpan.FromMinutes(15) // Access token expiry
@@ -300,15 +305,15 @@ public static class AuthEndpoints
             var refreshCookieOptions = new CookieOptions
             {
                 HttpOnly = true,
-                Secure = isProduction,
-                SameSite = isProduction ? SameSiteMode.Strict : SameSiteMode.Lax,
+                Secure = secure,
+                SameSite = sameSite,
                 Path = "/",
                 IsEssential = true,
                 MaxAge = TimeSpan.FromDays(30) // Refresh token expiry
             };
 
-            context.Response.Cookies.Delete("auth_token", new CookieOptions { Path = "/", Secure = isProduction, SameSite = isProduction ? SameSiteMode.Strict : SameSiteMode.Lax });
-            context.Response.Cookies.Delete("refresh_token", new CookieOptions { Path = "/", Secure = isProduction, SameSite = isProduction ? SameSiteMode.Strict : SameSiteMode.Lax });
+            context.Response.Cookies.Delete("auth_token", new CookieOptions { Path = "/", Secure = secure, SameSite = sameSite });
+            context.Response.Cookies.Delete("refresh_token", new CookieOptions { Path = "/", Secure = secure, SameSite = sameSite });
             
             context.Response.Cookies.Append("auth_token", accessToken, accessCookieOptions);
             context.Response.Cookies.Append("refresh_token", refreshToken, refreshCookieOptions);
@@ -316,14 +321,14 @@ public static class AuthEndpoints
 
         static void ClearAuthCookies(HttpContext context)
         {
-            var env = context.RequestServices.GetRequiredService<IWebHostEnvironment>();
-            var isProduction = env.EnvironmentName == "Production";
+            var secure = context.Request.IsHttps;
+            var sameSite = secure ? SameSiteMode.Strict : SameSiteMode.Lax;
             
             var cookieOptions = new CookieOptions
             {
                 Path = "/",
-                Secure = isProduction,
-                SameSite = isProduction ? SameSiteMode.Strict : SameSiteMode.Lax
+                Secure = secure,
+                SameSite = sameSite
             };
             
             context.Response.Cookies.Delete("auth_token", cookieOptions);
