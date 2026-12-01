@@ -22,13 +22,13 @@ public static class MediaRoots
 
         if (items.Count == 0)
         {
-            errors.Add("media_roots: informe ao menos um diretório");
+            errors.Add("mediaRootsRequired");
             return (result, errors);
         }
 
         if (items.Count > MaxRoots)
         {
-            errors.Add($"media_roots: máximo de {MaxRoots} diretórios");
+            errors.Add("mediaRootsMaxReached");
             return (result, errors);
         }
 
@@ -37,7 +37,7 @@ public static class MediaRoots
             var trimmed = raw.Trim();
             if (!Path.IsPathRooted(trimmed))
             {
-                errors.Add($"media_roots: {trimmed} não é um diretório absoluto existente");
+                errors.Add("mediaRootsNotAbsolute");
                 continue;
             }
 
@@ -49,13 +49,13 @@ public static class MediaRoots
 
             if (full.Length == 0 || full == "/")
             {
-                errors.Add("media_roots: / não é um diretório de mídia válido");
+                errors.Add("mediaRootsRootInvalid");
                 continue;
             }
 
             if (!Directory.Exists(full))
             {
-                errors.Add($"media_roots: {trimmed} não é um diretório absoluto existente");
+                errors.Add("mediaRootsNotAbsolute");
                 continue;
             }
 
@@ -117,7 +117,7 @@ public static class PlexUrlRules
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
             (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
         {
-            return (url, "plex_url: deve ser uma URL absoluta http:// ou https://");
+            return (url, "plexUrlInvalid");
         }
 
         return (url, null);

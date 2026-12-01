@@ -100,10 +100,10 @@ function connectStream(id: string) {
   }
 
   const apiBase = import.meta.env.VITE_API_BASE_URL || ''
-  const token = authStore.token
-  const url = `${apiBase}/api/sync/trace/${id}/stream${token ? `?access_token=${encodeURIComponent(token)}` : ''}`
+  const url = `${apiBase}/api/sync/trace/${id}/stream`
 
-  eventSource = new EventSource(url)
+  // EventSource suporta comCredentials: o navegador envia o auth_token cookie
+  eventSource = new EventSource(url, { withCredentials: true })
 
   eventSource.onmessage = (event) => {
     try {

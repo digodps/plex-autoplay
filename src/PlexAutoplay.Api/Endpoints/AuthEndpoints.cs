@@ -65,7 +65,7 @@ public static class AuthEndpoints
                     // Sem a variável PASSWORD_RESET, o setup já concluído não pode ser refeito
                     // (não existe mais reset aberto pela interface).
                     await LogSecurityEventAsync(securityEventLogger, context, "auth.password_reset", "failure", "no_pending_reset");
-                    return Results.BadRequest(new { errors = new[] { "Redefinição de senha indisponível: a variável de ambiente PASSWORD_RESET não está definida." } });
+                    return Results.BadRequest(new { errors = new[] { "passwordResetNotAvailable" } });
                 }
                 
                 return Results.BadRequest(new { errors = new[] { result.Error } });
@@ -277,12 +277,12 @@ public static class AuthEndpoints
 
                 if (result == LoginResult.InvalidPassword)
                 {
-                    return Results.Json(new { message = "Senha incorreta" }, statusCode: StatusCodes.Status401Unauthorized);
+                    return Results.Json(new { message = "invalidPassword" }, statusCode: StatusCodes.Status401Unauthorized);
                 }
 
                 if (result == LoginResult.NotConfigured)
                 {
-                    return Results.Json(new { message = "Configuração inicial não concluída" }, statusCode: StatusCodes.Status409Conflict);
+                    return Results.Json(new { message = "notConfigured" }, statusCode: StatusCodes.Status409Conflict);
                 }
 
                 return Results.Unauthorized();

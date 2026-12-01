@@ -47,7 +47,7 @@ public static class TraceEndpoints
             };
 
             return Results.Json(trace);
-        }).AllowAnonymous();
+        });
 
         // Snapshot atual do trace
         app.MapGet("/api/sync/trace/{jobId}", async (
@@ -86,7 +86,7 @@ public static class TraceEndpoints
             };
 
             return Results.Json(trace);
-        }).AllowAnonymous();
+        });
 
         // Streaming de trace via Server-Sent Events (SSE)
         app.MapGet("/api/sync/trace/{jobId}/stream", async (HttpContext context) =>
@@ -155,7 +155,7 @@ public static class TraceEndpoints
                     break;
                 }
             }
-        }).AllowAnonymous();
+        });
     }
 
     private static async Task SendTraceEvent(HttpContext context, ScanJob job, CancellationToken ct)

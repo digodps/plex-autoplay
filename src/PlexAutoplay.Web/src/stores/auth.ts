@@ -83,7 +83,7 @@ export const useAuthStore = defineStore('auth', () => {
         // ignore
       }
       if (!response.ok) {
-        let msg = 'Credenciais inválidas'
+        let msg = i18n.global.t('auth.invalidCredentials')
         try {
           const err = JSON.parse(responseText)
           msg = err.message || msg

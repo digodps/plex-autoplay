@@ -88,6 +88,10 @@ test.describe('Auth Flow', () => {
     // Change password to a THIRD password (not TEST_PASSWORD, due to password history)
     await navbar.gotoChangePassword();
     await changePwdPage.changePassword(NEW_PASSWORD, THIRD_PASSWORD);
+
+    // Restore TEST_PASSWORD for subsequent tests
+    await navbar.gotoChangePassword();
+    await changePwdPage.changePassword(THIRD_PASSWORD, TEST_PASSWORD);
     await navbar.logout();
   });
 

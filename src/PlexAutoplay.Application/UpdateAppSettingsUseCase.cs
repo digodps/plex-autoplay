@@ -48,7 +48,7 @@ public sealed class UpdateAppSettingsUseCase
             var urlValidation = await _plexUrlValidator.ValidateAsync(normalizedUrl);
             if (!urlValidation.IsValid)
             {
-                errors.Add($"plex_url: {urlValidation.ErrorMessage}");
+                errors.Add("plexUrlInvalid");
             }
         }
 
@@ -63,7 +63,7 @@ public sealed class UpdateAppSettingsUseCase
         var syncInterval = request.SyncIntervalMinutes ?? current.SyncIntervalMinutes;
         if (syncInterval is < MinInterval or > MaxInterval)
         {
-            errors.Add($"sync_interval_minutes deve estar entre {MinInterval} e {MaxInterval}");
+            errors.Add("syncIntervalInvalid");
         }
 
         if (errors.Count > 0)

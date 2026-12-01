@@ -24,13 +24,13 @@ public static class PlexIdentityEndpoint
             {
                 if (string.IsNullOrWhiteSpace(request.PlexUrl))
                 {
-                    return Results.BadRequest("URL do Plex é obrigatória");
+                    return Results.BadRequest(new { errors = new[] { "plexUrlRequired" } });
                 }
 
                 var (plexUrl, plexUrlError) = PlexUrlRules.Normalize(request.PlexUrl);
                 if (plexUrlError is not null)
                 {
-                    return Results.BadRequest("URL do Plex deve começar com http:// ou https://");
+                    return Results.BadRequest(new { errors = new[] { "plexUrlInvalid" } });
                 }
 
                 // Validate URL against SSRF protection
@@ -56,7 +56,7 @@ public static class PlexIdentityEndpoint
                         Timestamp = DateTime.UtcNow
                     });
 
-                    return Results.BadRequest(new { success = false, message = validation.ErrorMessage });
+                    return Results.BadRequest(new { success = false, errors = new[] { "ssrfBlocked" } });
                 }
 
                 var result = await plexClient.GetIdentityAsync(validation.ValidatedUrl!, request.PlexToken ?? "");

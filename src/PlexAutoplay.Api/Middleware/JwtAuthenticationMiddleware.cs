@@ -11,6 +11,19 @@ public class JwtAuthenticationMiddleware
     private readonly RequestDelegate _next;
     private readonly ITokenService _tokenService;
 
+    // Endpoint list hardcoded para acesso anônimo (sem token).
+    // Todos os demais endpoints são protegidos.
+    private static readonly string[] PublicPaths = [
+        "/api/auth/login",
+        "/api/auth/setup",
+        "/api/auth/setup/status",
+        "/api/auth/setup/password",
+        "/api/auth/refresh",
+        "/api/auth/logout",
+        "/health",
+        "/api/health",
+    ];
+
     public JwtAuthenticationMiddleware(RequestDelegate next, ITokenService tokenService)
     {
         _next = next;
@@ -35,15 +48,8 @@ public class JwtAuthenticationMiddleware
             return;
         }
 
-        // Public auth endpoints (always allowed without auth)
-        if (path is "/api/auth/login" or "/api/auth/setup" or "/api/auth/setup/status" or "/api/auth/setup/password" or "/api/auth/refresh" or "/api/auth/logout")
-        {
-            await _next(context);
-            return;
-        }
-
-        // Allow health check
-        if (path is "/health" or "/api/health")
+        // Public endpoints — allowlist hardcoded (sem token)
+        if (PublicPaths.Contains(path))
         {
             await _next(context);
             return;
@@ -101,7 +107,7 @@ public class JwtAuthenticationMiddleware
     {
         var correlationId = context.Items["X-Correlation-ID"]?.ToString() ?? "unknown";
         var ipAddress = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
-        
+
         var details = new Dictionary<string, object?>
         {
             ["reason"] = reason

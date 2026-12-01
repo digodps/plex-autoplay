@@ -69,7 +69,6 @@ public static class PlexEndpoints
 
             // Fire-and-forget: dispara execução em background (será processado pelo background service ou worker)
             return Results.Accepted($"/api/sync/jobs/{jobId}", new { jobId, status = "queued" });
-        })
-        .AllowAnonymous();
+        });
     }
 }

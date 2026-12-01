@@ -36,9 +36,30 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<R
   const authStore = useAuthStore()
   const router = useRouter()
 
-  const headers: HeadersInit = {
+  // Build headers map — use Record for mutable string-key access
+  const headers: Record<string, string> = {
     'Content-Type': 'application/json',
-    ...options.headers,
+  }
+
+  // Merge any existing headers from options
+  if (options.headers) {
+    if (typeof options.headers === 'string') {
+      // raw header string — skip merge
+    } else if (Array.isArray(options.headers)) {
+      // headers as array of tuples
+      options.headers.forEach(([k, v]) => { headers[k] = v })
+    } else if (options.headers instanceof Headers) {
+      // Headers object
+      for (const [k, v] of options.headers.entries()) { headers[k] = v }
+    } else {
+      // Record<string, string>
+      Object.assign(headers, options.headers)
+    }
+  }
+
+  // Send bearer token when available (primary mechanism)
+  if (authStore.token) {
+    headers['Authorization'] = `Bearer ${authStore.token}`
   }
 
   const response = await fetch(buildUrl(path, options.params), {

@@ -87,7 +87,7 @@ public class CompleteSetupUseCase
         errors.AddRange(mediaRootErrors);
         if (string.IsNullOrWhiteSpace(request.PlexToken))
         {
-            errors.Add("plex_token: informe o token de acesso do Plex");
+            errors.Add("plexTokenRequired");
         }
 
         // SSRF protection: validate Plex URL against allowlist and private IP ranges
@@ -96,7 +96,7 @@ public class CompleteSetupUseCase
             var urlValidation = await _plexUrlValidator.ValidateAsync(plexUrl);
             if (!urlValidation.IsValid)
             {
-                errors.Add($"plex_url: {urlValidation.ErrorMessage}");
+                errors.Add("plexUrlInvalid");
             }
         }
 
@@ -115,14 +115,14 @@ public class CompleteSetupUseCase
             {
                 return CompleteSetupResult.Fail(
                     SetupStatus.InvalidSettings,
-                    $"plex_url: não foi possível validar a conexão com o Plex ({identity.ErrorMessage})");
+                    new[] { "plexUrlCannotConnect" });
             }
         }
         catch (TimeoutException)
         {
             return CompleteSetupResult.Fail(
                 SetupStatus.InvalidSettings,
-                "plex_url: o Plex não respondeu em 10 segundos");
+                new[] { "plexUrlTimeout" });
         }
 
         var current = await _settings.GetAsync();

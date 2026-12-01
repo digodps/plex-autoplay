@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
+  <style>
+    .bg { fill: #171717; }
+    .ring { stroke: #7c3aed; }
+    .play { stroke: #e4e4e7; }
+    .arc { stroke: #a855f7; }
+    @media (prefers-color-scheme: light) {
+      .bg { fill: #ffffff; }
+      .play { stroke: #18181b; }
+    }
+  </style>
+  <rect class="bg" width="32" height="32" rx="8"/>
+  <circle class="ring" cx="16" cy="16" r="10" stroke-width="1.5" stroke-opacity="0.4"/>
+  <path class="play" d="M13 10.5 22 16l-9 5.5z" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+  <path class="arc" d="M16 4a12 12 0 0 1 12 12" stroke-width="2" stroke-linecap="round"/>
+  <path class="arc" d="M16 28A12 12 0 0 1 4 16" stroke-width="2" stroke-linecap="round" stroke-opacity="0.5"/>
+</svg>

@@ -21,7 +21,7 @@ public static class FileSystemEndpoints
 
             if (!Path.IsPathRooted(requested))
             {
-                return Results.BadRequest(new { errors = new[] { $"path: {requested} não é um caminho absoluto" } });
+                return Results.BadRequest(new { errors = new[] { "pathNotAbsolute" } });
             }
 
             // Check path authorization
@@ -77,7 +77,6 @@ public static class FileSystemEndpoints
                     new { message = $"Falha ao listar {full}: {ex.Message}" },
                     statusCode: StatusCodes.Status500InternalServerError);
             }
-        })
-        .AllowAnonymous();
+        });
     }
 }

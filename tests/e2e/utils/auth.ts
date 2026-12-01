@@ -39,13 +39,22 @@ export async function getStorageState(page: Page): Promise<string> {
 }
 
 export async function clearAuth(page: Page) {
-  // Reset password to known value via API (backend supports reset on AlreadyConfigured)
+  // Reset password to known value via API
+  // After setup, the backend blocks password reset without PASSWORD_RESET env var.
+  // Try the reset; if it fails, use the current password from test context
+  // instead of assuming @Admin123.
   try {
-    await page.request.post('/api/auth/setup/password', {
+    const response = await page.request.post('/api/auth/setup/password', {
       data: { password: DEFAULT_PASSWORD },
       headers: { 'Content-Type': 'application/json' },
     });
-    console.log('clearAuth - password reset to default via API');
+    if (response.ok) {
+      console.log('clearAuth - password reset to default via API');
+    } else {
+      // Reset blocked (PASSWORD_RESET not set) — keep whatever password
+      // the test explicitly passes to loginAsAdmin()
+      console.log('clearAuth - password reset blocked (already configured), skipping');
+    }
   } catch (e) {
     console.log('clearAuth - password reset failed (may not be needed):', e);
   }
