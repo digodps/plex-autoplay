@@ -69,6 +69,9 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 }
 
+// Global exception handler - ensures JSON responses for API errors
+app.UseMiddleware<GlobalExceptionMiddleware>();
+
 // Security Headers middleware (first in pipeline)
 app.UseSecurityHeaders(policies =>
 {

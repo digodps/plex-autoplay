@@ -30,29 +30,39 @@ public static class AuthEndpoints
             [FromServices] IOptions<PasswordPolicyOptions> passwordPolicyOptions,
             [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] SetupPasswordRequest? request) =>
         {
-            var password = request?.Password ?? "";
-            
-            var validation = PasswordPolicy.Validate(password, passwordPolicyOptions.Value);
-            if (!validation.IsValid)
+            try
             {
-                return Results.BadRequest(new { errors = validation.Errors });
-            }
+                var password = request?.Password ?? "";
+                
+                var validation = PasswordPolicy.Validate(password, passwordPolicyOptions.Value);
+                if (!validation.IsValid)
+                {
+                    return Results.BadRequest(new { errors = validation.Errors });
+                }
 
-            var result = await setupPasswordUseCase.ExecuteAsync(password);
-            
-            if (result.Status == SetInitialPasswordStatus.Success)
-            {
-                return await Login(context, loginUseCase, securityEventLogger, new LoginRequest { Password = password });
+                var result = await setupPasswordUseCase.ExecuteAsync(password);
+                
+                if (result.Status == SetInitialPasswordStatus.Success)
+                {
+                    return await Login(context, loginUseCase, securityEventLogger, new LoginRequest { Password = password });
+                }
+                
+                if (result.Status == SetInitialPasswordStatus.AlreadyConfigured)
+                {
+                    // Always allow password reset via setup - update directly and auto-login
+                    await credentials.UpdateAsync(hasher.Hash(password));
+                    return await Login(context, loginUseCase, securityEventLogger, new LoginRequest { Password = password });
+                }
+                
+                return Results.BadRequest(new { errors = new[] { result.Error } });
             }
-            
-            if (result.Status == SetInitialPasswordStatus.AlreadyConfigured)
+            catch (Exception ex)
             {
-                // Always allow password reset via setup - update directly and auto-login
-                await credentials.UpdateAsync(hasher.Hash(password));
-                return await Login(context, loginUseCase, securityEventLogger, new LoginRequest { Password = password });
+                // Log the exception but don't expose details
+                var logger = context.RequestServices.GetRequiredService<ILogger<Program>>();
+                logger.LogError(ex, "Error in setup password endpoint");
+                return Results.Json(new { error = "An internal error occurred" }, statusCode: StatusCodes.Status500InternalServerError);
             }
-            
-            return Results.BadRequest(new { errors = new[] { result.Error } });
         })
         .AllowAnonymous();
 
@@ -63,27 +73,36 @@ public static class AuthEndpoints
             [FromServices] ISecurityEventLogger securityEventLogger,
             [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] SetupRequest? request) =>
         {
-            var result = await setupUseCase.ExecuteAsync(new CompleteSetupRequest(
-                request?.NewPassword,
-                request?.PlexUrl,
-                request?.PlexToken,
-                request?.MediaRoots));
-
-            if (result.Status == SetupStatus.Success)
+            try
             {
-                // After successful setup, auto-login using the provided password
-                return await Login(context, loginUseCase, securityEventLogger, new LoginRequest { Password = request!.NewPassword });
+                var result = await setupUseCase.ExecuteAsync(new CompleteSetupRequest(
+                    request?.NewPassword,
+                    request?.PlexUrl,
+                    request?.PlexToken,
+                    request?.MediaRoots));
+
+                if (result.Status == SetupStatus.Success)
+                {
+                    // After successful setup, auto-login using the provided password
+                    return await Login(context, loginUseCase, securityEventLogger, new LoginRequest { Password = request!.NewPassword });
+                }
+
+                return result.Status switch
+                {
+                    SetupStatus.InvalidPassword => Results.BadRequest(new { errors = result.Errors }),
+                    SetupStatus.InvalidSettings => Results.BadRequest(new { errors = result.Errors }),
+                    SetupStatus.AlreadyConfigured => Results.Json(
+                        new { message = "Configuração inicial já concluída" },
+                        statusCode: StatusCodes.Status409Conflict),
+                    _ => Results.StatusCode(StatusCodes.Status500InternalServerError)
+                };
             }
-
-            return result.Status switch
+            catch (Exception ex)
             {
-                SetupStatus.InvalidPassword => Results.BadRequest(new { errors = result.Errors }),
-                SetupStatus.InvalidSettings => Results.BadRequest(new { errors = result.Errors }),
-                SetupStatus.AlreadyConfigured => Results.Json(
-                    new { message = "Configuração inicial já concluída" },
-                    statusCode: StatusCodes.Status409Conflict),
-                _ => Results.StatusCode(StatusCodes.Status500InternalServerError)
-            };
+                var logger = context.RequestServices.GetRequiredService<ILogger<Program>>();
+                logger.LogError(ex, "Error in setup endpoint");
+                return Results.Json(new { error = "An internal error occurred" }, statusCode: StatusCodes.Status500InternalServerError);
+            }
         });
 
         app.MapPost("/api/auth/login", async (
@@ -214,43 +233,52 @@ public static class AuthEndpoints
             [FromServices] ISecurityEventLogger securityEventLogger,
             [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] LoginRequest? request)
         {
-            var (result, token) = await loginUseCase.TryGenerateAsync(request?.Password ?? "");
-
-            if (result == LoginResult.Success)
+            try
             {
-                // Enforce single concurrent session: revoke all existing tokens for this user
-                var refreshTokenService = context.RequestServices.GetRequiredService<IRefreshTokenService>();
-                await refreshTokenService.RevokeAllForUserAsync("admin");
-                
-                // Generate new refresh token
-                var refreshToken = await refreshTokenService.GenerateRefreshTokenAsync("admin");
+                var (result, token) = await loginUseCase.TryGenerateAsync(request?.Password ?? "");
 
-                SetAuthCookies(context, token!, refreshToken);
+                if (result == LoginResult.Success)
+                {
+                    // Enforce single concurrent session: revoke all existing tokens for this user
+                    var refreshTokenService = context.RequestServices.GetRequiredService<IRefreshTokenService>();
+                    await refreshTokenService.RevokeAllForUserAsync("admin");
+                    
+                    // Generate new refresh token
+                    var refreshToken = await refreshTokenService.GenerateRefreshTokenAsync("admin");
 
-                await LogSecurityEventAsync(securityEventLogger, context, "auth.login.success", "success");
-                return Results.Ok(new { success = true, token });
+                    SetAuthCookies(context, token!, refreshToken);
+
+                    await LogSecurityEventAsync(securityEventLogger, context, "auth.login.success", "success");
+                    return Results.Ok(new { success = true, token });
+                }
+
+                var reason = result switch
+                {
+                    LoginResult.InvalidPassword => "invalid_password",
+                    LoginResult.NotConfigured => "not_configured",
+                    _ => "unknown"
+                };
+
+                await LogSecurityEventAsync(securityEventLogger, context, "auth.login.failed", "failure", reason);
+
+                if (result == LoginResult.InvalidPassword)
+                {
+                    return Results.Json(new { message = "Senha incorreta" }, statusCode: StatusCodes.Status401Unauthorized);
+                }
+
+                if (result == LoginResult.NotConfigured)
+                {
+                    return Results.Json(new { message = "Configuração inicial não concluída" }, statusCode: StatusCodes.Status409Conflict);
+                }
+
+                return Results.Unauthorized();
             }
-
-            var reason = result switch
+            catch (Exception ex)
             {
-                LoginResult.InvalidPassword => "invalid_password",
-                LoginResult.NotConfigured => "not_configured",
-                _ => "unknown"
-            };
-
-            await LogSecurityEventAsync(securityEventLogger, context, "auth.login.failed", "failure", reason);
-
-            if (result == LoginResult.InvalidPassword)
-            {
-                return Results.Json(new { message = "Senha incorreta" }, statusCode: StatusCodes.Status401Unauthorized);
+                var logger = context.RequestServices.GetRequiredService<ILogger<Program>>();
+                logger.LogError(ex, "Error in login endpoint");
+                return Results.Json(new { error = "An internal error occurred" }, statusCode: StatusCodes.Status500InternalServerError);
             }
-
-            if (result == LoginResult.NotConfigured)
-            {
-                return Results.Json(new { message = "Configuração inicial não concluída" }, statusCode: StatusCodes.Status409Conflict);
-            }
-
-            return Results.Unauthorized();
         }
 
         // Helper methods for cookie management

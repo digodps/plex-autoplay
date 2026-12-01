@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { useApi, api } from '@/composables/useApi'
-import { useI18n } from 'vue-i18n'
+import { i18n } from '@/i18n'
 
 interface User {
   id: string
@@ -37,19 +37,30 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   async function checkAuth() {
-    console.log('[checkAuth] called, hasValidSession:', hasValidSession.value, 'token:', token.value ? 'present' : 'null')
     try {
       const response = await api.auth.me()
-      console.log('[checkAuth] api.auth.me response:', response.status, response.ok)
       if (response.ok) {
-        const data = await response.json()
-        user.value = { id: data.userId }
-        isSetupComplete.value = data.isConfigured
-        hasValidSession.value = true
-        return true
+        let responseText = ''
+        try {
+          responseText = await response.clone().text()
+        } catch {
+          // ignore
+        }
+        let data: unknown
+        try {
+          data = JSON.parse(responseText)
+        } catch (e) {
+          console.error('[checkAuth] Failed to parse response:', responseText, e)
+          throw e
+        }
+        if (data && typeof data === 'object' && 'userId' in data) {
+          user.value = { id: String(data.userId) }
+          isSetupComplete.value = Boolean('isConfigured' in data ? data.isConfigured : true)
+          hasValidSession.value = true
+          return true
+        }
       }
-    } catch (e) {
-      console.log('[checkAuth] error:', e)
+    } catch {
       // Not authenticated
     }
     // Clear token on auth failure
@@ -65,22 +76,38 @@ export const useAuthStore = defineStore('auth', () => {
     error.value = null
     try {
       const response = await api.auth.login(password)
+      let responseText = ''
+      try {
+        responseText = await response.clone().text()
+      } catch {
+        // ignore
+      }
       if (!response.ok) {
         let msg = 'Credenciais inválidas'
         try {
-          const err = await response.json()
+          const err = JSON.parse(responseText)
           msg = err.message || msg
         } catch {
-          // empty body on 401
+          // empty body on 401 or non-JSON
+          console.error('[login] Non-JSON error response:', response.status, responseText)
         }
         throw new Error(msg)
       }
-      const data = await response.json()
-      setToken(data.token)
-      user.value = { id: 'admin' } // Single admin user
-      isSetupComplete.value = true
-      hasValidSession.value = true
-      return true
+      let data: unknown
+      try {
+        data = JSON.parse(responseText)
+      } catch (e) {
+        console.error('[login] Failed to parse success response:', responseText, e)
+        throw new Error('Login failed')
+      }
+      if (data && typeof data === 'object' && 'token' in data && typeof data.token === 'string') {
+        setToken(data.token)
+        user.value = { id: 'admin' }
+        isSetupComplete.value = true
+        hasValidSession.value = true
+        return true
+      }
+      throw new Error('Login failed: invalid response format')
     } catch (e: unknown) {
       error.value = e instanceof Error ? e.message : 'Login failed'
       return false
@@ -92,24 +119,37 @@ export const useAuthStore = defineStore('auth', () => {
   async function setupPassword(password: string) {
     loading.value = true
     error.value = null
-    const { t } = useI18n()
+    const t = i18n.global.t
     try {
       const response = await api.auth.setupPassword(password)
+      let responseText = ''
+      try {
+        responseText = await response.clone().text()
+      } catch {
+        // ignore
+      }
       if (!response.ok) {
         let msg = t('auth.setupFailed')
         try {
-          const err = await response.json()
+          const err = JSON.parse(responseText)
           const errorCode = err.errors?.[0] || err.message
           if (errorCode) {
             msg = t(`auth.${errorCode}`)
           }
         } catch {
-          // empty body
+          // Non-JSON error response - log for debugging
+          console.error('[setupPassword] Non-JSON error response:', response.status, responseText)
         }
         throw new Error(msg)
       }
-      const result = await response.json()
-      if (result?.token) {
+      let result: unknown
+      try {
+        result = JSON.parse(responseText)
+      } catch (e) {
+        console.error('[setupPassword] Failed to parse success response:', responseText, e)
+        throw new Error(t('auth.setupFailed'))
+      }
+      if (result && typeof result === 'object' && 'token' in result && typeof result.token === 'string') {
         setToken(result.token)
         user.value = { id: 'admin' }
         hasValidSession.value = true
@@ -157,13 +197,28 @@ export const useAuthStore = defineStore('auth', () => {
   async function changePassword(currentPassword: string, newPassword: string) {
     loading.value = true
     error.value = null
-    const { t } = useI18n()
+    const t = i18n.global.t
     try {
       const response = await api.auth.changePassword(currentPassword, newPassword)
+      let responseText = ''
+      try {
+        responseText = await response.clone().text()
+      } catch {
+        // ignore
+      }
       if (!response.ok) {
-        const err = await response.json()
-        const errorCodes = err.errors || []
-        let msg = errorCodes.length > 0 ? t(`auth.${errorCodes[0]}`) : t('auth.changePasswordFailed')
+        let msg = t('auth.changePasswordFailed')
+        try {
+          const err = JSON.parse(responseText)
+          const errorCodes = err.errors || []
+          if (errorCodes.length > 0) {
+            msg = t(`auth.${errorCodes[0]}`)
+          } else if (err.message) {
+            msg = err.message
+          }
+        } catch {
+          console.error('[changePassword] Non-JSON error response:', response.status, responseText)
+        }
         throw new Error(msg)
       }
       return true
@@ -179,12 +234,26 @@ export const useAuthStore = defineStore('auth', () => {
     try {
       const response = await api.auth.setupStatus()
       if (response.ok) {
-        const data = await response.json()
-        isSetupComplete.value = !data.setupRequired
-        return data.setupRequired
+        let responseText = ''
+        try {
+          responseText = await response.clone().text()
+        } catch {
+          // ignore
+        }
+        let data: unknown
+        try {
+          data = JSON.parse(responseText)
+        } catch (e) {
+          console.error('[checkSetupStatus] Failed to parse response:', responseText, e)
+          return false
+        }
+        if (data && typeof data === 'object' && 'setupRequired' in data) {
+          isSetupComplete.value = !Boolean(data.setupRequired)
+          return Boolean(data.setupRequired)
+        }
       }
-    } catch {
-      // Ignore
+    } catch (e) {
+      console.error('[checkSetupStatus] Error:', e)
     }
     return false
   }
