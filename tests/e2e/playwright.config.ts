@@ -2,7 +2,7 @@ import { defineConfig, devices } from '@playwright/test';
 
 export default defineConfig({
   testDir: './tests',
-  fullyParallel: true,
+  fullyParallel: false,
   forbidOnly: !!process.env.CI,
   retries: 0,
   workers: 1,
@@ -12,7 +12,6 @@ export default defineConfig({
     baseURL: 'http://localhost:8080',
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
-    storageState: 'storageState.json',
   },
   projects: [
     {
@@ -24,7 +23,7 @@ export default defineConfig({
       name: 'chromium',
       testMatch: /.*\.spec\.ts/,
       testIgnore: /auth\.spec\.ts/,
-      use: { ...devices['Desktop Chrome'], storageState: 'storageState.json' },
+      use: { ...devices['Desktop Chrome'], storageState: { cookies: [], origins: [] } },
     },
   ],
 });

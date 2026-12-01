@@ -39,6 +39,17 @@ export async function getStorageState(page: Page): Promise<string> {
 }
 
 export async function clearAuth(page: Page) {
+  // Reset password to known value via API (backend supports reset on AlreadyConfigured)
+  try {
+    await page.request.post('/api/auth/setup/password', {
+      data: { password: DEFAULT_PASSWORD },
+      headers: { 'Content-Type': 'application/json' },
+    });
+    console.log('clearAuth - password reset to default via API');
+  } catch (e) {
+    console.log('clearAuth - password reset failed (may not be needed):', e);
+  }
+
   // Clear all cookies
   await page.context().clearCookies();
   console.log('clearAuth - cookies cleared');
