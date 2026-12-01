@@ -41,6 +41,8 @@ const markersCache = ref<Record<string, Marker[]>>({})
 const newStartMs = reactive<Record<string, string>>({})
 const newEndMs = reactive<Record<string, string>>({})
 
+const editingEpisode = ref<string | null>(null)
+
 const { formatInput, parseToMs, handleInput, handleKeydown, handlePaste } = useTimeMask()
 
 async function loadEpisodes() {
@@ -201,153 +203,374 @@ watch(() => seriesKey.value, () => {
     </div>
 
     <div v-else class="space-y-2.5">
-      <Card
+      <div
         v-for="ep in episodes"
         :key="ep.rating_key"
-        :padded="false"
-        class="overflow-hidden"
+        class="episode-card"
+        :class="{ 'episode-card-active': editingEpisode === ep.rating_key }"
         data-testid="episode-row"
       >
-        <div class="p-3 sm:p-4">
-          <div class="flex gap-3 sm:gap-4">
-            <!-- Episode Image -->
-            <div class="relative aspect-video w-20 sm:w-24 flex-shrink-0 rounded-lg overflow-hidden bg-[var(--color-bg-tertiary)]">
-              <img
-                v-if="ep.thumb"
-                :src="ep.thumb"
-                :alt="ep.title"
-                class="w-full h-full object-cover"
-                loading="lazy"
-              />
-              <div v-else class="w-full h-full flex items-center justify-center">
-                <Icon name="Film" :size="20" class="text-text-muted" />
-              </div>
+        <!-- Episode image background -->
+        <div
+          class="episode-card-image"
+          :style="ep.thumb ? { backgroundImage: `url(${ep.thumb})` } : {}"
+        >
+          <div v-if="!ep.thumb" class="episode-card-image-placeholder">
+            <Icon name="Film" :size="32" class="text-text-muted" />
+          </div>
+        </div>
+
+        <!-- Gray overlay -->
+        <div class="episode-card-overlay" />
+
+        <!-- Card content -->
+        <div class="episode-card-content">
+          <!-- Episode info header -->
+          <div class="episode-card-header">
+            <div class="episode-card-meta">
+              <h4 class="episode-card-title">{{ ep.title }}</h4>
+              <p class="episode-card-subtitle">
+                S{{ ep.season?.toString().padStart(2, '0') }}E{{ ep.episode?.toString().padStart(2, '0') }}
+                <span v-if="ep.duration_seconds">{{ `· ${(ep.duration_seconds / 60).toFixed(0)} min` }}</span>
+                <span v-if="ep.watched"> · Assistido</span>
+              </p>
             </div>
+          </div>
 
-            <!-- Episode Info + Markers -->
-            <div class="flex-1 min-w-0 space-y-2.5">
-              <div class="flex items-center gap-2 sm:gap-3">
-                <div class="min-w-0 flex-1">
-                  <h4 class="font-medium text-text-primary truncate text-sm sm:text-base">
-                    S{{ ep.season?.toString().padStart(2, '0') }}E{{ ep.episode?.toString().padStart(2, '0') }} - {{ ep.title }}
-                  </h4>
-                  <p class="text-xs text-text-secondary truncate">
-                    {{ ep.duration_seconds ? (ep.duration_seconds / 60).toFixed(0) + ' min' : '' }}
-                    {{ ep.watched ? ' • Assistido' : '' }}
-                    {{ ep.watch_progress > 0 && ep.watch_progress < 100 ? ' • ' + ep.watch_progress + '%' : '' }}
-                  </p>
-                </div>
+          <!-- Marker controls -->
+          <div class="episode-card-markers">
+            <div
+              v-for="kind in ['intro', 'credits']"
+              :key="kind"
+              class="episode-marker"
+            >
+              <div class="episode-marker-header">
+                <Icon
+                  :name="kind === 'intro' ? 'SkipForward' : 'SkipBack'"
+                  :size="14"
+                  :class="kind === 'intro' ? 'text-info' : 'text-warning'"
+                />
+                <span class="episode-marker-label">{{ t(`series.marker.${kind}`) }}</span>
+                <span class="episode-marker-status">
+                  {{ getMarker(ep.rating_key, kind) ? t('series.marker.existing') : t('series.marker.new') }}
+                </span>
               </div>
 
-              <!-- Markers stacked vertically -->
-              <div class="space-y-2">
-                <div
-                  v-for="kind in ['intro', 'credits']"
-                  :key="kind"
-                  class="rounded-lg bg-[var(--color-bg-tertiary)] p-2.5 sm:p-3"
+              <div class="episode-marker-inputs">
+                <input
+                  type="text"
+                  :placeholder="t('series.marker.startPlaceholder')"
+                  class="episode-marker-input"
+                  v-if="getMarker(ep.rating_key, kind)"
+                  :value="formatMs(getMarker(ep.rating_key, kind)!.startMs)"
+                  @blur="saveMarker(ep, kind)"
+                  @input="handleInput"
+                  @keydown="handleKeydown"
+                  @paste="handlePaste"
+                  :aria-label="t('series.marker.startLabel')"
+                  :data-testid="`marker-start-${kind}`"
+                />
+                <input
+                  v-else
+                  type="text"
+                  :placeholder="t('series.marker.startPlaceholder')"
+                  class="episode-marker-input"
+                  v-model="newStartMs[ep.rating_key + '-' + kind]"
+                  @input="handleInput"
+                  @keydown="handleKeydown"
+                  @paste="handlePaste"
+                  :aria-label="t('series.marker.startLabel')"
+                  :data-testid="`marker-start-new-${kind}`"
+                />
+
+                <span class="episode-marker-arrow">→</span>
+
+                <input
+                  type="text"
+                  :placeholder="t('series.marker.endPlaceholder')"
+                  class="episode-marker-input"
+                  v-if="getMarker(ep.rating_key, kind)"
+                  :value="formatMs(getMarker(ep.rating_key, kind)!.endMs)"
+                  @blur="saveMarker(ep, kind)"
+                  @input="handleInput"
+                  @keydown="handleKeydown"
+                  @paste="handlePaste"
+                  :aria-label="t('series.marker.endLabel')"
+                  :data-testid="`marker-end-${kind}`"
+                />
+                <input
+                  v-else
+                  type="text"
+                  :placeholder="t('series.marker.endPlaceholder')"
+                  class="episode-marker-input"
+                  v-model="newEndMs[ep.rating_key + '-' + kind]"
+                  @input="handleInput"
+                  @keydown="handleKeydown"
+                  @paste="handlePaste"
+                  :aria-label="t('series.marker.endLabel')"
+                  :data-testid="`marker-end-new-${kind}`"
+                />
+              </div>
+
+              <div class="episode-marker-actions">
+                <button
+                  v-if="getMarker(ep.rating_key, kind)"
+                  class="episode-marker-btn episode-marker-btn-delete"
+                  @click="deleteMarker(ep, kind)"
+                  :disabled="saving[ep.rating_key + '-' + kind]"
+                  :aria-label="t('series.marker.delete')"
+                  :data-testid="`marker-delete-${kind}`"
                 >
-                  <div class="flex items-center gap-2 mb-2">
-                    <Icon
-                      :name="kind === 'intro' ? 'SkipForward' : 'SkipBack'"
-                      :size="16"
-                      :class="kind === 'intro' ? 'text-info' : 'text-warning'"
-                      class="flex-shrink-0 w-4"
-                    />
-                    <span class="text-xs font-medium capitalize text-text-secondary flex-1">{{ t(`series.marker.${kind}`) }}</span>
-                    <span class="text-xs px-1.5 py-0.5 rounded-full bg-[var(--color-bg-primary)] text-text-muted">
-                      {{ getMarker(ep.rating_key, kind) ? t('series.marker.existing') : t('series.marker.new') }}
-                    </span>
-                  </div>
-
-                  <!-- Time inputs - horizontal on larger screens, stacked on mobile -->
-                  <div class="flex flex-col sm:flex-row gap-2">
-                    <div class="flex-1 min-w-0">
-                      <input
-                        type="text"
-                        :placeholder="t('series.marker.startPlaceholder')"
-                        class="input marker-input text-center text-sm"
-                        v-if="getMarker(ep.rating_key, kind)"
-                        :value="formatMs(getMarker(ep.rating_key, kind)!.startMs)"
-                        @blur="saveMarker(ep, kind)"
-                        @input="handleInput"
-                        @keydown="handleKeydown"
-                        @paste="handlePaste"
-                        :aria-label="t('series.marker.startLabel')"
-                        :data-testid="`marker-start-${kind}`"
-                      />
-                      <input
-                        v-else
-                        type="text"
-                        :placeholder="t('series.marker.startPlaceholder')"
-                        class="input marker-input text-center text-sm"
-                        v-model="newStartMs[ep.rating_key + '-' + kind]"
-                        @input="handleInput"
-                        @keydown="handleKeydown"
-                        @paste="handlePaste"
-                        :aria-label="t('series.marker.startLabel')"
-                        :data-testid="`marker-start-new-${kind}`"
-                      />
-                    </div>
-                    <div class="flex-1 min-w-0">
-                      <input
-                        type="text"
-                        :placeholder="t('series.marker.endPlaceholder')"
-                        class="input marker-input text-center text-sm"
-                        v-if="getMarker(ep.rating_key, kind)"
-                        :value="formatMs(getMarker(ep.rating_key, kind)!.endMs)"
-                        @blur="saveMarker(ep, kind)"
-                        @input="handleInput"
-                        @keydown="handleKeydown"
-                        @paste="handlePaste"
-                        :aria-label="t('series.marker.endLabel')"
-                        :data-testid="`marker-end-${kind}`"
-                      />
-                      <input
-                        v-else
-                        type="text"
-                        :placeholder="t('series.marker.endPlaceholder')"
-                        class="input marker-input text-center text-sm"
-                        v-model="newEndMs[ep.rating_key + '-' + kind]"
-                        @input="handleInput"
-                        @keydown="handleKeydown"
-                        @paste="handlePaste"
-                        :aria-label="t('series.marker.endLabel')"
-                        :data-testid="`marker-end-new-${kind}`"
-                      />
-                    </div>
-                  </div>
-
-                  <!-- Action buttons -->
-                  <div class="flex items-center justify-end gap-1.5 mt-2 pt-2 border-t border-[var(--color-border)]">
-                    <button
-                      v-if="getMarker(ep.rating_key, kind)"
-                      class="btn btn-ghost btn-sm p-1.5 text-error hover:text-error hover:bg-[var(--color-error)/0.1]"
-                      @click="deleteMarker(ep, kind)"
-                      :disabled="saving[ep.rating_key + '-' + kind]"
-                      :aria-label="t('series.marker.delete')"
-                      :data-testid="`marker-delete-${kind}`"
-                    >
-                      <Icon name="Trash2" :size="14" />
-                    </button>
-                    <button
-                      v-else
-                      class="btn btn-primary btn-sm px-3 py-1.5 gap-1.5"
-                      @click="saveMarker(ep, kind)"
-                      :disabled="saving[ep.rating_key + '-' + kind] || !newStartMs[ep.rating_key + '-' + kind] || !newEndMs[ep.rating_key + '-' + kind]"
-                      :aria-label="t('series.marker.save')"
-                      :data-testid="`marker-save-${kind}`"
-                    >
-                      <span v-if="saving[ep.rating_key + '-' + kind]" class="loading-spinner" :style="{ width: '14px', height: '14px', borderWidth: '2px' }" />
-                      <Icon v-else name="Check" :size="14" />
-                      <span class="hidden sm:inline">{{ t('series.marker.saveBtn') }}</span>
-                    </button>
-                  </div>
-                </div>
+                  <Icon name="Trash2" :size="12" />
+                </button>
+                <button
+                  v-else
+                  class="episode-marker-btn episode-marker-btn-save"
+                  @click="saveMarker(ep, kind)"
+                  :disabled="saving[ep.rating_key + '-' + kind] || !newStartMs[ep.rating_key + '-' + kind] || !newEndMs[ep.rating_key + '-' + kind]"
+                  :aria-label="t('series.marker.save')"
+                  :data-testid="`marker-save-${kind}`"
+                >
+                  <span v-if="saving[ep.rating_key + '-' + kind]" class="loading-spinner" :style="{ width: '10px', height: '10px', borderWidth: '2px' }" />
+                  <Icon v-else name="Check" :size="12" />
+                </button>
               </div>
             </div>
           </div>
         </div>
-      </Card>
+      </div>
     </div>
   </div>
 </template>
+
+<style scoped>
+/* Card container */
+.episode-card {
+  position: relative;
+  border-radius: var(--radius-card);
+  overflow: hidden;
+  background: var(--color-bg-tertiary);
+  transition: all 0.2s ease;
+  border: 1px solid var(--color-border);
+}
+
+.episode-card:hover {
+  border-color: var(--border-normal);
+}
+
+.episode-card-active {
+  border-color: var(--info);
+  box-shadow: 0 0 0 1px var(--info);
+}
+
+/* Background image */
+.episode-card-image {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+.episode-card-image-placeholder {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-bg-tertiary);
+}
+
+/* Gray overlay */
+.episode-card-overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    135deg,
+    rgba(45, 45, 45, 0.88) 0%,
+    rgba(35, 35, 35, 0.85) 50%,
+    rgba(50, 50, 50, 0.80) 100%
+  );
+}
+
+/* Content layer */
+.episode-card-content {
+  position: relative;
+  z-index: 1;
+  padding: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+/* Header */
+.episode-card-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.episode-card-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.episode-card-title {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  margin: 0;
+  line-height: 1.3;
+}
+
+.episode-card-subtitle {
+  font-size: 0.75rem;
+  color: var(--color-text-secondary);
+  margin-top: 0.125rem;
+}
+
+/* Markers section */
+.episode-card-markers {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.episode-marker {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.episode-marker-header {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding-top: 2px;
+  min-width: 90px;
+}
+
+.episode-marker-label {
+  font-size: 0.6875rem;
+  font-weight: 500;
+  color: var(--color-text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.episode-marker-status {
+  font-size: 0.625rem;
+  padding: 0.125rem 0.375rem;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--color-text-muted);
+}
+
+/* Inputs */
+.episode-marker-inputs {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex: 1;
+}
+
+.episode-marker-input {
+  flex: 1;
+  min-width: 0;
+  max-width: 100px;
+  padding: 0.4rem 0.5rem;
+  border-radius: 6px;
+  border: 1px solid var(--border-faint);
+  background: rgba(0, 0, 0, 0.35);
+  color: var(--color-text-primary);
+  font-size: 0.8125rem;
+  text-align: center;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  transition: all 0.15s ease;
+  outline: none;
+  backdrop-filter: blur(4px);
+}
+
+.episode-marker-input:focus {
+  border-color: var(--info);
+  background: rgba(0, 0, 0, 0.45);
+  box-shadow: 0 0 0 2px var(--info-soft);
+}
+
+.episode-marker-input::placeholder {
+  color: var(--color-text-muted);
+}
+
+.episode-marker-arrow {
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+  font-weight: 300;
+  user-select: none;
+}
+
+/* Action buttons */
+.episode-marker-actions {
+  display: flex;
+  align-items: flex-start;
+  padding-top: 2px;
+}
+
+.episode-marker-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  border: none;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  backdrop-filter: blur(4px);
+}
+
+.episode-marker-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.episode-marker-btn-save {
+  background: var(--info-soft);
+  color: var(--info-text);
+}
+
+.episode-marker-btn-save:not(:disabled):hover {
+  background: rgba(59, 130, 246, 0.3);
+  color: var(--info);
+}
+
+.episode-marker-btn-delete {
+  background: var(--danger-soft);
+  color: var(--danger-text);
+}
+
+.episode-marker-btn-delete:not(:disabled):hover {
+  background: rgba(239, 68, 68, 0.25);
+  color: var(--danger);
+}
+
+/* Responsive */
+@media (max-width: 640px) {
+  .episode-card-content {
+    padding: 1rem;
+    gap: 0.75rem;
+  }
+
+  .episode-marker {
+    flex-wrap: wrap;
+  }
+
+  .episode-marker-header {
+    min-width: 80px;
+  }
+
+  .episode-marker-input {
+    max-width: 80px;
+  }
+}
+</style>
