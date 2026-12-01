@@ -49,13 +49,10 @@ public class JwtAuthenticationMiddleware
             return;
         }
 
-        // Allow image proxy requests (public content)
-        if (path.StartsWith("/api/images/"))
-        {
-            await _next(context);
-            return;
-        }
-
+        // /api/images/* (proxy de posters) exige sessão: sem isso, qualquer
+        // um na rede faria o app buscar caminhos arbitrários no Plex com o
+        // token do app (rota antes era pública).
+        //
         // Allow GET /api/theme for initial load (no auth required)
         if (path == "/api/theme" && context.Request.Method == "GET")
         {
