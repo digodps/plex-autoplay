@@ -64,16 +64,16 @@ public class LibraryScanUseCase
         var episodeList = seeds.ToList();
         Log("info", $"[ESCANEAMENTO] {episodeList.Count} episódios para processar (paralelismo: {_maxParallelism})", jobId, scanJobLogs);
 
-        // Pre-filter: check which episodes already have both markers
+        // Pre-filter: check which episodes already have any marker - skip detection to avoid re-running ffmpeg
         var toProcess = new List<EpisodeSeed>();
         foreach (var seed in episodeList)
         {
             var hasIntro = await _markerRepository.ExistsAsync(seed.RatingKey, "intro");
             var hasCredits = await _markerRepository.ExistsAsync(seed.RatingKey, "credits");
-            if (hasIntro && hasCredits)
+            if (hasIntro || hasCredits)
             {
                 skipped++;
-                Log("info", $"[EP {seed.RatingKey}] ⏭ PULADO (já tem intro e credits): S{seed.SeasonNumber:D2}E{seed.EpisodeNumber:D2} \"{seed.Title}\"", jobId, scanJobLogs);
+                Log("info", $"[EP {seed.RatingKey}] ⏭ PULADO (já tem marcador): S{seed.SeasonNumber:D2}E{seed.EpisodeNumber:D2} \"{seed.Title}\"", jobId, scanJobLogs);
             }
             else
             {
@@ -87,7 +87,7 @@ public class LibraryScanUseCase
             return new ScanSummary(0, skipped, 0);
         }
 
-        Log("info", $"[ESCANEAMENTO] {toProcess.Count} episódios precisam de detecção, {skipped} já completos", jobId, scanJobLogs);
+        Log("info", $"[ESCANEAMENTO] {toProcess.Count} episódios precisam de detecção, {skipped} já têm marcador", jobId, scanJobLogs);
 
         // Process in parallel with limited concurrency
         var options = new ParallelOptions { MaxDegreeOfParallelism = _maxParallelism };

@@ -28,7 +28,7 @@ LABEL org.opencontainers.image.revision=$GIT_COMMIT
 RUN groupadd -r appgroup && useradd -r -g appgroup -u 1001 -m -d /home/appuser appuser
 
 # Install runtime dependencies
-RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends curl ffmpeg && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 COPY --from=dotnet /app/publish .

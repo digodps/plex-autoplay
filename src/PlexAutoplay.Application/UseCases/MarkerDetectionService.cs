@@ -52,11 +52,11 @@ public sealed class MarkerDetectionService : IMarkerDetectionService
                 UpdatedAt = DateTime.UtcNow
             });
 
-            // Check if already has both markers
+            // Check if already has any marker - skip detection to avoid re-running ffmpeg
             var hasIntro = await _markerRepository.ExistsAsync(ratingKey, "intro");
             var hasCredits = await _markerRepository.ExistsAsync(ratingKey, "credits");
 
-            if (hasIntro && hasCredits)
+            if (hasIntro || hasCredits)
             {
                 return MarkerDetectionResult.Skipped("already has markers", "");
             }
