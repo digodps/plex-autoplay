@@ -34,34 +34,17 @@ async function handleSubmit() {
   error.value = ''
 
   try {
-    const response = await useApi().post('/api/auth/login', { password: password.value })
-    if (!response.ok) {
-      if (response.status === 409) {
-        await router.push({ name: 'setup' })
-        return
-      }
-      if (response.status === 401) {
-        const err = await response.json()
-        error.value = err.message || t('auth.invalidCredentials')
-        return
-      }
-      error.value = t('auth.invalidCredentials')
-      return
+    const success = await authStore.login(password.value)
+    if (!success) {
+      return // authStore.login already sets error.value
     }
-    
-    const data = await response.json()
-    authStore.setToken(data.token)
-    authStore.setUser({ id: 'admin' })
-    authStore.setSetupComplete(true)
-    authStore.setHasValidSession(true)
-
+    // On success, redirect
     await new Promise(resolve => setTimeout(resolve, 500))
-    
     const redirect = authStore.consumeRedirectPath()
     await router.push(redirect || '/')
   } catch (e) {
     console.error('[LoginView] login error:', e)
-    error.value = t('auth.invalidCredentials')
+    error.value = error.value || t('auth.invalidCredentials')
   } finally {
     loading.value = false
   }

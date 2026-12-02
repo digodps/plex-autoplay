@@ -216,7 +216,7 @@ export const useAuthStore = defineStore('auth', () => {
           if (errorCodes.length > 0) {
             msg = t(`auth.${errorCodes[0]}`)
           } else if (err.message) {
-            msg = err.message
+            msg = t(`auth.${err.message}`)
           }
         } catch {
           console.error('[changePassword] Non-JSON error response:', response.status, responseText)
