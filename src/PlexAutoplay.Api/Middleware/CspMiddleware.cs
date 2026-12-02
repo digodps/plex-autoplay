@@ -17,6 +17,14 @@ public class CspMiddleware
     private readonly CspOptions _options;
     private const string NonceKey = "CspNonce";
 
+    // Paths that use server-sent events (streaming).
+    // For these paths, skip body buffering — the response body must be written
+    // directly to the real Response.Body so FlushAsync actually sends data to the client.
+    private static readonly string[] StreamingPaths = [
+        "/api/sync/trace/",
+        "/api/logs/stream",
+    ];
+
     public CspMiddleware(RequestDelegate next, IOptions<CspOptions> options)
     {
         _next = next;
@@ -38,6 +46,17 @@ public class CspMiddleware
         // Set the appropriate header based on environment
         var headerName = _options.ReportOnly ? "Content-Security-Policy-Report-Only" : "Content-Security-Policy";
         context.Response.Headers[headerName] = cspHeader;
+
+        // Detect streaming paths and skip body buffering entirely —
+        // buffering breaks SSE because the response never completes.
+        var path = context.Request.Path.Value?.ToLowerInvariant() ?? "";
+        var isStreaming = StreamingPaths.Any(p => path.StartsWith(p, StringComparison.OrdinalIgnoreCase));
+
+        if (isStreaming)
+        {
+            await _next(context);
+            return;
+        }
 
         // Inject CSP nonce into any HTML response (including SPA fallback routes like /login)
         await InjectCspNonceIntoSpa(context, nonce);
