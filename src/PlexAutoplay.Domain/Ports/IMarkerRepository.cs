@@ -14,4 +14,8 @@ public interface IMarkerRepository
     Task DeleteByEpisodeRatingKeyAsync(string episodeRatingKey);
     Task<bool> ExistsAsync(string ratingKey, string kind);
     Task<int> GetCountAsync();
+    /// <summary>
+    /// Busca todos os RatingKeys que possuem pelo menos um marcador (uma única query).
+    /// </summary>
+    Task<ISet<string>> GetRatingKeysWithMarkersAsync();
 }

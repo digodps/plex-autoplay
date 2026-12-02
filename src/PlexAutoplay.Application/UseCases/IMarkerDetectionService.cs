@@ -12,9 +12,18 @@ public interface IMarkerDetectionService
     /// <summary>
     /// Detecta marcadores para um episódio e retorna resultado estruturado.
     /// </summary>
+    /// <param name="seed">Dados do episódio.</param>
+    /// <param name="mediaRoots">Roots de mídia.</param>
+    /// <param name="knownMarkers">
+    /// Conjunto pré-computado de RatingKeys que já possuem marcadores.
+    /// Quando fornecido, evita queries individuais ao repositório.
+    /// </param>
+    /// <param name="origin">Origem do marcador.</param>
+    /// <param name="ct">Token de cancelamento.</param>
     Task<MarkerDetectionResult> DetectAsync(
         EpisodeSeed seed,
         IReadOnlyList<string> mediaRoots,
+        ISet<string>? knownMarkers = null,
         string? origin = null,
         CancellationToken ct = default);
 }

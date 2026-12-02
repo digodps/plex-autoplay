@@ -33,6 +33,7 @@ public sealed class MarkerDetectionService : IMarkerDetectionService
     public async Task<MarkerDetectionResult> DetectAsync(
         EpisodeSeed seed,
         IReadOnlyList<string> mediaRoots,
+        ISet<string>? knownMarkers = null,
         string? origin = null,
         CancellationToken ct = default)
     {
@@ -52,7 +53,13 @@ public sealed class MarkerDetectionService : IMarkerDetectionService
                 UpdatedAt = DateTime.UtcNow
             });
 
-            // Check if already has any marker - skip detection to avoid re-running ffmpeg
+            // Fast path: skip detection if we already know this episode has markers
+            if (knownMarkers?.Contains(ratingKey) == true)
+            {
+                return MarkerDetectionResult.Skipped("already has markers", "");
+            }
+
+            // Fallback: check individual marker existence (for unknown episodes)
             var hasIntro = await _markerRepository.ExistsAsync(ratingKey, "intro");
             var hasCredits = await _markerRepository.ExistsAsync(ratingKey, "credits");
 
@@ -132,7 +139,7 @@ public sealed class MarkerDetectionService : IMarkerDetectionService
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "[EP {RatingKey}] ✗ ERRO: {EpisodeId}", ratingKey, episodeId);
+            _logger.LogError(ex, "[EP {RatingKey}] ✗ ERRO DETECÇÃO: {EpisodeId} | {Error}", ratingKey, episodeId, ex.Message);
             return MarkerDetectionResult.Failed(ex.Message, seed.FilePath);
         }
     }

@@ -70,6 +70,10 @@ public sealed class UnifiedSyncUseCase
                 await _scanJobs.UpdateAsync(job);
             }
 
+            // Otimização: busca todos os RatingKeys com marcadores de uma vez (single query)
+            var markersWithExistingMarkers = await _markerRepo.GetRatingKeysWithMarkersAsync();
+            Log(jobId, "info", $"[CACHE] {markersWithExistingMarkers.Count} episódios já possuem marcadores na base");
+
             var librariesResult = await _plexClient.GetLibrariesAsync();
             if (librariesResult.Failed)
             {
@@ -218,7 +222,8 @@ public sealed class UnifiedSyncUseCase
                             plexEp.Title,
                             plexEp.FilePath);
 
-                        var detectionResult = await _markerDetection.DetectAsync(seed, settings.MediaRoots, "detected", ct);
+                        // Passa o conjunto pré-computado para evitar N queries individuais ao DB
+                        var detectionResult = await _markerDetection.DetectAsync(seed, settings.MediaRoots, markersWithExistingMarkers, "detected", ct);
 
                         if (detectionResult.Success)
                         {

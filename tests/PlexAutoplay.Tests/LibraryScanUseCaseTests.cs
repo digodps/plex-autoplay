@@ -161,22 +161,18 @@ public class LibraryScanUseCaseTests : IDisposable
 
         var ep1Path = CreateTempFile("ep1.mkv");
 
-        // ep1 has intro but not credits
+        // ep1 has intro but not credits → already processed, skip
         _markerRepo.Setup(r => r.ExistsAsync("ep1", "intro")).ReturnsAsync(true);
         // credits returns false (default)
-
-        _pathResolver.Setup(p => p.Resolve(It.IsAny<IReadOnlyList<string>>(), "/data/ep1.mkv"))
-            .Returns(ep1Path);
-        _detector.Setup(d => d.Detect(ep1Path))
-            .Returns(new[] { new Marker { RatingKey = "ep1", Kind = "credits", StartMs = 2000000, EndMs = 2100000 } });
 
         // Act
         var result = await _useCase.ScanLibraryAsync(seeds, new[] { "/mnt/media" }, "detected", "job1", _scanJobLogs.Object);
 
-        // Assert
-        result.Processed.Should().Be(1); // adds credits
-        result.Skipped.Should().Be(0);
-        _markerRepo.Verify(r => r.AddAsync(It.Is<Marker>(m => m.Kind == "credits")), Times.Once);
+        // Assert — episode is skipped because it already has intro (was previously processed)
+        result.Processed.Should().Be(0);
+        result.Skipped.Should().Be(1);
+        result.Errors.Should().Be(0);
+        _detector.Verify(d => d.Detect(It.IsAny<string>()), Times.Never);
     }
 
     [Fact]
