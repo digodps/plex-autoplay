@@ -202,7 +202,7 @@ watch(() => seriesKey.value, () => {
       <h3 class="text-base font-medium text-text-primary">{{ t('series.noEpisodes') }}</h3>
     </div>
 
-    <div v-else class="space-y-2.5">
+    <div v-else class="episode-grid">
       <div
         v-for="ep in episodes"
         :key="ep.rating_key"
@@ -397,17 +397,17 @@ watch(() => seriesKey.value, () => {
 .episode-card-content {
   position: relative;
   z-index: 1;
-  padding: 1.25rem;
+  padding: 0.75rem;
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 0.5rem;
 }
 
 /* Header */
 .episode-card-header {
   display: flex;
   align-items: flex-start;
-  gap: 0.75rem;
+  gap: 0.5rem;
 }
 
 .episode-card-meta {
@@ -416,7 +416,7 @@ watch(() => seriesKey.value, () => {
 }
 
 .episode-card-title {
-  font-size: 1rem;
+  font-size: 0.9rem;
   font-weight: 600;
   color: var(--color-text-primary);
   margin: 0;
@@ -424,34 +424,52 @@ watch(() => seriesKey.value, () => {
 }
 
 .episode-card-subtitle {
-  font-size: 0.75rem;
+  font-size: 0.7rem;
   color: var(--color-text-secondary);
   margin-top: 0.125rem;
+}
+
+/* Episode grid */
+.episode-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.625rem;
+}
+
+@media (min-width: 640px) {
+  .episode-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (min-width: 1024px) {
+  .episode-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
 }
 
 /* Markers section */
 .episode-card-markers {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: 0.375rem;
 }
 
 .episode-marker {
   display: flex;
-  align-items: flex-start;
-  gap: 0.5rem;
+  flex-direction: column;
+  gap: 0.25rem;
 }
 
 .episode-marker-header {
   display: flex;
   align-items: center;
   gap: 0.375rem;
-  padding-top: 2px;
-  min-width: 90px;
+  min-width: 0;
 }
 
 .episode-marker-label {
-  font-size: 0.6875rem;
+  font-size: 0.625rem;
   font-weight: 500;
   color: var(--color-text-secondary);
   text-transform: uppercase;
@@ -459,9 +477,9 @@ watch(() => seriesKey.value, () => {
 }
 
 .episode-marker-status {
-  font-size: 0.625rem;
-  padding: 0.125rem 0.375rem;
-  border-radius: 4px;
+  font-size: 0.5625rem;
+  padding: 0.0625rem 0.25rem;
+  border-radius: 3px;
   background: rgba(255, 255, 255, 0.08);
   color: var(--color-text-muted);
 }
@@ -469,16 +487,13 @@ watch(() => seriesKey.value, () => {
 /* Inputs */
 .episode-marker-inputs {
   display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  flex: 1;
+  flex-direction: column;
+  gap: 0.25rem;
 }
 
 .episode-marker-input {
-  flex: 1;
-  min-width: 0;
-  max-width: 100px;
-  padding: 0.4rem 0.5rem;
+  width: 100%;
+  padding: 0.3rem 0.35rem;
   border-radius: 6px;
   border: 1px solid var(--border-faint);
   background: rgba(0, 0, 0, 0.35);
@@ -490,6 +505,7 @@ watch(() => seriesKey.value, () => {
   transition: all 0.15s ease;
   outline: none;
   backdrop-filter: blur(4px);
+  box-sizing: border-box;
 }
 
 .episode-marker-input:focus {
@@ -503,26 +519,28 @@ watch(() => seriesKey.value, () => {
 }
 
 .episode-marker-arrow {
-  font-size: 0.75rem;
+  font-size: 0.625rem;
   color: var(--color-text-muted);
   font-weight: 300;
   user-select: none;
+  align-self: center;
 }
 
 /* Action buttons */
 .episode-marker-actions {
   display: flex;
-  align-items: flex-start;
-  padding-top: 2px;
+  align-items: center;
+  justify-content: flex-end;
+  padding-top: 0;
 }
 
 .episode-marker-btn {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 6px;
+  width: 24px;
+  height: 24px;
+  border-radius: 5px;
   border: none;
   cursor: pointer;
   transition: all 0.15s ease;
@@ -559,18 +577,6 @@ watch(() => seriesKey.value, () => {
   .episode-card-content {
     padding: 1rem;
     gap: 0.75rem;
-  }
-
-  .episode-marker {
-    flex-wrap: wrap;
-  }
-
-  .episode-marker-header {
-    min-width: 80px;
-  }
-
-  .episode-marker-input {
-    max-width: 80px;
   }
 }
 </style>
