@@ -211,7 +211,8 @@ public static class TraceEndpoints
             PropertyNamingPolicy = JsonNamingPolicy.CamelCase
         });
 
-        await context.Response.WriteAsync($"data: {json}\n\n", ct);
-        await context.Response.Body.FlushAsync(ct);
+        var eventBytes = System.Text.Encoding.UTF8.GetBytes($"data: {json}\n\n");
+        await context.Response.BodyWriter.WriteAsync(eventBytes, ct);
+        await context.Response.BodyWriter.FlushAsync(ct);
     }
 }

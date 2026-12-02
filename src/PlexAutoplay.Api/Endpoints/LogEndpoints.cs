@@ -54,8 +54,9 @@ public static class LogEndpoints
             var cancellationToken = context.RequestAborted;
 
             // Send initial connection event
-            await context.Response.WriteAsync("data: {\"type\":\"connected\"}\n\n");
-            await context.Response.Body.FlushAsync(cancellationToken);
+            var connectedBytes = System.Text.Encoding.UTF8.GetBytes("data: {\"type\":\"connected\"}\n\n");
+            await context.Response.BodyWriter.WriteAsync(connectedBytes, cancellationToken);
+            await context.Response.BodyWriter.FlushAsync(cancellationToken);
 
             // Use a simple polling approach for log streaming
             // In a real implementation, this would use a proper log sink
@@ -66,8 +67,9 @@ public static class LogEndpoints
                     await Task.Delay(5000, cancellationToken);
                     if (!cancellationToken.IsCancellationRequested)
                     {
-                        await context.Response.WriteAsync("data: {\"type\":\"heartbeat\"}\n\n");
-                        await context.Response.Body.FlushAsync(cancellationToken);
+                        var heartbeatBytes = System.Text.Encoding.UTF8.GetBytes("data: {\"type\":\"heartbeat\"}\n\n");
+                        await context.Response.BodyWriter.WriteAsync(heartbeatBytes, cancellationToken);
+                        await context.Response.BodyWriter.FlushAsync(cancellationToken);
                     }
                 }
                 catch (OperationCanceledException)
