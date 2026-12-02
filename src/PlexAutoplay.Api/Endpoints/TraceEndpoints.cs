@@ -18,7 +18,30 @@ public static class TraceEndpoints
             var job = await scanJobs.GetActiveOrLatestAsync();
             if (job == null)
             {
-                return Results.NotFound(new { error = "No active or recent job found" });
+                return Results.Ok(new
+                {
+                    jobId = (string?)null,
+                    status = (string?)null,
+                    currentStep = (string?)null,
+                    currentLibraryKey = (string?)null,
+                    currentLibraryTitle = (string?)null,
+                    currentSeriesKey = (string?)null,
+                    currentSeriesTitle = (string?)null,
+                    currentEpisodeKey = (string?)null,
+                    currentEpisodeTitle = (string?)null,
+                    currentSeasonNumber = (int?)null,
+                    currentEpisodeNumber = (int?)null,
+                    stepStartedAt = (string?)null,
+                    currentMarkerStatus = (string?)null,
+                    currentMarkerDetails = (string?)null,
+                    currentMarkerError = (string?)null,
+                    processed = 0,
+                    skipped = 0,
+                    errors = 0,
+                    startedAt = (string?)null,
+                    updatedAt = (string?)null,
+                    durationSeconds = 0L
+                });
             }
 
             var trace = new

@@ -128,15 +128,23 @@ function connectStream(id: string) {
 async function loadActiveTrace() {
   try {
     const res = await api.sync.traceActive()
-    if (res.ok) {
-      const data = await res.json()
-      trace.value = data
-      jobId.value = data.jobId
-      if (data.status === 'running' || data.status === 'queued') {
-        connectStream(data.jobId)
-      }
+    if (!res.ok) {
+      trace.value = null
+      return
+    }
+    const data = await res.json()
+    // Resposta 200 com objeto vazio (sem jobId) = sem trace ativo
+    if (!data?.jobId) {
+      trace.value = null
+      return
+    }
+    trace.value = data
+    jobId.value = data.jobId
+    if (data.status === 'running' || data.status === 'queued') {
+      connectStream(data.jobId)
     }
   } catch (e) {
+    trace.value = null
     console.debug('No active trace found or error:', e)
   }
 }
