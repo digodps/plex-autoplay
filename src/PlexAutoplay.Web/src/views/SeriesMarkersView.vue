@@ -385,12 +385,7 @@ watch(() => seriesKey.value, () => {
 .episode-card-overlay {
   position: absolute;
   inset: 0;
-  background: linear-gradient(
-    135deg,
-    rgba(45, 45, 45, 0.88) 0%,
-    rgba(35, 35, 35, 0.85) 50%,
-    rgba(50, 50, 50, 0.80) 100%
-  );
+  background: var(--overlay-bg);
 }
 
 /* Content layer */
@@ -496,7 +491,7 @@ watch(() => seriesKey.value, () => {
   padding: 0.3rem 0.35rem;
   border-radius: 6px;
   border: 1px solid var(--border-faint);
-  background: rgba(0, 0, 0, 0.35);
+  background: var(--input-bg);
   color: var(--color-text-primary);
   font-size: 0.8125rem;
   text-align: center;
@@ -510,7 +505,7 @@ watch(() => seriesKey.value, () => {
 
 .episode-marker-input:focus {
   border-color: var(--info);
-  background: rgba(0, 0, 0, 0.45);
+  background: var(--input-bg-focus, rgba(0, 0, 0, 0.45));
   box-shadow: 0 0 0 2px var(--info-soft);
 }
 
