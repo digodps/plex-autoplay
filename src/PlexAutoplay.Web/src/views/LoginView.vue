@@ -36,7 +36,8 @@ async function handleSubmit() {
   try {
     const success = await authStore.login(password.value)
     if (!success) {
-      return // authStore.login already sets error.value
+      error.value = authStore.error || t('auth.invalidCredentials')
+      return
     }
     // On success, redirect
     await new Promise(resolve => setTimeout(resolve, 500))
