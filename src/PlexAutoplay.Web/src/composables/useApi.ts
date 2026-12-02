@@ -1,7 +1,13 @@
 import { useToast } from '@/composables/useToast'
-import { useRouter } from 'vue-router'
+import type { Router } from 'vue-router'
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || ''
+
+let _router: Router | null = null
+
+export function setRouter(router: Router) {
+  _router = router
+}
 
 interface RequestOptions extends RequestInit {
   params?: Record<string, string | number | boolean | undefined>
@@ -32,9 +38,8 @@ async function refreshAccessToken(): Promise<Response> {
 
 async function request<T>(path: string, options: RequestOptions = {}): Promise<Response> {
   const { useAuthStore } = await import('@/stores/auth')
-  const { useRouter } = await import('vue-router')
   const authStore = useAuthStore()
-  const router = useRouter()
+  const router = _router
 
   // Build headers map — use Record for mutable string-key access
   const headers: Record<string, string> = {
@@ -93,8 +98,9 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<R
     }
 
     authStore.logout()
-    authStore.setRedirectPath(router.currentRoute?.value?.fullPath || '/')
-    await router.push({ name: 'login' })
+    const currentRouter = router!
+    authStore.setRedirectPath(currentRouter.currentRoute?.value?.fullPath || '/')
+    await currentRouter.push({ name: 'login' })
     return response
   }
 

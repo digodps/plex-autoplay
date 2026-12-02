@@ -86,7 +86,9 @@ export const useAuthStore = defineStore('auth', () => {
         let msg = i18n.global.t('auth.invalidCredentials')
         try {
           const err = JSON.parse(responseText)
-          msg = err.message || msg
+          if (err.message) {
+            msg = i18n.global.t(`auth.${err.message}`)
+          }
         } catch {
           // empty body on 401 or non-JSON
           console.error('[login] Non-JSON error response:', response.status, responseText)
