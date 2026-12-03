@@ -12,6 +12,7 @@ namespace PlexAutoplay.Application.UseCases;
 public sealed class FileSystemAwareSyncUseCase
 {
     private readonly IPlexApiClient _plexClient;
+    private readonly ILibraryRepository _libraryRepo;
     private readonly ISeriesRepository _seriesRepo;
     private readonly ISeriesEpisodeRepository _episodeRepo;
     private readonly IMarkerRepository _markerRepo;
@@ -24,6 +25,7 @@ public sealed class FileSystemAwareSyncUseCase
 
     public FileSystemAwareSyncUseCase(
         IPlexApiClient plexClient,
+        ILibraryRepository libraryRepo,
         ISeriesRepository seriesRepo,
         ISeriesEpisodeRepository episodeRepo,
         IMarkerRepository markerRepo,
@@ -35,6 +37,7 @@ public sealed class FileSystemAwareSyncUseCase
         LibraryLocationResolver libraryResolver)
     {
         _plexClient = plexClient;
+        _libraryRepo = libraryRepo;
         _seriesRepo = seriesRepo;
         _episodeRepo = episodeRepo;
         _markerRepo = markerRepo;
@@ -148,6 +151,22 @@ public sealed class FileSystemAwareSyncUseCase
                 }
 
                 episodesScanned++;
+
+                // Persistir biblioteca primeiro (evita FOREIGN KEY constraint na série)
+                var plexLib = showLibraries.FirstOrDefault(l => l.Key == plexSeries.RatingKey.Split('/')[^1]);
+                if (plexLib != null)
+                {
+                    var existingLib = await _libraryRepo.GetByRatingKeyAsync(plexLib.Key);
+                    if (existingLib == null)
+                    {
+                        await _libraryRepo.UpsertAsync(new Library
+                        {
+                            RatingKey = plexLib.Key,
+                            Title = plexLib.Title
+                        });
+                        _logger.LogDebug("[FSA] Biblioteca persistida: {Title} ({Key})", plexLib.Title, plexLib.Key);
+                    }
+                }
 
                 // Persistir série primeiro (evita FOREIGN KEY constraint no episódio)
                 await _seriesRepo.UpsertAsync(new PlexAutoplay.Domain.Entities.Series
