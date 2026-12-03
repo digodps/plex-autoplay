@@ -27,7 +27,20 @@ public static class PlexResponseParser
         return lastSlash >= 0 ? trimmed[(lastSlash + 1)..] : trimmed;
     }
 
-    public static IReadOnlyList<PlexLibraryDto> ParseLibraries(string json)
+    public static IReadOnlyList<PlexLibraryDto> ParseLibraries(string response)
+    {
+        var trimmed = response?.Trim();
+        if (string.IsNullOrEmpty(trimmed))
+            return Array.Empty<PlexLibraryDto>();
+
+        // Detectar XML vs JSON
+        if (trimmed.StartsWith("<?xml") || trimmed.StartsWith("<MediaContainer"))
+            return ParseLibrariesXml(trimmed);
+
+        return ParseLibrariesJson(trimmed);
+    }
+
+    private static IReadOnlyList<PlexLibraryDto> ParseLibrariesJson(string json)
     {
         var root = JsonSerializer.Deserialize<PlexRoot>(json, Options);
         // Envelope padrão do Plex aninha Directory em MediaContainer;
@@ -52,13 +65,78 @@ public static class PlexResponseParser
         return libraries;
     }
 
-    public static IReadOnlyList<PlexEpisodeDto> ParseEpisodes(string json)
-        => ParseEpisodesInternal(json);
+    private static IReadOnlyList<PlexLibraryDto> ParseLibrariesXml(string xml)
+    {
+        try
+        {
+            var doc = XDocument.Parse(xml);
+            var mediaContainer = doc.Root;
+            if (mediaContainer == null)
+                return Array.Empty<PlexLibraryDto>();
 
-    public static IReadOnlyList<PlexEpisodeDto> ParseSeriesEpisodes(string json)
-        => ParseEpisodesInternal(json);
+            var libraries = new List<PlexLibraryDto>();
+            foreach (var dir in mediaContainer.Elements("Directory"))
+            {
+                var key = dir.Attribute("key")?.Value ?? "";
+                var title = dir.Attribute("title")?.Value ?? "";
+                var type = dir.Attribute("type")?.Value ?? "";
+                var agent = dir.Attribute("agent")?.Value ?? "";
 
-    private static IReadOnlyList<PlexEpisodeDto> ParseEpisodesInternal(string json)
+                var updatedAtAttr = dir.Attribute("updatedAt");
+                long? updatedAt = null;
+                if (updatedAtAttr != null && long.TryParse(updatedAtAttr.Value, out var ts))
+                {
+                    updatedAt = ts;
+                }
+
+                // Extrair locations (XML: <Location path="/Media/Animes" />)
+                var locations = dir.Elements("Location")
+                    .Select(el => el.Attribute("path")?.Value ?? "")
+                    .Where(p => !string.IsNullOrEmpty(p))
+                    .ToList();
+
+                libraries.Add(new PlexLibraryDto(
+                    ExtractSectionId(key),
+                    title,
+                    type,
+                    agent,
+                    updatedAt,
+                    locations));
+            }
+
+            return libraries;
+        }
+        catch
+        {
+            return Array.Empty<PlexLibraryDto>();
+        }
+    }
+
+    public static IReadOnlyList<PlexEpisodeDto> ParseEpisodes(string response)
+    {
+        var trimmed = response?.Trim();
+        if (string.IsNullOrEmpty(trimmed))
+            return Array.Empty<PlexEpisodeDto>();
+
+        if (trimmed.StartsWith("<?xml") || trimmed.StartsWith("<MediaContainer"))
+            return ParseEpisodesXml(trimmed);
+
+        return ParseEpisodesJson(trimmed);
+    }
+
+    public static IReadOnlyList<PlexEpisodeDto> ParseSeriesEpisodes(string response)
+    {
+        var trimmed = response?.Trim();
+        if (string.IsNullOrEmpty(trimmed))
+            return Array.Empty<PlexEpisodeDto>();
+
+        if (trimmed.StartsWith("<?xml") || trimmed.StartsWith("<MediaContainer"))
+            return ParseEpisodesXml(trimmed);
+
+        return ParseEpisodesJson(trimmed);
+    }
+
+    private static IReadOnlyList<PlexEpisodeDto> ParseEpisodesJson(string json)
     {
         var root = JsonSerializer.Deserialize<PlexRoot>(json, Options);
         var container = root?.MediaContainer;
@@ -93,6 +171,63 @@ public static class PlexResponseParser
         }
 
         return episodes;
+    }
+
+    private static IReadOnlyList<PlexEpisodeDto> ParseEpisodesXml(string xml)
+    {
+        try
+        {
+            var doc = XDocument.Parse(xml);
+            var mediaContainer = doc.Root;
+            if (mediaContainer == null)
+                return Array.Empty<PlexEpisodeDto>();
+
+            var episodes = new List<PlexEpisodeDto>();
+            foreach (var video in mediaContainer.Elements("Video"))
+            {
+                // Filtro: apenas episódios (XML Plex usa type="4" ou type="episode")
+                var typeAttr = video.Attribute("type")?.Value ?? "";
+                if (typeAttr == "movie")
+                    continue;
+
+                var ratingKey = video.Attribute("ratingKey")?.Value ?? "";
+                var title = video.Attribute("title")?.Value ?? "";
+                var thumb = video.Attribute("thumb")?.Value ?? "";
+                var parentRatingKey = video.Attribute("parentRatingKey")?.Value ?? "";
+
+                // Índices: index=episódio, parentIndex=temporada
+                int index = 0, parentIndex = 0;
+                var indexAttr = video.Attribute("index");
+                var parentIndexAttr = video.Attribute("parentIndex");
+                if (indexAttr != null && int.TryParse(indexAttr.Value, out var ep)) index = ep;
+                if (parentIndexAttr != null && int.TryParse(parentIndexAttr.Value, out var sp)) parentIndex = sp;
+
+                // Extrair caminho do arquivo: /library/parts/{id}/{timestamp}/file.ext
+                var filePath = "";
+                var partElement = video.Elements("Media").FirstOrDefault()?
+                    .Elements("Part")
+                    .FirstOrDefault();
+                if (partElement != null)
+                {
+                    filePath = partElement.Attribute("file")?.Value ?? "";
+                }
+
+                episodes.Add(new PlexEpisodeDto(
+                    ratingKey,
+                    title,
+                    parentIndex,
+                    index,
+                    filePath,
+                    thumb,
+                    parentRatingKey));
+            }
+
+            return episodes;
+        }
+        catch
+        {
+            return Array.Empty<PlexEpisodeDto>();
+        }
     }
 
     public static (IReadOnlyList<PlexSeriesDto> Items, int TotalSize) ParseSeries(string json)
@@ -201,6 +336,7 @@ public static class PlexResponseParser
         public string? Type { get; set; }
         public string? Agent { get; set; }
         public long? UpdatedAt { get; set; }
+        [System.Text.Json.Serialization.JsonPropertyName("Location")]
         public List<PlexLibraryLocationItem>? Locations { get; set; }
     }
 

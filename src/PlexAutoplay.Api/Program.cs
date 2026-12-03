@@ -48,6 +48,14 @@ Log.Information("Adicionando serviços de aplicação...");
 
 builder.Services.AddOpenTelemetryTelemetry(builder.Configuration);
 
+// --- Database schema initialization (MUST happen before builder.Build()) ---
+// The JWT factory reads settings during Build(), so the database must be
+// initialized and seeded BEFORE the host container is created.
+Log.Information("Inicializando schema do banco...");
+await DatabaseInitializer.InitializeAsync(DatabaseInitializer.DefaultConnectionString);
+await AppSettingsSeeder.SeedAsync(DatabaseInitializer.DefaultConnectionString);
+Log.Information("Schema criado e dados semeados.");
+
 builder.AddApplicationServices();
 
 Log.Information("Serviços de aplicação adicionados.");
@@ -192,11 +200,5 @@ app.MapFallback(async context =>
 
     await context.Response.SendFileAsync(fileInfo);
 }).AllowAnonymous();
-
-// --- Database schema initialization (composition root, before serving) ---
-Log.Information("Inicializando schema do banco...");
-await DatabaseInitializer.InitializeAsync(DatabaseInitializer.DefaultConnectionString);
-await AppSettingsSeeder.SeedAsync(DatabaseInitializer.DefaultConnectionString);
-Log.Information("Schema do banco inicializado e configurações semeadas.");
 
 app.Run();

@@ -24,7 +24,17 @@ public sealed class SqliteAppSettingsStore : IAppSettingsStore
         var values = rows.ToDictionary(row => row.Key, row => row.Value);
         var defaults = AppSettingsSnapshot.Defaults;
 
-        var mediaRoots = MediaRoots.Parse(Get(values, AppSettingKeys.MediaRoots, ""));
+        // MediaRoots: prioriza env var (permitindo reconfiguração sem editar DB)
+        var envMediaRoots = Environment.GetEnvironmentVariable("MEDIA_ROOTS");
+        IReadOnlyList<string> mediaRoots;
+        if (!string.IsNullOrWhiteSpace(envMediaRoots))
+        {
+            mediaRoots = MediaRoots.ParseEnvironment(envMediaRoots);
+        }
+        else
+        {
+            mediaRoots = MediaRoots.Parse(Get(values, AppSettingKeys.MediaRoots, ""));
+        }
 
         return new AppSettingsSnapshot(
             Get(values, AppSettingKeys.PlexUrl, ""),
@@ -112,10 +122,8 @@ public static class AppSettingsSeeder
             return;
         }
 
-        // Garante JWT_SECRET existe (bancos antigos sem essa chave)
+        // Garante JWT_SECRET existe e não está vazio (bancos antigos sem essa chave)
         await EnsureJwtSecretAsync(connection);
-
-        
     }
 
     private static string GenerateJwtSecret()
@@ -128,11 +136,22 @@ public static class AppSettingsSeeder
 
     private static async Task EnsureJwtSecretAsync(SqliteConnection connection)
     {
+        var existing = await connection.QueryFirstOrDefaultAsync<string>(
+            "SELECT Value FROM AppSetting WHERE Key = @Key",
+            new { Key = AppSettingKeys.JwtSecret });
+
+        if (!string.IsNullOrEmpty(existing))
+        {
+            Console.WriteLine($"[SEEDER] JWT_SECRET already exists (len={existing.Length}), skipping.");
+            return;
+        }
+
+        Console.WriteLine("[SEEDER] JWT_SECRET missing or empty — generating new one.");
         var secret = GenerateJwtSecret();
         await connection.ExecuteAsync(
             """
             INSERT INTO AppSetting (Key, Value) VALUES (@Key, @Value)
-            ON CONFLICT(Key) DO NOTHING
+            ON CONFLICT(Key) DO UPDATE SET Value = @Value, UpdatedAt = datetime('now')
             """,
             new { Key = AppSettingKeys.JwtSecret, Value = secret });
     }

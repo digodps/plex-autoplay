@@ -55,7 +55,7 @@ public static class MediaRoots
 
             if (!Directory.Exists(full))
             {
-                errors.Add("mediaRootsNotAbsolute");
+                errors.Add("mediaRootsDirectoryNotFound");
                 continue;
             }
 
