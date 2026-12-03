@@ -80,7 +80,7 @@ function onSearch() {
 async function loadMore() {
   if (loadingMore.value || !hasMore.value) return
   currentPage.value++
-  await loadMore()
+  await loadSeries(true)
 }
 
 function handleIntersection(entries: IntersectionObserverEntry[]) {
