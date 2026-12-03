@@ -15,7 +15,7 @@ public interface IMarkerRepository
     Task<bool> ExistsAsync(string ratingKey, string kind);
     Task<int> GetCountAsync();
     /// <summary>
-    /// Busca todos os RatingKeys que possuem pelo menos um marcador (uma única query).
+    /// Busca todos os RatingKeys que possuem marcadores de intro E créditos (ambos necessários para considerar detecção completa).
     /// </summary>
     Task<ISet<string>> GetRatingKeysWithMarkersAsync();
 }

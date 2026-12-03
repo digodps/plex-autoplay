@@ -77,7 +77,13 @@ public class SqliteMarkerRepository : IMarkerRepository
     {
         using var conn = CreateConnection();
         var rows = await conn.QueryAsync<string>(
-            "SELECT DISTINCT RatingKey FROM Markers");
+            """
+            SELECT m1.RatingKey
+            FROM Markers m1
+            INNER JOIN Markers m2 ON m1.RatingKey = m2.RatingKey
+            WHERE m1.Kind = 'intro' AND m2.Kind = 'credits'
+            GROUP BY m1.RatingKey
+            """);
         return new HashSet<string>(rows);
     }
 
