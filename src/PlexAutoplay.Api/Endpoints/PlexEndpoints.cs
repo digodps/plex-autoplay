@@ -36,6 +36,7 @@ public static class PlexEndpoints
                     type = lib.Type,
                     agent = lib.Agent,
                     seriesCount,
+                    locations = lib.Locations ?? Array.Empty<string>(),
                     lastScan = lib.UpdatedAt.HasValue
                         ? DateTimeOffset.FromUnixTimeSeconds(lib.UpdatedAt.Value).ToString("o")
                         : null
@@ -51,23 +52,45 @@ public static class PlexEndpoints
             [FromBody] SyncRequest request,
             CancellationToken ct) =>
         {
-            // Remove jobs manuais anteriores (queued ou running) para manter apenas o último na fila
+            // Remover jobs manuais anteriores para manter apenas o último na fila
             await scanJobs.RemovePendingManualJobsAsync();
 
             var jobId = Guid.NewGuid().ToString("N");
 
-            // Cria job manual na fila
+            // Determinar modo
+            var mode = request.Mode switch
+            {
+                "Library" when !string.IsNullOrEmpty(request.LibraryKey) => FileSystemAwareSyncUseCase.SyncMode.Library,
+                "Series" when !string.IsNullOrEmpty(request.SeriesKey) => FileSystemAwareSyncUseCase.SyncMode.Series,
+                "Episode" when !string.IsNullOrEmpty(request.EpisodeRatingKey) => FileSystemAwareSyncUseCase.SyncMode.Episode,
+                _ => FileSystemAwareSyncUseCase.SyncMode.All
+            };
+
+            // Criar job manual na fila com trace
             var job = new ScanJob
             {
                 JobId = jobId,
                 Status = "queued",
                 Trigger = "manual",
+                CurrentStep = "starting",
                 CreatedAt = DateTime.UtcNow,
                 UpdatedAt = DateTime.UtcNow
             };
+
+            if (!string.IsNullOrEmpty(request.LibraryKey))
+            {
+                job.CurrentLibraryKey = request.LibraryKey;
+                job.CurrentStep = "catalog:library";
+            }
+
+            if (!string.IsNullOrEmpty(request.SeriesKey))
+            {
+                job.CurrentSeriesKey = request.SeriesKey;
+                job.CurrentStep = "catalog:series";
+            }
+
             await scanJobs.AddAsync(job);
 
-            // Fire-and-forget: dispara execução em background (será processado pelo background service ou worker)
             return Results.Accepted($"/api/sync/jobs/{jobId}", new { jobId, status = "queued" });
         });
     }

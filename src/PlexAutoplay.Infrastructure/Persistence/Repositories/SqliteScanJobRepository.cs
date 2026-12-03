@@ -224,6 +224,18 @@ public sealed class SqliteScanJobRepository : IScanJobRepository
         return await conn.ExecuteAsync(sql);
     }
 
+    public async Task<int> RemovePendingWatcherJobsAsync()
+    {
+        const string sql = """
+            DELETE FROM ScanJob
+            WHERE Trigger = 'watcher' AND Status = 'queued'
+            """;
+
+        await using var conn = CreateConnection();
+        await conn.OpenAsync();
+        return await conn.ExecuteAsync(sql);
+    }
+
     private static ScanJob MapJob(dynamic row) => new ScanJob
     {
         JobId = row.JobId,

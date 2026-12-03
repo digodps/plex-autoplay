@@ -148,6 +148,7 @@ app.UseMiddleware<JwtAuthenticationMiddleware>();
 // --- Endpoints ---
 app.MapAuthEndpoints();
 app.MapPlexEndpoints();
+app.MapWatcherEndpoints();
 app.MapMarkerEndpoints();
 app.MapSeriesEndpoints();
 app.MapSessionEndpoints();

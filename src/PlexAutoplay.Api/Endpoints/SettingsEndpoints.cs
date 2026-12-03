@@ -43,7 +43,7 @@ public static class SettingsEndpoints
         plex_url = settings.PlexUrl,
         plex_token_set = settings.PlexTokenSet,
         media_roots = settings.MediaRoots,
-        sync_interval_minutes = settings.SyncIntervalMinutes
+        autoplay_enabled = settings.AutoPlayEnabled
     };
 
     public sealed class SettingsRequest

@@ -130,7 +130,6 @@ public class CompleteSetupUseCase
             plexUrl,
             request.PlexToken.Trim(),
             mediaRoots,
-            current.SyncIntervalMinutes,
             current.AutoPlayEnabled));
 
         var created = await _credentials.CreateAsync(_hasher.Hash(request.NewPassword!));

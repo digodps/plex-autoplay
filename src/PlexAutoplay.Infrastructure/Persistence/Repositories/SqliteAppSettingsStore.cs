@@ -30,7 +30,6 @@ public sealed class SqliteAppSettingsStore : IAppSettingsStore
             Get(values, AppSettingKeys.PlexUrl, ""),
             Get(values, AppSettingKeys.PlexToken, ""),
             mediaRoots,
-            GetInt(values, AppSettingKeys.SyncIntervalMinutes, defaults.SyncIntervalMinutes),
             GetBool(values, AppSettingKeys.AutoPlayEnabled, defaults.AutoPlayEnabled),
             Get(values, AppSettingKeys.JwtSecret, defaults.JwtSecret));
     }
@@ -50,7 +49,6 @@ public sealed class SqliteAppSettingsStore : IAppSettingsStore
             [AppSettingKeys.PlexToken] = settings.PlexToken,
             [AppSettingKeys.JwtSecret] = settings.JwtSecret,
             [AppSettingKeys.MediaRoots] = MediaRoots.Serialize(settings.MediaRoots),
-            [AppSettingKeys.SyncIntervalMinutes] = settings.SyncIntervalMinutes.ToString(),
             [AppSettingKeys.AutoPlayEnabled] = settings.AutoPlayEnabled.ToString().ToLowerInvariant()
         };
 
@@ -99,7 +97,6 @@ public static class AppSettingsSeeder
                     AppSettingKeys.PlexToken => "",
                     AppSettingKeys.JwtSecret => GenerateJwtSecret(),
                     AppSettingKeys.MediaRoots => "",
-                    AppSettingKeys.SyncIntervalMinutes => AppSettingDefaults.SyncIntervalMinutes.ToString(),
                     AppSettingKeys.AutoPlayEnabled => AppSettingDefaults.AutoPlayEnabled.ToString().ToLowerInvariant(),
                     _ => ""
                 };

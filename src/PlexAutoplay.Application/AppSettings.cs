@@ -9,7 +9,6 @@ public static class AppSettingKeys
     public const string PlexToken = "PLEX_TOKEN";
     public const string JwtSecret = "JWT_SECRET";
     public const string MediaRoots = "MEDIA_ROOTS";
-    public const string SyncIntervalMinutes = "SYNC_INTERVAL_MINUTES";
     public const string AutoPlayEnabled = "AUTOPLAY_ENABLED";
 
     public static readonly string[] All =
@@ -18,7 +17,6 @@ public static class AppSettingKeys
         PlexToken,
         JwtSecret,
         MediaRoots,
-        SyncIntervalMinutes,
         AutoPlayEnabled
     ];
 }
@@ -28,7 +26,6 @@ public static class AppSettingDefaults
 {
     public const string JwtSecret = "";
     public const string PlexUrl = "";
-    public const int SyncIntervalMinutes = 5;
     public const bool AutoPlayEnabled = true;
 }
 
@@ -37,7 +34,6 @@ public sealed record AppSettingsSnapshot(
     string PlexUrl,
     string PlexToken,
     IReadOnlyList<string> MediaRoots,
-    int SyncIntervalMinutes,
     bool AutoPlayEnabled,
     string JwtSecret = "")
 {
@@ -47,7 +43,6 @@ public sealed record AppSettingsSnapshot(
         "",
         "",
         [],
-        AppSettingDefaults.SyncIntervalMinutes,
         AppSettingDefaults.AutoPlayEnabled,
         "");
 }

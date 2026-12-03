@@ -27,6 +27,9 @@ public interface IScanJobRepository
     /// <summary>Remove jobs manuais pendentes (queued/running) para evitar duplicatas.</summary>
     Task<int> RemovePendingManualJobsAsync();
 
+    /// <summary>Remove jobs watcher pendentes (queued) para evitar duplicatas.</summary>
+    Task<int> RemovePendingWatcherJobsAsync();
+
     /// <summary>Obtém job por ID.</summary>
     Task<ScanJob?> GetByIdAsync(string jobId);
 

@@ -52,7 +52,7 @@ public record PlexIdentityResult(
     public static PlexIdentityResult FailedResult(string errorMessage) => new("", "", "", true, errorMessage);
 }
 
-public record PlexLibraryDto(string Key, string Title, string Type, string Agent, long? UpdatedAt = null);
+public record PlexLibraryDto(string Key, string Title, string Type, string Agent, long? UpdatedAt = null, IReadOnlyList<string>? Locations = null);
 public record PlexEpisodeDto(string RatingKey, string Title, int ParentIndex, int Index, string FilePath, string Thumb = "", string ParentRatingKey = "");
 
 /// <summary>

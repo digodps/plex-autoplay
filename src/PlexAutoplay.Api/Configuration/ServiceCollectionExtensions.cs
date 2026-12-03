@@ -17,6 +17,7 @@ using PlexAutoplay.Infrastructure.Sync;
 using PlexAutoplay.Infrastructure.Telemetry;
 using PlexAutoplay.Infrastructure.Security;
 using PlexAutoplay.Infrastructure.Logging;
+using PlexAutoplay.Infrastructure.Media;
 
 namespace PlexAutoplay.Api.Configuration;
 
@@ -164,6 +165,15 @@ public static class ServiceCollectionExtensions
 
         // Sincronização periódica unificada (catálogo → marcadores) em um único intervalo
         services.AddHostedService<SynchronizationBackgroundService>();
+
+        // Filesystem-aware sync use case (filesystem-first synchronization)
+        services.AddTransient<FileSystemAwareSyncUseCase>();
+
+        // Library location resolver (MediaRoot → Plex library mapping)
+        services.AddSingleton<LibraryLocationResolver>();
+
+        // FileSystemWatcher service (real-time file change detection)
+        services.AddHostedService<MediaFileWatcherService>();
 
         // Auto-skip de intro/créditos (poll a cada 2s, monitora sessões + registra skips)
         services.AddHostedService<PlexAutoSkipBackgroundService>();

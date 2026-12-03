@@ -11,8 +11,9 @@ using System.Threading.Tasks;
 namespace PlexAutoplay.Infrastructure.Sync;
 
 /// <summary>
-/// Serviço em segundo plano para sincronização periódica unificada (catálogo + marcadores)
-/// governada por um único intervalo (sync_interval_minutes) lido do banco a cada ciclo.
+/// Serviço em segundo plano para processamento de jobs de sincronização da fila.
+/// NÃO cria mais jobs agendados automaticamente — apenas processa jobs enfileirados
+/// (por MediaFileWatcher, POST /api/sync/run, ou outros triggers).
 /// </summary>
 public class SynchronizationBackgroundService : BackgroundService
 {
@@ -32,9 +33,9 @@ public class SynchronizationBackgroundService : BackgroundService
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        _logger.LogInformation("SynchronizationBackgroundService iniciado");
+        _logger.LogInformation("SynchronizationBackgroundService iniciado (modo fila-only, sem polling)");
 
-        // Reseta jobs travados no banco de dados (running/queued anteriores ao restart)
+        // Reseta jobs travados no banco de dados
         try
         {
             using var scope = _serviceProvider.CreateScope();
@@ -42,7 +43,7 @@ public class SynchronizationBackgroundService : BackgroundService
             var updatedCount = await scanJobs.MarkInterruptedJobsAsync();
             if (updatedCount > 0)
             {
-                _logger.LogInformation("Marcados {Count} jobs órfãos/travados como interrupted na carga do serviço", updatedCount);
+                _logger.LogInformation("Marcados {Count} jobs órfãos/travados como interrupted", updatedCount);
             }
         }
         catch (Exception ex)
@@ -50,7 +51,6 @@ public class SynchronizationBackgroundService : BackgroundService
             _logger.LogWarning(ex, "Falha ao marcar jobs travados no startup");
         }
 
-        // Small initial delay to let services stabilize
         try
         {
             await Task.Delay(TimeSpan.FromSeconds(5), stoppingToken);
@@ -62,97 +62,33 @@ public class SynchronizationBackgroundService : BackgroundService
 
         while (!stoppingToken.IsCancellationRequested)
         {
-            // 1. Tenta processar job da fila (inclui manuais) antes de esperar intervalo
-            var queuedJob = await TryProcessQueuedJobAsync(stoppingToken);
-            if (queuedJob)
+            var processed = await TryProcessQueuedJobAsync(stoppingToken);
+            if (processed)
             {
-                continue; // Job processado, volta pro loop pra checar se há mais
+                continue;
             }
 
-            // 2. Nenhum job na fila → espera intervalo configurado, mas checa fila a cada 10s
-            int intervalMinutes = 5;
-            using (var scope = _serviceProvider.CreateScope())
-            {
-                var settingsStore = scope.ServiceProvider.GetRequiredService<IAppSettingsStore>();
-                var settings = await settingsStore.GetAsync();
-                intervalMinutes = settings.SyncIntervalMinutes;
-            }
-
-            _logger.LogInformation("Aguardando {IntervalMinutes} min até próximo ciclo de sincronização", intervalMinutes);
-            var intervalEnd = DateTime.UtcNow.AddMinutes(intervalMinutes);
-            while (DateTime.UtcNow < intervalEnd && !stoppingToken.IsCancellationRequested)
-            {
-                try
-                {
-                    await Task.Delay(TimeSpan.FromSeconds(10), stoppingToken);
-                }
-                catch (OperationCanceledException)
-                {
-                    break;
-                }
-
-                // Checa fila durante o intervalo para processar jobs manuais imediatamente
-                var queuedDuringInterval = await TryProcessQueuedJobAsync(stoppingToken);
-                if (queuedDuringInterval)
-                {
-                    // Job processado, reseta o timer do intervalo
-                    intervalEnd = DateTime.UtcNow.AddMinutes(intervalMinutes);
-                }
-            }
-
-            if (stoppingToken.IsCancellationRequested)
-                break;
-
-            // 3. Intervalo acabou → cria job agendado e processa
-            var syncStart = DateTime.UtcNow;
-            var jobId = Guid.NewGuid().ToString("N");
             try
             {
-                using var scope = _serviceProvider.CreateScope();
-                var scanJobs = scope.ServiceProvider.GetRequiredService<IScanJobRepository>();
-
-                // Cria job agendado
-                var job = new ScanJob
-                {
-                    JobId = jobId,
-                    Status = "queued",
-                    Trigger = "scheduled",
-                    CreatedAt = DateTime.UtcNow,
-                    UpdatedAt = DateTime.UtcNow
-                };
-                await scanJobs.AddAsync(job);
-
-                var syncUseCase = scope.ServiceProvider.GetRequiredService<UnifiedSyncUseCase>();
-                await syncUseCase.RunAsync(stoppingToken, jobId);
-
-                SyncCounter.Add(1, new KeyValuePair<string, object?>("status", "success"));
+                await Task.Delay(TimeSpan.FromSeconds(10), stoppingToken);
             }
             catch (OperationCanceledException)
             {
                 break;
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Ciclo de sincronização falhou");
-                SyncCounter.Add(1, new KeyValuePair<string, object?>("status", "error"));
-            }
-            finally
-            {
-                var syncDurationMs = (DateTime.UtcNow - syncStart).TotalMilliseconds;
-                SyncDurationHistogram.Record(syncDurationMs);
             }
         }
 
         _logger.LogInformation("SynchronizationBackgroundService parando");
     }
 
-    /// <summary>
-    /// Tenta buscar e processar um job da fila (status=queued).
-    /// Retorna true se processou um job, false se fila vazia.
-    /// </summary>
     private async Task<bool> TryProcessQueuedJobAsync(CancellationToken stoppingToken)
     {
         string? jobId = null;
+        string? trigger = null;
+        string? libraryKey = null;
+        string? seriesKey = null;
+        string? episodeRatingKey = null;
+
         using (var scope = _serviceProvider.CreateScope())
         {
             var scanJobs = scope.ServiceProvider.GetRequiredService<IScanJobRepository>();
@@ -161,6 +97,16 @@ public class SynchronizationBackgroundService : BackgroundService
                 return false;
 
             jobId = queuedJob.JobId;
+            trigger = queuedJob.Trigger;
+            libraryKey = queuedJob.CurrentLibraryKey;
+            seriesKey = queuedJob.CurrentSeriesKey;
+            episodeRatingKey = queuedJob.CurrentEpisodeKey;
+
+            // Atualizar para running
+            queuedJob.Status = "running";
+            queuedJob.CurrentStep = "starting";
+            queuedJob.UpdatedAt = DateTime.UtcNow;
+            await scanJobs.UpdateAsync(queuedJob);
         }
 
         if (jobId == null)
@@ -169,18 +115,75 @@ public class SynchronizationBackgroundService : BackgroundService
         var syncStart = DateTime.UtcNow;
         try
         {
+            // Determinar modo de sincronização a partir do trigger e trace do job
+            var mode = trigger switch
+            {
+                "watcher" => FileSystemAwareSyncUseCase.SyncMode.Episode,
+                "manual" when !string.IsNullOrEmpty(seriesKey) => FileSystemAwareSyncUseCase.SyncMode.Series,
+                "manual" when !string.IsNullOrEmpty(libraryKey) => FileSystemAwareSyncUseCase.SyncMode.Library,
+                _ => FileSystemAwareSyncUseCase.SyncMode.All
+            };
+
             using var scope = _serviceProvider.CreateScope();
-            var syncUseCase = scope.ServiceProvider.GetRequiredService<UnifiedSyncUseCase>();
-            await syncUseCase.RunAsync(stoppingToken, jobId);
+            var settings = scope.ServiceProvider.GetRequiredService<IAppSettingsStore>();
+            var appSettings = await settings.GetAsync();
+            var mediaRoots = appSettings.MediaRoots;
+
+            var syncUseCase = scope.ServiceProvider.GetRequiredService<FileSystemAwareSyncUseCase>();
+            var request = new FileSystemAwareSyncUseCase.SyncRequest(
+                mode,
+                !string.IsNullOrEmpty(libraryKey) ? libraryKey : null,
+                !string.IsNullOrEmpty(seriesKey) ? seriesKey : null,
+                !string.IsNullOrEmpty(episodeRatingKey) ? episodeRatingKey : null);
+
+            var result = await syncUseCase.RunAsync(request, mediaRoots, stoppingToken);
+
+            // Atualizar job com resultados
+            using var scope2 = _serviceProvider.CreateScope();
+            var scanJobs = scope2.ServiceProvider.GetRequiredService<IScanJobRepository>();
+            var job = await scanJobs.GetByIdAsync(jobId);
+            if (job != null)
+            {
+                job.Status = "completed";
+                job.Processed = result.EpisodesProcessed;
+                job.Skipped = result.EpisodesSkipped;
+                job.Errors = result.EpisodesErrors;
+                job.UpdatedAt = DateTime.UtcNow;
+                job.DurationSeconds = (long)(DateTime.UtcNow - syncStart).TotalSeconds;
+                await scanJobs.UpdateAsync(job);
+            }
 
             SyncCounter.Add(1, new KeyValuePair<string, object?>("status", "success"));
+            _logger.LogInformation("Job {JobId} concluído: {Processed} processados, {Skipped} pulados, {Errors} erros",
+                jobId, result.EpisodesProcessed, result.EpisodesSkipped, result.EpisodesErrors);
         }
         catch (OperationCanceledException)
         {
-            throw; // propaga cancelamento do host
+            // Atualizar job como cancelled
+            using var scopeC = _serviceProvider.CreateScope();
+            var scanJobsC = scopeC.ServiceProvider.GetRequiredService<IScanJobRepository>();
+            var jobC = await scanJobsC.GetByIdAsync(jobId);
+            if (jobC != null)
+            {
+                jobC.Status = "cancelled";
+                jobC.UpdatedAt = DateTime.UtcNow;
+                await scanJobsC.UpdateAsync(jobC);
+            }
+            throw;
         }
         catch (Exception ex)
         {
+            // Atualizar job como failed
+            using var scopeE = _serviceProvider.CreateScope();
+            var scanJobsE = scopeE.ServiceProvider.GetRequiredService<IScanJobRepository>();
+            var jobE = await scanJobsE.GetByIdAsync(jobId);
+            if (jobE != null)
+            {
+                jobE.Status = "failed";
+                jobE.ErrorMessage = ex.Message;
+                jobE.UpdatedAt = DateTime.UtcNow;
+                await scanJobsE.UpdateAsync(jobE);
+            }
             _logger.LogError(ex, "Job {JobId} falhou", jobId);
             SyncCounter.Add(1, new KeyValuePair<string, object?>("status", "error"));
         }

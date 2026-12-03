@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Text.Json;
 using System.Xml.Linq;
 using PlexAutoplay.Application;
@@ -38,12 +39,14 @@ public static class PlexResponseParser
         var libraries = new List<PlexLibraryDto>();
         foreach (var item in directory)
         {
+            var locations = item.Locations?.Select(loc => loc.Path ?? "").Where(p => !string.IsNullOrEmpty(p)).ToList() ?? [];
             libraries.Add(new PlexLibraryDto(
                 ExtractSectionId(item.Key),
                 item.Title ?? "",
                 item.Type ?? "",
                 item.Agent ?? "",
-                item.UpdatedAt));
+                item.UpdatedAt,
+                locations));
         }
 
         return libraries;
@@ -198,6 +201,7 @@ public static class PlexResponseParser
         public string? Type { get; set; }
         public string? Agent { get; set; }
         public long? UpdatedAt { get; set; }
+        public List<PlexLibraryLocationItem>? Locations { get; set; }
     }
 
     private sealed class PlexMetadataItem
@@ -218,6 +222,12 @@ public static class PlexResponseParser
     private sealed class PlexGenreItem
     {
         public string? Tag { get; set; }
+    }
+
+    private sealed class PlexLibraryLocationItem
+    {
+        public int? Id { get; set; }
+        public string? Path { get; set; }
     }
 
     private sealed class PlexMediaItem

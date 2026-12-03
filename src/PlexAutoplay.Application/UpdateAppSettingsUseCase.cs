@@ -16,11 +16,10 @@ public sealed record UpdateAppSettingsResult(bool Success, IReadOnlyList<string>
 /// <summary>
 /// Valida e persiste configurações operacionais. Tudo é validado antes de
 /// qualquer escrita; o token só muda quando enviado explicitamente.
+/// SyncIntervalMinutes é ignorado (deprecated) para compatibilidade backwards.
 /// </summary>
 public sealed class UpdateAppSettingsUseCase
 {
-    private const int MinInterval = 1;
-    private const int MaxInterval = 1440;
     private readonly IAppSettingsStore _store;
     private readonly IPlexUrlValidator _plexUrlValidator;
 
@@ -60,11 +59,8 @@ public sealed class UpdateAppSettingsUseCase
             mediaRoots = roots;
         }
 
-        var syncInterval = request.SyncIntervalMinutes ?? current.SyncIntervalMinutes;
-        if (syncInterval is < MinInterval or > MaxInterval)
-        {
-            errors.Add("syncIntervalInvalid");
-        }
+        // SyncIntervalMinutes é ignorado (deprecated) — mantido apenas para compatibilidade backwards
+        // Se o frontend ainda envia, é simplesmente descartado
 
         if (errors.Count > 0)
         {
@@ -72,7 +68,7 @@ public sealed class UpdateAppSettingsUseCase
         }
 
         var token = request.PlexToken is null ? current.PlexToken : request.PlexToken.Trim();
-        await _store.SaveAsync(new AppSettingsSnapshot(normalizedUrl, token, mediaRoots, syncInterval, current.AutoPlayEnabled, current.JwtSecret));
+        await _store.SaveAsync(new AppSettingsSnapshot(normalizedUrl, token, mediaRoots, current.AutoPlayEnabled, current.JwtSecret));
 
         return UpdateAppSettingsResult.Ok();
     }
