@@ -152,19 +152,26 @@ public sealed class FileSystemAwareSyncUseCase
 
                 episodesScanned++;
 
+                // Resolver biblioteca Plex a partir do caminho do episódio
+                var library = _libraryResolver.Resolve(scan.EpisodePaths[0].FilePath);
+                var libraryRatingKey = library?.Key ?? "";
+
                 // Persistir biblioteca primeiro (evita FOREIGN KEY constraint na série)
-                var plexLib = showLibraries.FirstOrDefault(l => l.Key == plexSeries.RatingKey.Split('/')[^1]);
-                if (plexLib != null)
+                if (!string.IsNullOrEmpty(libraryRatingKey))
                 {
-                    var existingLib = await _libraryRepo.GetByRatingKeyAsync(plexLib.Key);
+                    var existingLib = await _libraryRepo.GetByRatingKeyAsync(libraryRatingKey);
                     if (existingLib == null)
                     {
-                        await _libraryRepo.UpsertAsync(new Library
+                        var plexLib = showLibraries.FirstOrDefault(l => l.Key == libraryRatingKey);
+                        if (plexLib != null)
                         {
-                            RatingKey = plexLib.Key,
-                            Title = plexLib.Title
-                        });
-                        _logger.LogDebug("[FSA] Biblioteca persistida: {Title} ({Key})", plexLib.Title, plexLib.Key);
+                            await _libraryRepo.UpsertAsync(new Library
+                            {
+                                RatingKey = plexLib.Key,
+                                Title = plexLib.Title
+                            });
+                            _logger.LogDebug("[FSA] Biblioteca persistida: {Title} ({Key})", plexLib.Title, plexLib.Key);
+                        }
                     }
                 }
 
@@ -172,6 +179,7 @@ public sealed class FileSystemAwareSyncUseCase
                 await _seriesRepo.UpsertAsync(new PlexAutoplay.Domain.Entities.Series
                 {
                     RatingKey = plexSeries.RatingKey,
+                    LibraryRatingKey = libraryRatingKey,
                     Title = plexSeries.Title,
                     Summary = plexSeries.Summary,
                     Thumb = plexSeries.Thumb,
