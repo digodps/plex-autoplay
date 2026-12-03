@@ -59,6 +59,9 @@ public sealed class UnifiedSyncUseCase
         var overallStopwatch = Stopwatch.StartNew();
         Log(jobId, "info", "═══ INÍCIO SINCRONIZAÇÃO UNIFICADA ═══");
 
+        // Contadores de episódio (visíveis no try/catch para salvar no job)
+        int episodesProcessed = 0, episodesSkipped = 0, episodesErrors = 0;
+
         try
         {
             // Atualiza job para running
@@ -74,6 +77,11 @@ public sealed class UnifiedSyncUseCase
             var markersWithExistingMarkers = await _markerRepo.GetRatingKeysWithMarkersAsync();
             Log(jobId, "info", $"[CACHE] {markersWithExistingMarkers.Count} episódios já possuem marcadores na base");
 
+            if (markersWithExistingMarkers.Count == 0)
+            {
+                Log(jobId, "warning", "[CACHE] AVISO: nenhum episódio com marcadores encontrado na base de dados. Todos os episódios serão processados.");
+            }
+
             var librariesResult = await _plexClient.GetLibrariesAsync();
             if (librariesResult.Failed)
             {
@@ -88,7 +96,6 @@ public sealed class UnifiedSyncUseCase
 
             int librariesInserted = 0, librariesUpdated = 0, librariesRemoved = 0;
             int seriesInserted = 0, seriesUpdated = 0, seriesRemoved = 0;
-            int episodesProcessed = 0, episodesSkipped = 0, episodesErrors = 0;
             int markersDetected = 0;
 
             // Processa cada biblioteca SHOW
@@ -382,7 +389,19 @@ public sealed class UnifiedSyncUseCase
             }
 
             overallStopwatch.Stop();
-            await FinishJobAsync(jobId, "completed", null, overallStopwatch);
+
+            // Salva os contadores no job (TraceEndpoints/UX usam estes campos)
+            var jobFinal = await _scanJobs.GetByIdAsync(jobId);
+            if (jobFinal != null)
+            {
+                jobFinal.Status = "completed";
+                jobFinal.Processed = episodesProcessed;
+                jobFinal.Skipped = episodesSkipped;
+                jobFinal.Errors = episodesErrors;
+                jobFinal.UpdatedAt = DateTime.UtcNow;
+                jobFinal.DurationSeconds = (long)overallStopwatch.Elapsed.TotalSeconds;
+                await _scanJobs.UpdateAsync(jobFinal);
+            }
 
             _scanJobs.UpdateTrace(jobId, "completed");
             Log(jobId, "info", $"═══ FIM SINCRONIZAÇÃO UNIFICADA - {FormatDuration(overallStopwatch.Elapsed)} ═══");
@@ -398,7 +417,20 @@ public sealed class UnifiedSyncUseCase
         catch (OperationCanceledException)
         {
             overallStopwatch.Stop();
-            await FinishJobAsync(jobId, "cancelled", "Cancelado pelo usuário", overallStopwatch);
+
+            var jobCancel = await _scanJobs.GetByIdAsync(jobId);
+            if (jobCancel != null)
+            {
+                jobCancel.Status = "cancelled";
+                jobCancel.ErrorMessage = "Cancelado pelo usuário";
+                jobCancel.Processed = episodesProcessed;
+                jobCancel.Skipped = episodesSkipped;
+                jobCancel.Errors = episodesErrors;
+                jobCancel.UpdatedAt = DateTime.UtcNow;
+                jobCancel.DurationSeconds = (long)overallStopwatch.Elapsed.TotalSeconds;
+                await _scanJobs.UpdateAsync(jobCancel);
+            }
+
             _scanJobs.UpdateTrace(jobId, "cancelled");
             Log(jobId, "warning", "═══ SINCRONIZAÇÃO CANCELADA ═══");
             return UnifiedSyncResult.Fail("Cancelado pelo usuário");
@@ -406,7 +438,20 @@ public sealed class UnifiedSyncUseCase
         catch (Exception ex)
         {
             overallStopwatch.Stop();
-            await FinishJobAsync(jobId, "failed", ex.Message, overallStopwatch);
+
+            var jobError = await _scanJobs.GetByIdAsync(jobId);
+            if (jobError != null)
+            {
+                jobError.Status = "failed";
+                jobError.ErrorMessage = ex.Message;
+                jobError.Processed = episodesProcessed;
+                jobError.Skipped = episodesSkipped;
+                jobError.Errors = episodesErrors;
+                jobError.UpdatedAt = DateTime.UtcNow;
+                jobError.DurationSeconds = (long)overallStopwatch.Elapsed.TotalSeconds;
+                await _scanJobs.UpdateAsync(jobError);
+            }
+
             _scanJobs.UpdateTrace(jobId, "failed", markerError: ex.Message);
             Log(jobId, "error", $"═══ FIM SINCRONIZAÇÃO (FALHA) - {ex.Message} ═══");
             return UnifiedSyncResult.Fail(ex.Message);

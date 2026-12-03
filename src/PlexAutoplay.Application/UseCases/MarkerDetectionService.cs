@@ -54,8 +54,10 @@ public sealed class MarkerDetectionService : IMarkerDetectionService
             });
 
             // Fast path: skip detection if we already know this episode has markers
-            if (knownMarkers?.Contains(ratingKey) == true)
+            var skipFast = knownMarkers?.Contains(ratingKey) == true;
+            if (skipFast)
             {
+                _logger.LogDebug("[EP {RatingKey}] ⏭ SKIP (fast path - known markers set): {EpisodeId}", ratingKey, episodeId);
                 return MarkerDetectionResult.Skipped("already has markers", "");
             }
 
@@ -65,6 +67,7 @@ public sealed class MarkerDetectionService : IMarkerDetectionService
 
             if (hasIntro || hasCredits)
             {
+                _logger.LogDebug("[EP {RatingKey}] ⏭ SKIP (fallback path - db check): {EpisodeId} | intro={hasIntro}, credits={hasCredits}", ratingKey, episodeId, hasIntro, hasCredits);
                 return MarkerDetectionResult.Skipped("already has markers", "");
             }
 
