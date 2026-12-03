@@ -2,8 +2,9 @@ namespace PlexAutoplay.Application;
 
 /// <summary>
 /// Regra pura de montagem de caminho local a partir do MediaPart.file do Plex.
-/// Plex reports paths from its own mount (e.g. /data/Animes/Show/E01.mkv) while this app
-/// mounts the same files under one or more MEDIA_ROOTS (e.g. /media/Animes/Show/E01.mkv).
+/// Plex reporta caminhos de dentro do container (e.g. /data/Animes/Show/E01.mkv)
+/// enquanto a app mapeia para as raízes de mídia configuradas pelo usuário
+/// (e.g. /mnt/dados/Animes/Show/E01.mkv).
 /// Não acessa o disco: apenas gera candidatos, ordenados por especificidade
 /// (caminho completo primeiro; sufixos mais curtos depois) e, dentro de cada sufixo,
 /// pela ordem das raízes configuradas.

@@ -127,7 +127,6 @@ docker run -d \
   --name $CONTAINER \
   -p 8080:80 \
   --restart unless-stopped \
-  -e MEDIA_ROOTS=/mnt/media \
   -e SQLITE_CONNECTION_STRING='Data Source=/data/app.db' \
   -e APP_CONFIG_PATH=/data/app-config.json \
   -e LOG_LEVEL=Information \
@@ -135,7 +134,6 @@ docker run -d \
   -e CORS_ORIGINS='http://localhost:8080,http://localhost:5173' \
   -e CSP_ALLOWED_CONNECT_HOSTS='' \
   -v plex_autoplay_data:/data \
-  -v /media/Dados/Medias:/mnt/media:ro \
   $IMAGE_NAME:$TAG
 "
 

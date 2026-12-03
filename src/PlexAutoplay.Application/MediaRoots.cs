@@ -87,25 +87,6 @@ public static class MediaRoots
             return [];
         }
     }
-
-    /// <summary>Aceita JSON array ou lista separada por \n, "," ou ":".</summary>
-    public static IReadOnlyList<string> ParseEnvironment(string? value)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            return [];
-        }
-
-        var trimmed = value.Trim();
-        if (trimmed.StartsWith('['))
-        {
-            return Parse(trimmed);
-        }
-
-        return trimmed
-            .Split(['\n', '\r', ',', ':'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .ToArray();
-    }
 }
 
 /// <summary>Validação única da URL do Plex (http/https absoluta, sem barra final).</summary>

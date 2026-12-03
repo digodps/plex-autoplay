@@ -24,17 +24,8 @@ public sealed class SqliteAppSettingsStore : IAppSettingsStore
         var values = rows.ToDictionary(row => row.Key, row => row.Value);
         var defaults = AppSettingsSnapshot.Defaults;
 
-        // MediaRoots: prioriza env var (permitindo reconfiguração sem editar DB)
-        var envMediaRoots = Environment.GetEnvironmentVariable("MEDIA_ROOTS");
-        IReadOnlyList<string> mediaRoots;
-        if (!string.IsNullOrWhiteSpace(envMediaRoots))
-        {
-            mediaRoots = MediaRoots.ParseEnvironment(envMediaRoots);
-        }
-        else
-        {
-            mediaRoots = MediaRoots.Parse(Get(values, AppSettingKeys.MediaRoots, ""));
-        }
+        // MediaRoots: sempre do banco (zero dependência de env var)
+        var mediaRoots = MediaRoots.Parse(Get(values, AppSettingKeys.MediaRoots, ""));
 
         return new AppSettingsSnapshot(
             Get(values, AppSettingKeys.PlexUrl, ""),
@@ -111,7 +102,7 @@ public static class AppSettingsSeeder
                     _ => ""
                 };
 
-                var value = Environment.GetEnvironmentVariable(key) ?? fallback;
+                var value = fallback;
                 await connection.ExecuteAsync(
                     "INSERT INTO AppSetting (Key, Value) VALUES (@Key, @Value)",
                     new { Key = key, Value = value },
