@@ -12,6 +12,8 @@ public interface IScanJobRepository
     Task<ScanJob?> GetAsync(string jobId);
     /// <summary>Obtém job mais recente.</summary>
     Task<ScanJob?> GetLatestAsync();
+    /// <summary>Lista todos os jobs (ordenado por CreatedAt Desc).</summary>
+    Task<IEnumerable<ScanJob>> GetAllAsync();
     /// <summary>Lista histórico paginado de jobs.</summary>
     Task<List<ScanJob>> GetHistoryAsync(int page = 1, int pageSize = 100);
     /// <summary>Atualiza status e contadores do job.</summary>

@@ -149,8 +149,18 @@ public sealed class FileSystemAwareSyncUseCase
 
                 episodesScanned++;
 
+                // Persistir série primeiro (evita FOREIGN KEY constraint no episódio)
+                await _seriesRepo.UpsertAsync(new PlexAutoplay.Domain.Entities.Series
+                {
+                    RatingKey = plexSeries.RatingKey,
+                    Title = plexSeries.Title,
+                    Summary = plexSeries.Summary,
+                    Thumb = plexSeries.Thumb,
+                    Genre = plexSeries.Genre
+                });
+
                 // Persistir metadados do episódio
-                await _episodeRepo.UpsertAsync(new SeriesEpisode
+                await _episodeRepo.UpsertAsync(new PlexAutoplay.Domain.Entities.SeriesEpisode
                 {
                     RatingKey = plexEp.RatingKey,
                     SeriesRatingKey = plexSeries.RatingKey,

@@ -61,6 +61,16 @@ public sealed class SqliteScanJobRepository : IScanJobRepository
         return row != null ? MapJob(row) : null;
     }
 
+    public async Task<IEnumerable<ScanJob>> GetAllAsync()
+    {
+        const string sql = "SELECT * FROM ScanJob ORDER BY CreatedAt DESC";
+
+        await using var conn = CreateConnection();
+        await conn.OpenAsync();
+        var rows = await conn.QueryAsync(sql);
+        return rows.Select(MapJob).ToList();
+    }
+
     public async Task<ScanJob?> GetActiveOrLatestAsync()
     {
         const string sql = """
