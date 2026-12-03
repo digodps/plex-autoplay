@@ -174,11 +174,27 @@ export const useAuthStore = defineStore('auth', () => {
   }) {
     loading.value = true
     error.value = null
+    const t = i18n.global.t
     try {
       const response = await api.auth.setup(data)
       if (!response.ok) {
-        const err = await response.json()
-        throw new Error(err.errors?.[0] || 'Setup failed')
+        let errBody = ''
+        try {
+          errBody = await response.clone().text()
+        } catch {
+          // ignore
+        }
+        let msg = t('auth.setupFailed')
+        try {
+          const err = JSON.parse(errBody)
+          const errorCode = err.errors?.[0] || err.message
+          if (errorCode) {
+            msg = t(`auth.${errorCode}`)
+          }
+        } catch {
+          console.error('[setup] Non-JSON error response:', response.status, errBody)
+        }
+        throw new Error(msg)
       }
       const result = await response.json()
       if (result?.token) {
