@@ -7,7 +7,7 @@ public interface IPlexApiClient
 {
     Task<PlexLibrariesResult> GetLibrariesAsync();
     Task<PlexEpisodesResult> GetEpisodesAsync(string sectionKey);
-    Task<PlexSeriesPage> GetSeriesAsync(string sectionKey, int containerStart, int containerSize, string? titleQuery = null);
+    Task<PlexSeriesPage> GetSeriesAsync(string sectionKey, int containerStart, int containerSize);
     Task<PlexEpisodesResult> GetSeriesEpisodesAsync(string seriesKey);
     Task<PlexMoviesPage> GetMoviesAsync(string sectionKey, int containerStart, int containerSize);
     Task<PlexIdentityResult> GetIdentityAsync(string plexUrl, string plexToken);

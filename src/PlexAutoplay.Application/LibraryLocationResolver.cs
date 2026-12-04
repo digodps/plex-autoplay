@@ -35,44 +35,52 @@ public class LibraryLocationResolver
 
             PlexLibraryDto? matched = null;
 
-            // Primeiro: tenta match direto (prefix/suffix)
+            // Primeiro: tenta match direto (prefix). Quando vários locations/ bibliotecas
+            // casam, vence o prefixo MAIS LONGO (ex: /mnt/Medias/Animes vence /mnt/Medias).
+            var bestLength = 0;
             foreach (var lib in libraries)
             {
-                if (matched != null) break;
-
                 if (lib.Locations == null || lib.Locations.Count == 0)
                     continue;
 
                 foreach (var location in lib.Locations)
                 {
-                    if (matched != null) break;
                     if (string.IsNullOrEmpty(location)) continue;
 
                     var normalizedLoc = Normalize(location);
                     if (string.IsNullOrEmpty(normalizedLoc)) continue;
 
-                    // Match 1: MediaRoot é prefix de Location (ex: /media → /media/Animes)
-                    if (normalizedLoc.StartsWith(normalizedRoot, StringComparison.OrdinalIgnoreCase))
+                    // Match 1: Location começa com MediaRoot em fronteira de diretório (ex: /media → /media/Animes)
+                    if (IsPrefixPath(normalizedRoot, normalizedLoc))
                     {
-                        matched = lib;
-                        break;
+                        if (normalizedLoc.Length > bestLength)
+                        {
+                            bestLength = normalizedLoc.Length;
+                            matched = lib;
+                        }
+                        continue;
                     }
 
-                    // Match 2: Location é prefix de MediaRoot (ex: /media/Animes → /media/Animes/S01)
-                    if (normalizedRoot.StartsWith(normalizedLoc, StringComparison.OrdinalIgnoreCase))
+                    // Match 2: MediaRoot começa com Location em fronteira de diretório (ex: /media/Animes → /media/Animes/S01)
+                    if (IsPrefixPath(normalizedLoc, normalizedRoot))
                     {
-                        matched = lib;
-                        break;
+                        if (normalizedLoc.Length > bestLength)
+                        {
+                            bestLength = normalizedLoc.Length;
+                            matched = lib;
+                        }
                     }
                 }
             }
 
-            // Segundo: tenta cross-namespace suffix (ex: /mnt/media/Animes ↔ /Media/Animes)
+            // Segundo: tenta cross-namespace suffix (ex: /mnt/media/Animes ↔ /Media/Animes).
+            // Vence o suffix mais longo (mais específico).
             if (matched == null)
             {
                 var rootSuffix = RelativeSuffix(normalizedRoot);
                 if (!string.IsNullOrEmpty(rootSuffix))
                 {
+                    var bestSuffixLength = 0;
                     foreach (var lib in libraries)
                     {
                         if (lib.Locations == null) continue;
@@ -84,14 +92,13 @@ public class LibraryLocationResolver
                             if (string.IsNullOrEmpty(normalizedLoc)) continue;
 
                             var locSuffix = RelativeSuffix(normalizedLoc);
-                            if (rootSuffix.Equals(locSuffix, StringComparison.OrdinalIgnoreCase))
+                            if (rootSuffix.Equals(locSuffix, StringComparison.OrdinalIgnoreCase) &&
+                                locSuffix.Length > bestSuffixLength)
                             {
+                                bestSuffixLength = locSuffix.Length;
                                 matched = lib;
-                                break;
                             }
                         }
-
-                        if (matched != null) break;
                     }
                 }
             }
@@ -136,13 +143,13 @@ public class LibraryLocationResolver
         if (_rootToLibrary.TryGetValue(normalized, out var directMatch))
             return directMatch;
 
-        // Busca por prefix: verifica se filePath está sob algum MediaRoot mapeado
+        // Busca por prefix (em fronteira de diretório): verifica se filePath está sob algum MediaRoot mapeado
         PlexLibraryDto? bestMatch = null;
         int bestMatchLength = 0;
 
         foreach (var kvp in _rootToLibrary)
         {
-            if (normalized.StartsWith(kvp.Key, StringComparison.OrdinalIgnoreCase) && kvp.Key.Length > bestMatchLength)
+            if (IsPrefixPath(kvp.Key, normalized) && kvp.Key.Length > bestMatchLength)
             {
                 bestMatch = kvp.Value;
                 bestMatchLength = kvp.Key.Length;
@@ -163,7 +170,7 @@ public class LibraryLocationResolver
         // Busca por prefix no suffix: verifica se fileSuffix começa com algum suffix mapeado
         foreach (var kvp in _suffixMap)
         {
-            if (fileSuffix.StartsWith(kvp.Key, StringComparison.OrdinalIgnoreCase) && kvp.Key.Length > bestMatchLength)
+            if (IsPrefixPath(kvp.Key, fileSuffix) && kvp.Key.Length > bestMatchLength)
             {
                 bestMatch = kvp.Value;
                 bestMatchLength = kvp.Key.Length;
@@ -177,10 +184,10 @@ public class LibraryLocationResolver
         if (_libraryLocations.TryGetValue(normalized, out var reverseMatch))
             return reverseMatch;
 
-        // Busca por prefix nas locations
+        // Busca por prefix nas locations (em fronteira de diretório)
         foreach (var kvp in _libraryLocations)
         {
-            if (normalized.StartsWith(kvp.Key, StringComparison.OrdinalIgnoreCase) && kvp.Key.Length > bestMatchLength)
+            if (IsPrefixPath(kvp.Key, normalized) && kvp.Key.Length > bestMatchLength)
             {
                 bestMatch = kvp.Value;
                 bestMatchLength = kvp.Key.Length;
@@ -204,6 +211,21 @@ public class LibraryLocationResolver
     /// Retorna o número de MediaRoots mapeados para bibliotecas Plex.
     /// </summary>
     public int MappedRootCount => _rootToLibrary.Count;
+
+    /// <summary>
+    /// true quando <paramref name="prefix"/> é prefixo de <paramref name="path"/>
+    /// em fronteira de diretório (ex: "/a/b" é prefixo de "/a/b/c", mas NÃO de "/a/b2").
+    /// </summary>
+    private static bool IsPrefixPath(string prefix, string path)
+    {
+        if (string.IsNullOrEmpty(prefix) || string.IsNullOrEmpty(path))
+            return false;
+
+        if (prefix.Equals(path, StringComparison.OrdinalIgnoreCase))
+            return true;
+
+        return path.StartsWith(prefix.TrimEnd('/', '\\') + "/", StringComparison.OrdinalIgnoreCase);
+    }
 
     /// <summary>
     /// Extrai o último componente do caminho (suffix).

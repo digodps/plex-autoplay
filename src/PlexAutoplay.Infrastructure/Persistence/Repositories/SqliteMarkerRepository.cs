@@ -17,6 +17,11 @@ public class SqliteMarkerRepository : IMarkerRepository
         _connectionString = connectionString;
     }
 
+    /// <summary>
+    /// Returns the connection string for external use (e.g., parallel insert retry).
+    /// </summary>
+    public string GetConnectionString() => _connectionString;
+
     private DbConnection CreateConnection() => new SqliteConnection(_connectionString);
 
     public async Task<IEnumerable<Marker>> GetAllAsync()
@@ -87,11 +92,72 @@ public class SqliteMarkerRepository : IMarkerRepository
         return new HashSet<string>(rows);
     }
 
-    public async Task DeleteByEpisodeRatingKeyAsync(string episodeRatingKey)
+    public async Task<HashSet<(string RatingKey, string Kind)>> GetAllExistingMarkerPairsAsync()
     {
         using var conn = CreateConnection();
-        await conn.ExecuteAsync(
-            "DELETE FROM Markers WHERE RatingKey = @RatingKey",
-            new { RatingKey = episodeRatingKey });
+        var rows = await conn.QueryAsync("SELECT RatingKey, Kind FROM Markers WHERE Kind IN ('intro', 'credits')");
+        var result = new HashSet<(string RatingKey, string Kind)>();
+        foreach (var row in rows)
+        {
+            result.Add((row.RatingKey, row.Kind));
+        }
+        return result;
+    }
+
+    public async Task DeleteByEpisodeRatingKeyAsync(string episodeRatingKey)
+    {
+        await ExecuteWithRetry(async () =>
+        {
+            using var conn = CreateConnection();
+            await conn.ExecuteAsync(
+                "DELETE FROM Markers WHERE RatingKey = @RatingKey",
+                new { RatingKey = episodeRatingKey });
+        });
+    }
+
+    /// <summary>
+    /// Executes an async action with exponential backoff retry for SQLITE_BUSY/LOCKED errors.
+    /// Max 3 attempts with delays of 10ms, 50ms, 200ms.
+    /// </summary>
+    public static async Task ExecuteWithRetry(Func<Task> action, int maxRetries = 3)
+    {
+        var delays = new[] { TimeSpan.FromMilliseconds(10), TimeSpan.FromMilliseconds(50), TimeSpan.FromMilliseconds(200) };
+
+        for (var attempt = 0; attempt <= maxRetries; attempt++)
+        {
+            try
+            {
+                await action();
+                return; // Success
+            }
+            catch (Microsoft.Data.Sqlite.SqliteException ex) when (
+                (ex.SqliteErrorCode == 5 || ex.SqliteErrorCode == 6) && // SQLITE_BUSY = 5, SQLITE_LOCKED = 6
+                attempt < maxRetries)
+            {
+                var delay = delays[attempt];
+                await Task.Delay(delay);
+            }
+            catch (DbException ex) when (
+                (ex.Message.Contains("BUSY") || ex.Message.Contains("LOCKED")) &&
+                attempt < maxRetries)
+            {
+                var delay = delays[attempt];
+                await Task.Delay(delay);
+            }
+        }
+
+        // Retry exhausted — re-throw
+        await action();
+    }
+
+    public async Task AddAsyncWithRetry(Marker marker)
+    {
+        await ExecuteWithRetry(async () =>
+        {
+            using var conn = CreateConnection();
+            await conn.ExecuteAsync(
+                "INSERT INTO Markers (RatingKey, Kind, StartMs, EndMs, Origin) VALUES (@RatingKey, @Kind, @StartMs, @EndMs, @Origin)",
+                marker);
+        });
     }
 }

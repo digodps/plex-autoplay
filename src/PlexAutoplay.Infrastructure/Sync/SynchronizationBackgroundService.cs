@@ -68,6 +68,8 @@ public class SynchronizationBackgroundService : BackgroundService
                 continue;
             }
 
+            _logger.LogDebug("SynchronizationBackgroundService: nenhum job na fila, aguardando 10s...");
+
             try
             {
                 await Task.Delay(TimeSpan.FromSeconds(10), stoppingToken);
@@ -92,9 +94,13 @@ public class SynchronizationBackgroundService : BackgroundService
         using (var scope = _serviceProvider.CreateScope())
         {
             var scanJobs = scope.ServiceProvider.GetRequiredService<IScanJobRepository>();
+            _logger.LogDebug("SynchronizationBackgroundService: buscando job na fila...");
             var queuedJob = await scanJobs.GetQueuedAsync();
             if (queuedJob == null)
+            {
+                _logger.LogDebug("SynchronizationBackgroundService: nenhum job encontrado");
                 return false;
+            }
 
             jobId = queuedJob.JobId;
             trigger = queuedJob.Trigger;
@@ -102,11 +108,16 @@ public class SynchronizationBackgroundService : BackgroundService
             seriesKey = queuedJob.CurrentSeriesKey;
             episodeRatingKey = queuedJob.CurrentEpisodeKey;
 
+            _logger.LogInformation("SynchronizationBackgroundService: job encontrado {JobId} (trigger={Trigger}) - marcando como running", jobId, trigger);
+
             // Atualizar para running
+            var oldStatus = queuedJob.Status;
             queuedJob.Status = "running";
             queuedJob.CurrentStep = "starting";
             queuedJob.UpdatedAt = DateTime.UtcNow;
+            _logger.LogInformation("SynchronizationBackgroundService: atualizando job {JobId} de {OldStatus} para running/starting", jobId, oldStatus);
             await scanJobs.UpdateAsync(queuedJob);
+            _logger.LogInformation("SynchronizationBackgroundService: job {JobId} confirmado como running", jobId);
         }
 
         if (jobId == null)
@@ -119,15 +130,23 @@ public class SynchronizationBackgroundService : BackgroundService
             var mode = trigger switch
             {
                 "watcher" => FileSystemAwareSyncUseCase.SyncMode.Episode,
+                "websocket" when !string.IsNullOrEmpty(episodeRatingKey) => FileSystemAwareSyncUseCase.SyncMode.Episode,
+                "websocket" when !string.IsNullOrEmpty(seriesKey) => FileSystemAwareSyncUseCase.SyncMode.Series,
+                "websocket" when !string.IsNullOrEmpty(libraryKey) => FileSystemAwareSyncUseCase.SyncMode.Library,
+                "websocket" => FileSystemAwareSyncUseCase.SyncMode.All,
                 "manual" when !string.IsNullOrEmpty(seriesKey) => FileSystemAwareSyncUseCase.SyncMode.Series,
                 "manual" when !string.IsNullOrEmpty(libraryKey) => FileSystemAwareSyncUseCase.SyncMode.Library,
                 _ => FileSystemAwareSyncUseCase.SyncMode.All
             };
 
+            _logger.LogInformation("SynchronizationBackgroundService: job {JobId} trigger={Trigger} → mode={Mode}", jobId, trigger, mode);
+
             using var scope = _serviceProvider.CreateScope();
             var settings = scope.ServiceProvider.GetRequiredService<IAppSettingsStore>();
             var appSettings = await settings.GetAsync();
             var mediaRoots = appSettings.MediaRoots;
+
+            _logger.LogInformation("SynchronizationBackgroundService: iniciando processamento do job {JobId} com {MediaRoots} media roots", jobId, mediaRoots.Count);
 
             var syncUseCase = scope.ServiceProvider.GetRequiredService<FileSystemAwareSyncUseCase>();
             var request = new FileSystemAwareSyncUseCase.SyncRequest(
@@ -136,7 +155,9 @@ public class SynchronizationBackgroundService : BackgroundService
                 !string.IsNullOrEmpty(seriesKey) ? seriesKey : null,
                 !string.IsNullOrEmpty(episodeRatingKey) ? episodeRatingKey : null);
 
-            var result = await syncUseCase.RunAsync(request, mediaRoots, stoppingToken);
+            _logger.LogInformation("SynchronizationBackgroundService: executando RunAsync para {JobId}", jobId);
+            var result = await syncUseCase.RunAsync(request, mediaRoots, stoppingToken, jobId);
+            _logger.LogInformation("SynchronizationBackgroundService: RunAsync concluído para {JobId}", jobId);
 
             // Atualizar job com resultados
             using var scope2 = _serviceProvider.CreateScope();

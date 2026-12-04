@@ -105,3 +105,4 @@ src/PlexAutoplay.Web/package-lock.json
 # Estado de storage do browser gerado pelo global-setup (contém JWT válido;
 # não é usado pelo playwright.config, que define storageState vazio por projeto)
 tests/e2e/storageState.json
+data/

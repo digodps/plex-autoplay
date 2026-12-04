@@ -43,7 +43,8 @@ public interface IScanJobRepository
         string? seriesKey = null, string? seriesTitle = null,
         string? episodeKey = null, string? episodeTitle = null,
         int? seasonNumber = null, int? episodeNumber = null,
-        string? markerStatus = null, string? markerDetails = null, string? markerError = null);
+        string? markerStatus = null, string? markerDetails = null, string? markerError = null,
+        int? processedDelta = null, int? skippedDelta = null, int? errorsDelta = null);
 }
 
 /// <summary>Porta para persistência e recuperação de linhas de log de varredura.</summary>
