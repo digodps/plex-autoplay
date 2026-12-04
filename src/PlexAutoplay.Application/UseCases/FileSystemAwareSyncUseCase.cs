@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging;
 using PlexAutoplay.Application;
 using PlexAutoplay.Domain.Entities;
 using PlexAutoplay.Domain.Ports;
+using System.Collections.Concurrent;
 using System.Text.RegularExpressions;
 
 namespace PlexAutoplay.Application.UseCases;
@@ -95,6 +96,9 @@ public sealed class FileSystemAwareSyncUseCase
         var showLibraries = librariesResult.Failed ? (IReadOnlyList<PlexLibraryDto>)[] : librariesResult.Libraries.Where(l => l.Type == "show").ToList();
         _libraryResolver.Build(mediaRoots, showLibraries);
 
+        // D5: Dictionary-based library lookup (O(1) vs O(n))
+        var libraryDict = showLibraries.ToDictionary(l => l.Key, l => l);
+
         // Indexar todas as séries de todas as bibliotecas Plex (uma única passada paginada).
         // O filtro ?title.contains= do servidor é ignorado, então a correspondência é feita
         // localmente sobre este índice.
@@ -129,6 +133,10 @@ public sealed class FileSystemAwareSyncUseCase
             _scanJobs.UpdateTrace(jobId, "disk:scanned");
         }
 
+        // D1: Bulk load existing markers (single query, HashSet for O(1) lookup)
+        var existingMarkers = await _markerRepo.GetAllExistingMarkerPairsAsync();
+        _logger.LogDebug("[FSA] Marcadores existentes carregados em bulk: {Count} pares", existingMarkers.Count);
+
         foreach (var scan in diskScans)
         {
             ct.ThrowIfCancellationRequested();
@@ -152,8 +160,41 @@ public sealed class FileSystemAwareSyncUseCase
                     plexSeries.RatingKey, plexSeries.Title);
             }
 
-            // Buscar episódios da série
-            var episodesResult = await _plexClient.GetSeriesEpisodesAsync(plexSeries.RatingKey);
+            // Buscar episódios da série — tentar batch por biblioteca primeiro
+            PlexEpisodesResult episodesResult;
+            var sectionKey = indexed.Library.Key;
+            try
+            {
+                var allEpisodesResult = await _plexClient.GetEpisodesAsync(sectionKey);
+                if (!allEpisodesResult.Failed && allEpisodesResult.Episodes.Count > 0)
+                {
+                    // Filtrar localmente os episódios desta série (usando ParentRatingKey)
+                    var seriesEpisodes = allEpisodesResult.Episodes
+                        .Where(e => !string.IsNullOrEmpty(e.ParentRatingKey) && e.ParentRatingKey.Contains(plexSeries.RatingKey))
+                        .ToList();
+                    if (seriesEpisodes.Count > 0)
+                    {
+                        _logger.LogDebug("[FSA] Batch fetch: {Count} episódios obtidos por sectionKey {SectionKey}", seriesEpisodes.Count, sectionKey);
+                        episodesResult = new PlexEpisodesResult(seriesEpisodes, false, null);
+                    }
+                    else
+                    {
+                        _logger.LogDebug("[FSA] Batch fetch retornou 0 para esta série, fallback para per-series");
+                        episodesResult = await _plexClient.GetSeriesEpisodesAsync(plexSeries.RatingKey);
+                    }
+                }
+                else
+                {
+                    _logger.LogDebug("[FSA] Batch fetch falhou ou vazio, fallback para per-series");
+                    episodesResult = await _plexClient.GetSeriesEpisodesAsync(plexSeries.RatingKey);
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogDebug("[FSA] Batch fetch exception: {Error}, fallback para per-series", ex.Message);
+                episodesResult = await _plexClient.GetSeriesEpisodesAsync(plexSeries.RatingKey);
+            }
+
             if (episodesResult.Failed)
             {
                 _logger.LogWarning("[FSA] Falha ao buscar episódios de {Series}: {Error}", plexSeries.Title, episodesResult.ErrorMessage);
@@ -161,6 +202,44 @@ public sealed class FileSystemAwareSyncUseCase
             }
 
             var plexEpisodes = episodesResult.Episodes.ToList();
+
+            // D4: Prepare HashSet guards for library/series upsert (once per series)
+            var knownLibraries = new HashSet<string>();
+            var knownSeries = new HashSet<string>();
+
+            // Resolver biblioteca uma vez por série (fora do loop de episódios)
+            var library = _libraryResolver.Resolve(scan.EpisodePaths[0].FilePath);
+            var libraryRatingKey = library?.Key ?? indexed.Library.Key;
+
+            // Persistir biblioteca uma vez (evita FOREIGN KEY constraint na série)
+            if (!string.IsNullOrEmpty(libraryRatingKey) && !knownLibraries.Contains(libraryRatingKey))
+            {
+                if (libraryDict.TryGetValue(libraryRatingKey, out var plexLib))
+                {
+                    await _libraryRepo.UpsertAsync(new Library
+                    {
+                        RatingKey = plexLib.Key,
+                        Title = plexLib.Title
+                    });
+                    knownLibraries.Add(libraryRatingKey);
+                    _logger.LogDebug("[FSA] Biblioteca persistida: {Title} ({Key})", plexLib.Title, plexLib.Key);
+                }
+            }
+
+            // Persistir série uma vez (evita FOREIGN KEY constraint no episódio)
+            if (!knownSeries.Contains(plexSeries.RatingKey))
+            {
+                await _seriesRepo.UpsertAsync(new PlexAutoplay.Domain.Entities.Series
+                {
+                    RatingKey = plexSeries.RatingKey,
+                    LibraryRatingKey = libraryRatingKey,
+                    Title = plexSeries.Title,
+                    Summary = plexSeries.Summary,
+                    Thumb = plexSeries.Thumb,
+                    Genre = plexSeries.Genre
+                });
+                knownSeries.Add(plexSeries.RatingKey);
+            }
 
             // Para cada episódio do disco, encontrar correspondência no Plex
             foreach (var diskEp in scan.EpisodePaths)
@@ -181,66 +260,19 @@ public sealed class FileSystemAwareSyncUseCase
 
                 episodesScanned++;
 
-                // Resolver biblioteca Plex a partir do caminho do episódio
-                var library = _libraryResolver.Resolve(scan.EpisodePaths[0].FilePath);
-                var libraryRatingKey = library?.Key ?? indexed.Library.Key;
-
-                // Persistir biblioteca primeiro (evita FOREIGN KEY constraint na série)
-                if (!string.IsNullOrEmpty(libraryRatingKey))
-                {
-                    var existingLib = await _libraryRepo.GetByRatingKeyAsync(libraryRatingKey);
-                    if (existingLib == null)
-                    {
-                        var plexLib = showLibraries.FirstOrDefault(l => l.Key == libraryRatingKey);
-                        if (plexLib != null)
-                        {
-                            await _libraryRepo.UpsertAsync(new Library
-                            {
-                                RatingKey = plexLib.Key,
-                                Title = plexLib.Title
-                            });
-                            _logger.LogDebug("[FSA] Biblioteca persistida: {Title} ({Key})", plexLib.Title, plexLib.Key);
-                        }
-                    }
-                }
-
-                // Persistir série primeiro (evita FOREIGN KEY constraint no episódio)
-                await _seriesRepo.UpsertAsync(new PlexAutoplay.Domain.Entities.Series
-                {
-                    RatingKey = plexSeries.RatingKey,
-                    LibraryRatingKey = libraryRatingKey,
-                    Title = plexSeries.Title,
-                    Summary = plexSeries.Summary,
-                    Thumb = plexSeries.Thumb,
-                    Genre = plexSeries.Genre
-                });
-
-                // Persistir metadados do episódio
-                await _episodeRepo.UpsertAsync(new PlexAutoplay.Domain.Entities.SeriesEpisode
-                {
-                    RatingKey = plexEp.RatingKey,
-                    SeriesRatingKey = plexSeries.RatingKey,
-                    SeasonNumber = plexEp.ParentIndex,
-                    EpisodeNumber = plexEp.Index,
-                    Title = plexEp.Title,
-                    Thumb = plexEp.Thumb ?? "",
-                    UpdatedAt = DateTime.UtcNow
-                });
-
                 // Trace: episódio atual
                 if (!string.IsNullOrEmpty(jobId))
                 {
-                    var libKey = libraryRatingKey;
-                    var libTitle = showLibraries.FirstOrDefault(l => l.Key == libKey)?.Title;
-                    _scanJobs.UpdateTrace(jobId, "markers:episode", libKey, libTitle,
+                    var libTitle = libraryDict.TryGetValue(libraryRatingKey, out var libDto) ? libDto.Title : null;
+                    _scanJobs.UpdateTrace(jobId, "markers:episode", libraryRatingKey, libTitle,
                         plexSeries.RatingKey, plexSeries.Title,
                         plexEp.RatingKey, plexEp.Title,
                         plexEp.ParentIndex, plexEp.Index);
                 }
 
-                // Skip se já tem marcador
-                var hasIntro = await _markerRepo.ExistsAsync(plexEp.RatingKey, "intro");
-                var hasCredits = await _markerRepo.ExistsAsync(plexEp.RatingKey, "credits");
+                // D1: Skip se já tem marcador (HashSet O(1) vs DB query)
+                var hasIntro = existingMarkers.Contains((plexEp.RatingKey, "intro"));
+                var hasCredits = existingMarkers.Contains((plexEp.RatingKey, "credits"));
 
                 if (hasIntro && hasCredits)
                 {
@@ -255,6 +287,18 @@ public sealed class FileSystemAwareSyncUseCase
                     _logger.LogDebug("[FSA] SKIP (intro existente): {EpId}", epId);
                 }
 
+                // Persistir metadados do episódio
+                await _episodeRepo.UpsertAsync(new PlexAutoplay.Domain.Entities.SeriesEpisode
+                {
+                    RatingKey = plexEp.RatingKey,
+                    SeriesRatingKey = plexSeries.RatingKey,
+                    SeasonNumber = plexEp.ParentIndex,
+                    EpisodeNumber = plexEp.Index,
+                    Title = plexEp.Title,
+                    Thumb = plexEp.Thumb ?? "",
+                    UpdatedAt = DateTime.UtcNow
+                });
+
                 // Resolver caminho local
                 var localPath = _pathResolver.Resolve(mediaRoots, plexEp.FilePath);
                 if (string.IsNullOrEmpty(localPath) || !System.IO.File.Exists(localPath))
@@ -267,7 +311,7 @@ public sealed class FileSystemAwareSyncUseCase
                     continue;
                 }
 
-                // Detectar marcadores
+                // Detectar marcadores (sequencial para evitar thread pool exhaustion com FFmpeg)
                 try
                 {
                     var markers = _markerDetector.Detect(localPath).ToList();
@@ -288,13 +332,17 @@ public sealed class FileSystemAwareSyncUseCase
                                 }));
                         }
 
-                        if (!await _markerRepo.ExistsAsync(plexEp.RatingKey, marker.Kind))
+                        if (!existingMarkers.Contains((plexEp.RatingKey, marker.Kind)))
                         {
-                            await _markerRepo.AddAsync(marker with
+                            await _markerRepo.AddAsyncWithRetry(new Marker
                             {
                                 RatingKey = plexEp.RatingKey,
+                                Kind = marker.Kind,
+                                StartMs = marker.StartMs,
+                                EndMs = marker.EndMs,
                                 Origin = "detected"
                             });
+                            existingMarkers.Add((plexEp.RatingKey, marker.Kind));
                             markersDetected++;
                             _logger.LogInformation("[FSA] Marcador {Kind} adicionado: {EpId} | {Start}ms-{End}ms",
                                 marker.Kind, epId, marker.StartMs, marker.EndMs);
@@ -347,12 +395,16 @@ public sealed class FileSystemAwareSyncUseCase
     /// </summary>
     private async Task<IReadOnlyList<IndexedSeries>> LoadSeriesIndexAsync(IReadOnlyList<PlexLibraryDto> showLibraries, CancellationToken ct)
     {
-        var index = new List<IndexedSeries>();
+        var index = new ConcurrentBag<IndexedSeries>();
 
-        foreach (var lib in showLibraries)
+        var parallelOptions = new ParallelOptions
         {
-            ct.ThrowIfCancellationRequested();
+            MaxDegreeOfParallelism = Math.Max(2, Math.Min(Environment.ProcessorCount, 8)),
+            CancellationToken = ct
+        };
 
+        await Parallel.ForEachAsync(showLibraries, parallelOptions, async (lib, token) =>
+        {
             var offset = 0;
             var pageSize = 100;
 
@@ -368,7 +420,10 @@ public sealed class FileSystemAwareSyncUseCase
                 if (page.Items.Count == 0)
                     break;
 
-                index.AddRange(page.Items.Select(s => new IndexedSeries(s, lib)));
+                foreach (var s in page.Items)
+                {
+                    index.Add(new IndexedSeries(s, lib));
+                }
 
                 if (page.Items.Count < pageSize)
                     break;
@@ -378,9 +433,9 @@ public sealed class FileSystemAwareSyncUseCase
                 if (offset > 5000) // proteção contra loop em servidores que ignoram paginação
                     break;
             }
-        }
+        });
 
-        return index;
+        return index.ToList();
     }
 
     /// <summary>
