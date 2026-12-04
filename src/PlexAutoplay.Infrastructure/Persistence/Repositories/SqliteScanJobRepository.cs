@@ -43,10 +43,13 @@ public sealed class SqliteScanJobRepository : IScanJobRepository
     {
         const string sql = "SELECT * FROM ScanJob WHERE JobId = @JobId";
 
-        await using var conn = CreateConnection();
-        await conn.OpenAsync();
-        var row = await conn.QueryFirstOrDefaultAsync(sql, new { JobId = jobId });
-        return row != null ? MapJob(row) : null;
+        return await SqliteMarkerRepository.ExecuteWithRetry(async () =>
+        {
+            await using var conn = CreateConnection();
+            await conn.OpenAsync();
+            var row = await conn.QueryFirstOrDefaultAsync(sql, new { JobId = jobId });
+            return row != null ? MapJob(row) : null;
+        });
     }
 
     public Task<ScanJob?> GetByIdAsync(string jobId) => GetAsync(jobId);
@@ -55,20 +58,26 @@ public sealed class SqliteScanJobRepository : IScanJobRepository
     {
         const string sql = "SELECT * FROM ScanJob ORDER BY UpdatedAt DESC LIMIT 1";
 
-        await using var conn = CreateConnection();
-        await conn.OpenAsync();
-        var row = await conn.QueryFirstOrDefaultAsync(sql);
-        return row != null ? MapJob(row) : null;
+        return await SqliteMarkerRepository.ExecuteWithRetry(async () =>
+        {
+            await using var conn = CreateConnection();
+            await conn.OpenAsync();
+            var row = await conn.QueryFirstOrDefaultAsync(sql);
+            return row != null ? MapJob(row) : null;
+        });
     }
 
     public async Task<IEnumerable<ScanJob>> GetAllAsync()
     {
         const string sql = "SELECT * FROM ScanJob ORDER BY CreatedAt DESC";
 
-        await using var conn = CreateConnection();
-        await conn.OpenAsync();
-        var rows = await conn.QueryAsync(sql);
-        return rows.Select(MapJob).ToList();
+        return await SqliteMarkerRepository.ExecuteWithRetry(async () =>
+        {
+            await using var conn = CreateConnection();
+            await conn.OpenAsync();
+            var rows = await conn.QueryAsync(sql);
+            return rows.Select(MapJob).ToList();
+        });
     }
 
     public async Task<ScanJob?> GetActiveOrLatestAsync()
@@ -82,21 +91,24 @@ public sealed class SqliteScanJobRepository : IScanJobRepository
             LIMIT 1
             """;
 
-        await using var conn = CreateConnection();
-        await conn.OpenAsync();
-        var row = await conn.QueryFirstOrDefaultAsync(sql);
-        if (row != null) return MapJob(row);
+        return await SqliteMarkerRepository.ExecuteWithRetry(async () =>
+        {
+            await using var conn = CreateConnection();
+            await conn.OpenAsync();
+            var row = await conn.QueryFirstOrDefaultAsync(sql);
+            if (row != null) return MapJob(row);
 
-        // Fallback: latest non-completed job
-        const string fallbackSql = """
-            SELECT * FROM ScanJob
-            WHERE Status NOT IN ('completed', 'failed', 'cancelled', 'interrupted')
-            ORDER BY CASE WHEN CurrentStep IS NOT NULL THEN 0 ELSE 1 END,
-                     UpdatedAt DESC
-            LIMIT 1
-            """;
-        var fallbackRow = await conn.QueryFirstOrDefaultAsync(fallbackSql);
-        return fallbackRow != null ? MapJob(fallbackRow) : null;
+            // Fallback: latest non-completed job
+            const string fallbackSql = """
+                SELECT * FROM ScanJob
+                WHERE Status NOT IN ('completed', 'failed', 'cancelled', 'interrupted')
+                ORDER BY CASE WHEN CurrentStep IS NOT NULL THEN 0 ELSE 1 END,
+                         UpdatedAt DESC
+                LIMIT 1
+                """;
+            var fallbackRow = await conn.QueryFirstOrDefaultAsync(fallbackSql);
+            return fallbackRow != null ? MapJob(fallbackRow) : null;
+        });
     }
 
     public async Task<List<ScanJob>> GetHistoryAsync(int page = 1, int pageSize = 100)
@@ -104,10 +116,13 @@ public sealed class SqliteScanJobRepository : IScanJobRepository
         var offset = (page - 1) * pageSize;
         const string sql = "SELECT * FROM ScanJob ORDER BY UpdatedAt DESC LIMIT @Limit OFFSET @Offset";
 
-        await using var conn = CreateConnection();
-        await conn.OpenAsync();
-        var rows = await conn.QueryAsync(sql, new { Limit = pageSize, Offset = offset });
-        return rows.Select(MapJob).ToList();
+        return await SqliteMarkerRepository.ExecuteWithRetry(async () =>
+        {
+            await using var conn = CreateConnection();
+            await conn.OpenAsync();
+            var rows = await conn.QueryAsync(sql, new { Limit = pageSize, Offset = offset });
+            return rows.Select(MapJob).ToList();
+        });
     }
 
     public async Task UpdateTraceAsync(string jobId, string step, string? libraryKey = null, string? libraryTitle = null,
@@ -247,10 +262,13 @@ public sealed class SqliteScanJobRepository : IScanJobRepository
             LIMIT 1
             """;
 
-        await using var conn = CreateConnection();
-        await conn.OpenAsync();
-        var row = await conn.QueryFirstOrDefaultAsync(sql);
-        return row != null ? MapJob(row) : null;
+        return await SqliteMarkerRepository.ExecuteWithRetry(async () =>
+        {
+            await using var conn = CreateConnection();
+            await conn.OpenAsync();
+            var row = await conn.QueryFirstOrDefaultAsync(sql);
+            return row != null ? MapJob(row) : null;
+        });
     }
 
     public async Task<int> RemovePendingManualJobsAsync()
