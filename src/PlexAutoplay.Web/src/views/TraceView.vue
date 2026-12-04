@@ -239,44 +239,53 @@ onUnmounted(() => {
           Itens Processando / Processados
         </h3>
         
-        <div class="space-y-1.5 max-h-[28rem] overflow-y-auto">
+        <div class="space-y-2 max-h-[28rem] overflow-y-auto">
           <div
             v-for="(entry, idx) in traceEntries"
             :key="entry.EpisodeKey + '-' + entry.Timestamp"
-            class="flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all duration-300"
-            :class="idx === 0 ? 'bg-accent/10 border border-accent/30' : 'hover:bg-bg-secondary'"
+            class="bg-bg-secondary rounded-lg border border-border p-3 transition-all duration-300"
+            :class="idx === 0 ? 'border-accent/50 shadow-sm shadow-accent/5' : ''"
           >
-            <!-- Status Icon -->
-            <span class="text-lg flex-shrink-0" :class="getEpisodeStatusColor(entry.Status)">
-              {{ getEpisodeStatusIcon(entry.Status) }}
-            </span>
-            
-            <!-- Description -->
-            <div class="flex-1 min-w-0 space-y-0.5">
-              <p v-if="entry.LibraryTitle" class="text-xs text-text-muted truncate">
-                Biblioteca: {{ entry.LibraryTitle }}
-              </p>
-              <p v-if="entry.SeriesTitle" class="text-xs text-text-muted truncate">
-                Série: {{ entry.SeriesTitle }}
-              </p>
-              <p v-if="entry.SeasonNumber && entry.EpisodeNumber" class="text-sm font-medium text-text-primary truncate">
-                <span>S{{ String(entry.SeasonNumber).padStart(2, '0') }}E{{ String(entry.EpisodeNumber).padStart(2, '0') }} ·</span>
-                <span class="text-text-secondary font-normal">{{ entry.Title }}</span>
-              </p>
-              <p v-else class="text-sm font-medium text-text-primary truncate">
-                {{ entry.Title || '—' }}
-              </p>
+            <div class="flex items-start gap-3">
+              <!-- Status Icon -->
+              <span class="text-xl flex-shrink-0 mt-0.5" :class="getEpisodeStatusColor(entry.Status)">
+                {{ getEpisodeStatusIcon(entry.Status) }}
+              </span>
+              
+              <!-- Content -->
+              <div class="flex-1 min-w-0 space-y-0.5">
+                <!-- Library + Series -->
+                <div class="flex flex-wrap gap-x-3 gap-y-0.5">
+                  <span v-if="entry.LibraryTitle" class="text-[11px] text-text-muted font-medium">
+                    📚 {{ entry.LibraryTitle }}
+                  </span>
+                  <span v-if="entry.SeriesTitle" class="text-[11px] text-text-muted font-medium">
+                    🎬 {{ entry.SeriesTitle }}
+                  </span>
+                </div>
+                
+                <!-- Episode Title + S01E02 -->
+                <p class="text-sm font-semibold text-text-primary leading-tight">
+                  <template v-if="entry.SeasonNumber && entry.EpisodeNumber">
+                    <span class="text-accent font-mono text-xs">
+                      S{{ String(entry.SeasonNumber).padStart(2, '0') }}E{{ String(entry.EpisodeNumber).padStart(2, '0') }}
+                    </span>
+                    <span class="ml-1.5">·</span>
+                  </template>
+                  <span class="text-text-primary">{{ entry.Title }}</span>
+                </p>
+              </div>
+              
+              <!-- Right side: Status + Time -->
+              <div class="flex flex-col items-end gap-1 flex-shrink-0">
+                <span class="badge text-[10px] px-1.5 py-0.5" :class="entry.EventType === 'series' ? 'badge-info' : 'badge-ghost'">
+                  {{ entry.Status }}
+                </span>
+                <span class="text-[10px] text-text-muted">
+                  {{ entry.RelativeTime }}
+                </span>
+              </div>
             </div>
-            
-            <!-- Status Badge -->
-            <span class="badge text-xs flex-shrink-0" :class="entry.EventType === 'series' ? 'badge-info' : 'badge-ghost'">
-              {{ entry.Status }}
-            </span>
-            
-            <!-- Relative Time -->
-            <span class="text-xs text-text-muted flex-shrink-0">
-              {{ entry.RelativeTime }}
-            </span>
           </div>
           
           <div v-if="traceEntries.length === 0 && (trace.status === 'running' || trace.status === 'queued')" class="text-center py-6 text-text-muted text-sm">
