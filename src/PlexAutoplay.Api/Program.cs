@@ -168,7 +168,6 @@ app.MapImageEndpoints();
 app.MapFileSystemEndpoints();
 app.MapPlexIdentityEndpoint();
 app.MapTraceEndpoints();
-app.MapTraceEntriesEndpoint();
 
 // Health check
 app.MapGet("/health", () => Results.Ok(new { status = "healthy", timestamp = DateTime.UtcNow }))

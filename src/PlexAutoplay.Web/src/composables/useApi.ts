@@ -199,6 +199,7 @@ export interface ApiNamespace {
     run: (scope: string) => Promise<Response>
     traceActive: () => Promise<Response>
     trace: (jobId: string) => Promise<Response>
+    traceEntries: (jobId: string, options?: { limit?: number }) => Promise<Response>
   }
   filesystem: {
     directories: (path?: string) => Promise<Response>

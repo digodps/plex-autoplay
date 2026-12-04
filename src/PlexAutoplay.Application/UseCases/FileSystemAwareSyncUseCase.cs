@@ -23,6 +23,7 @@ public sealed class FileSystemAwareSyncUseCase
     private readonly IPathResolver _pathResolver;
     private readonly IScanJobRepository _scanJobs;
     private readonly IScanJobLogStore _scanJobLogs;
+    private readonly ISyncTraceEntryStore _traceEntries;
     private readonly ILogger<FileSystemAwareSyncUseCase> _logger;
     private readonly LibraryLocationResolver _libraryResolver;
 
@@ -36,6 +37,7 @@ public sealed class FileSystemAwareSyncUseCase
         IPathResolver pathResolver,
         IScanJobRepository scanJobs,
         IScanJobLogStore scanJobLogs,
+        ISyncTraceEntryStore traceEntries,
         ILogger<FileSystemAwareSyncUseCase> logger,
         LibraryLocationResolver libraryResolver)
     {
@@ -48,6 +50,7 @@ public sealed class FileSystemAwareSyncUseCase
         _pathResolver = pathResolver;
         _scanJobs = scanJobs;
         _scanJobLogs = scanJobLogs;
+        _traceEntries = traceEntries;
         _logger = logger;
         _libraryResolver = libraryResolver;
     }
@@ -264,14 +267,15 @@ public sealed class FileSystemAwareSyncUseCase
 
                 episodesScanned++;
 
-                // Trace: episódio atual
+                // Trace: episódio em processamento
                 if (!string.IsNullOrEmpty(jobId))
                 {
                     var libTitle = libraryDict.TryGetValue(libraryRatingKey, out var libDto) ? libDto.Title : null;
-                    _scanJobs.UpdateTrace(jobId, "markers:episode", libraryRatingKey, libTitle,
+                    EnqueueEpisodeTrace(jobId, libraryRatingKey, libTitle,
                         plexSeries.RatingKey, plexSeries.Title,
                         plexEp.RatingKey, plexEp.Title,
-                        plexEp.ParentIndex, plexEp.Index);
+                        plexEp.ParentIndex, plexEp.Index,
+                        "processing", null);
                 }
 
                 // D1: Skip se já tem marcador (HashSet O(1) vs DB query)
@@ -310,7 +314,11 @@ public sealed class FileSystemAwareSyncUseCase
                     _logger.LogWarning("[FSA] Arquivo não encontrado: {Path}", localPath ?? "null");
                     if (!string.IsNullOrEmpty(jobId))
                     {
-                        _scanJobs.UpdateTrace(jobId, "markers:episode", markerStatus: "skipped", skippedDelta: 1);
+                        EnqueueEpisodeTrace(jobId, libraryRatingKey, libraryDict.TryGetValue(libraryRatingKey, out var l) ? l.Title : null,
+                            plexSeries.RatingKey, plexSeries.Title,
+                            plexEp.RatingKey, plexEp.Title,
+                            plexEp.ParentIndex, plexEp.Index,
+                            "skipped", "file not found");
                     }
                     continue;
                 }
@@ -590,6 +598,45 @@ public sealed class FileSystemAwareSyncUseCase
         var diskTokens = diskNormalized.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         return diskTokens.Count(t => plexTokens.Contains(t));
     }
+
+    private void EnqueueEpisodeTrace(
+        string? jobId,
+        string libraryKey, string libraryTitle,
+        string seriesKey, string seriesTitle,
+        string episodeKey, string episodeTitle,
+        int? seasonNumber, int? episodeNumber,
+        string status, string? markerDetails = null)
+    {
+        if (string.IsNullOrEmpty(jobId)) return;
+
+        _logger.LogDebug("[FSA] EnqueueEpisodeTrace: {EpisodeTitle}", episodeTitle);
+
+        // Write timeline entry (fire-and-forget)
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await _traceEntries.AddAsync(jobId, new SyncTraceEntry(
+                    JobId: jobId,
+                    EventType: "episode",
+                    Title: episodeTitle,
+                    Subtitle: $"S{seasonNumber:D2}E{episodeNumber:D2}",
+                    Status: status,
+                    LibraryKey: libraryKey,
+                    LibraryTitle: libraryTitle,
+                    SeriesKey: seriesKey,
+                    SeriesTitle: seriesTitle,
+                    EpisodeKey: episodeKey,
+                    SeasonNumber: seasonNumber?.ToString(),
+                    EpisodeNumber: episodeNumber?.ToString(),
+                    MarkerDetails: markerDetails,
+                    Timestamp: DateTime.UtcNow
+                ));
+            }
+            catch { /* non-critical */ }
+        });
+    }
+
 
     /// <summary>
     /// Correspondência por tokens compartilhados: exata, ou ≥2 tokens e ≥50% do menor título.

@@ -179,6 +179,32 @@ public static class TraceEndpoints
                 }
             }
         });
+
+        // Últimas N entradas de trace (timeline da UI)
+        app.MapGet("/api/sync/trace/{jobId}/entries", async (
+            string jobId,
+            [FromQuery] int? limit,
+            [FromServices] ISyncTraceEntryStore traceStore) =>
+        {
+            var entries = await traceStore.GetRecentAsync(jobId, limit ?? 20);
+            // Return in chronological order (oldest first for timeline display)
+            var result = entries.OrderBy(e => e.Timestamp).Select(e => new
+            {
+                e.EventType,
+                e.Title,
+                e.Subtitle,
+                e.Status,
+                e.LibraryTitle,
+                e.SeriesTitle,
+                e.EpisodeKey,
+                e.SeasonNumber,
+                e.EpisodeNumber,
+                Timestamp = e.Timestamp.ToString("o"),
+                RelativeTime = GetRelativeTimeString(e.Timestamp)
+            }).ToList();
+
+            return Results.Json(result);
+        });
     }
 
     private static async Task SendTraceEvent(HttpContext context, ScanJob job, CancellationToken ct)
@@ -214,35 +240,6 @@ public static class TraceEndpoints
         var eventBytes = System.Text.Encoding.UTF8.GetBytes($"data: {json}\n\n");
         await context.Response.BodyWriter.WriteAsync(eventBytes, ct);
         await context.Response.BodyWriter.FlushAsync(ct);
-    }
-
-    // Últimas N entradas de trace (timeline da UI)
-    public static void MapTraceEntriesEndpoint(this IEndpointRouteBuilder app)
-    {
-        app.MapGet("/api/sync/trace/{jobId}/entries", async (
-            string jobId,
-            [FromQuery] int? limit,
-            [FromServices] ISyncTraceEntryStore traceStore) =>
-        {
-            var entries = await traceStore.GetRecentAsync(jobId, limit ?? 20);
-            // Return in chronological order (oldest first for timeline display)
-            var result = entries.OrderBy(e => e.Timestamp).Select(e => new
-            {
-                e.EventType,
-                e.Title,
-                e.Subtitle,
-                e.Status,
-                e.LibraryTitle,
-                e.SeriesTitle,
-                e.EpisodeKey,
-                e.SeasonNumber,
-                e.EpisodeNumber,
-                Timestamp = e.Timestamp.ToString("o"),
-                RelativeTime = GetRelativeTimeString(e.Timestamp)
-            }).ToList();
-
-            return Results.Json(result);
-        });
     }
 
     private static string GetRelativeTimeString(DateTime timestamp)
