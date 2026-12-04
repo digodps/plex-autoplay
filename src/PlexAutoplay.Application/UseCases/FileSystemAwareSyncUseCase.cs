@@ -242,7 +242,9 @@ public sealed class FileSystemAwareSyncUseCase
             }
 
             // Para cada episódio do disco, encontrar correspondência no Plex
-            // Detecção sequencial: FFmpeg trava quando processado em paralelo
+            // e coletar os que precisam de detecção (para processamento paralelo depois)
+            var episodesToDetect = new List<(DiskEpisode DiskEp, PlexEpisodeDto PlexEp, string EpId, string? LocalPath)>();
+
             foreach (var diskEp in scan.EpisodePaths)
             {
                 ct.ThrowIfCancellationRequested();
@@ -312,60 +314,109 @@ public sealed class FileSystemAwareSyncUseCase
                     continue;
                 }
 
-                // Detectar marcadores (sequencial — FFmpeg trava em paralelo)
+                // Adicionar à lista de episódios para detecção paralela
+                episodesToDetect.Add((diskEp, plexEp, epId, localPath));
+            }
+
+            // Processar detecção de marcadores em paralelo (4 instâncias FFmpeg simultâneas)
+            if (episodesToDetect.Count > 1)
+            {
+                _logger.LogDebug("[FSA] Processando {Count} episódios em paralelo (4 FFmpeg)", episodesToDetect.Count);
+            }
+
+            var parallelOptions = new ParallelOptions
+            {
+                MaxDegreeOfParallelism = 4,
+                CancellationToken = ct
+            };
+
+            await Parallel.ForEachAsync(episodesToDetect, parallelOptions, async (ep, token) =>
+            {
+                var (diskEp, plexEp, epId, localPath) = ep;
+                var ratingKey = plexEp.RatingKey;
+
+                // Trace: episódio atual (fire-and-forget, ignora exceptions)
+                if (!string.IsNullOrEmpty(jobId))
+                {
+                    try
+                    {
+                        _scanJobs.UpdateTrace(jobId, "markers:episode", libraryRatingKey, null,
+                            plexSeries.RatingKey, plexSeries.Title,
+                            plexEp.RatingKey, plexEp.Title,
+                            plexEp.ParentIndex, plexEp.Index);
+                    }
+                    catch { }
+                }
+
                 try
                 {
+                    // Detectar marcadores
                     var markers = _markerDetector.Detect(localPath).ToList();
 
                     foreach (var marker in markers)
                     {
+                        // Trace marker detected (fire-and-forget)
                         if (!string.IsNullOrEmpty(jobId))
                         {
-                            var startMs = marker.StartMs;
-                            var endMs = marker.EndMs;
-                            _scanJobs.UpdateTrace(jobId, $"markers:{marker.Kind}", markerStatus: "detected",
-                                markerDetails: System.Text.Json.JsonSerializer.Serialize(new {
-                                    markerType = marker.Kind,
-                                    introStartMs = marker.Kind == "intro" ? (long?)startMs : null,
-                                    introEndMs = marker.Kind == "intro" ? (long?)endMs : null,
-                                    creditsStartMs = marker.Kind == "credits" ? (long?)startMs : null,
-                                    creditsEndMs = marker.Kind == "credits" ? (long?)endMs : null
-                                }));
+                            try
+                            {
+                                var startMs = marker.StartMs;
+                                var endMs = marker.EndMs;
+                                _scanJobs.UpdateTrace(jobId, $"markers:{marker.Kind}", markerStatus: "detected",
+                                    markerDetails: System.Text.Json.JsonSerializer.Serialize(new {
+                                        markerType = marker.Kind,
+                                        introStartMs = marker.Kind == "intro" ? (long?)startMs : null,
+                                        introEndMs = marker.Kind == "intro" ? (long?)endMs : null,
+                                        creditsStartMs = marker.Kind == "credits" ? (long?)startMs : null,
+                                        creditsEndMs = marker.Kind == "credits" ? (long?)endMs : null
+                                    }));
+                            }
+                            catch { }
                         }
 
-                        if (!existingMarkers.Contains((plexEp.RatingKey, marker.Kind)))
+                        // Insert with retry (thread-safe: lock on HashSet + AddAsyncWithRetry)
+                        if (!existingMarkers.Contains((ratingKey, marker.Kind)))
                         {
-                            await _markerRepo.AddAsyncWithRetry(new Marker
+                            lock (existingMarkers)
                             {
-                                RatingKey = plexEp.RatingKey,
-                                Kind = marker.Kind,
-                                StartMs = marker.StartMs,
-                                EndMs = marker.EndMs,
-                                Origin = "detected"
-                            });
-                            existingMarkers.Add((plexEp.RatingKey, marker.Kind));
-                            markersDetected++;
-                            _logger.LogInformation("[FSA] Marcador {Kind} adicionado: {EpId} | {Start}ms-{End}ms",
-                                marker.Kind, epId, marker.StartMs, marker.EndMs);
+                                if (!existingMarkers.Contains((ratingKey, marker.Kind)))
+                                {
+                                    _markerRepo.AddAsyncWithRetry(new Marker
+                                    {
+                                        RatingKey = ratingKey,
+                                        Kind = marker.Kind,
+                                        StartMs = marker.StartMs,
+                                        EndMs = marker.EndMs,
+                                        Origin = "detected"
+                                    }).Wait();
+                                    existingMarkers.Add((ratingKey, marker.Kind));
+                                    Interlocked.Increment(ref markersDetected);
+                                    _logger.LogInformation("[FSA] Marcador {Kind} adicionado: {EpId} | {Start}ms-{End}ms",
+                                        marker.Kind, epId, marker.StartMs, marker.EndMs);
+                                }
+                            }
                         }
                     }
 
-                    episodesProcessed++;
+                    Interlocked.Increment(ref episodesProcessed);
+
+                    // Trace completed (fire-and-forget)
                     if (!string.IsNullOrEmpty(jobId))
                     {
-                        _scanJobs.UpdateTrace(jobId, "markers:episode", markerStatus: "completed", processedDelta: 1);
+                        try { _scanJobs.UpdateTrace(jobId, "markers:episode", markerStatus: "completed", processedDelta: 1); } catch { }
                     }
                 }
                 catch (Exception ex)
                 {
-                    episodesErrors++;
+                    Interlocked.Increment(ref episodesErrors);
                     _logger.LogError(ex, "[FSA] Erro ao detectar marcadores: {EpId}", epId);
+
                     if (!string.IsNullOrEmpty(jobId))
                     {
-                        _scanJobs.UpdateTrace(jobId, "markers:episode", markerStatus: "error", markerError: ex.Message, errorsDelta: 1);
+                        try { _scanJobs.UpdateTrace(jobId, "markers:episode", markerStatus: "error", markerError: ex.Message, errorsDelta: 1); } catch { }
                     }
                 }
-            }
+            });
         }
 
         // Trace: concluído
