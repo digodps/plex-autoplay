@@ -114,8 +114,25 @@ public sealed class SqliteScanJobRepository : IScanJobRepository
         string? seriesKey = null, string? seriesTitle = null,
         string? episodeKey = null, string? episodeTitle = null,
         int? seasonNumber = null, int? episodeNumber = null,
-        string? markerStatus = null, string? markerDetails = null, string? markerError = null)
+        string? markerStatus = null, string? markerDetails = null, string? markerError = null,
+        int? processedDelta = null, int? skippedDelta = null, int? errorsDelta = null)
     {
+        // Query current counters for delta updates
+        int currentProcessed = 0, currentSkipped = 0, currentErrors = 0;
+        try
+        {
+            await using var conn = CreateConnection();
+            await conn.OpenAsync();
+            var row = await conn.QueryFirstOrDefaultAsync("SELECT Processed, Skipped, Errors FROM ScanJob WHERE JobId = @JobId", new { JobId = jobId });
+            if (row != null)
+            {
+                currentProcessed = (int)(long)(row.Processed ?? 0);
+                currentSkipped = (int)(long)(row.Skipped ?? 0);
+                currentErrors = (int)(long)(row.Errors ?? 0);
+            }
+        }
+        catch { /* counters are non-critical, ignore errors */ }
+
         const string sql = """
             UPDATE ScanJob
             SET CurrentStep = @Step,
@@ -131,13 +148,16 @@ public sealed class SqliteScanJobRepository : IScanJobRepository
                 CurrentMarkerDetails = @MarkerDetails,
                 CurrentMarkerError = @MarkerError,
                 StepStartedAt = @StepStartedAt,
+                Processed = @Processed,
+                Skipped = @Skipped,
+                Errors = @Errors,
                 UpdatedAt = @UpdatedAt
             WHERE JobId = @JobId
             """;
 
-        await using var conn = CreateConnection();
-        await conn.OpenAsync();
-        await conn.ExecuteAsync(sql, new
+        await using var conn2 = CreateConnection();
+        await conn2.OpenAsync();
+        await conn2.ExecuteAsync(sql, new
         {
             JobId = jobId,
             Step = step,
@@ -153,6 +173,9 @@ public sealed class SqliteScanJobRepository : IScanJobRepository
             MarkerDetails = markerDetails,
             MarkerError = markerError,
             StepStartedAt = DateTime.UtcNow.ToString("o"),
+            Processed = currentProcessed + (processedDelta ?? 0),
+            Skipped = currentSkipped + (skippedDelta ?? 0),
+            Errors = currentErrors + (errorsDelta ?? 0),
             UpdatedAt = DateTime.UtcNow.ToString("o")
         });
     }

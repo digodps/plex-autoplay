@@ -307,7 +307,7 @@ public sealed class FileSystemAwareSyncUseCase
                     _logger.LogWarning("[FSA] Arquivo não encontrado: {Path}", localPath ?? "null");
                     if (!string.IsNullOrEmpty(jobId))
                     {
-                        _scanJobs.UpdateTrace(jobId, "markers:episode", markerStatus: "skipped");
+                        _scanJobs.UpdateTrace(jobId, "markers:episode", markerStatus: "skipped", skippedDelta: 1);
                     }
                     continue;
                 }
@@ -353,7 +353,7 @@ public sealed class FileSystemAwareSyncUseCase
                     episodesProcessed++;
                     if (!string.IsNullOrEmpty(jobId))
                     {
-                        _scanJobs.UpdateTrace(jobId, "markers:episode", markerStatus: "completed");
+                        _scanJobs.UpdateTrace(jobId, "markers:episode", markerStatus: "completed", processedDelta: 1);
                     }
                 }
                 catch (Exception ex)
@@ -362,7 +362,7 @@ public sealed class FileSystemAwareSyncUseCase
                     _logger.LogError(ex, "[FSA] Erro ao detectar marcadores: {EpId}", epId);
                     if (!string.IsNullOrEmpty(jobId))
                     {
-                        _scanJobs.UpdateTrace(jobId, "markers:episode", markerStatus: "error", markerError: ex.Message);
+                        _scanJobs.UpdateTrace(jobId, "markers:episode", markerStatus: "error", markerError: ex.Message, errorsDelta: 1);
                     }
                 }
             }

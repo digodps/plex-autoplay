@@ -26,14 +26,18 @@ public static class SyncTraceUpdater
         int? episodeNumber = null,
         string? markerStatus = null,
         string? markerDetails = null,
-        string? markerError = null)
+        string? markerError = null,
+        int? processedDelta = null,
+        int? skippedDelta = null,
+        int? errorsDelta = null)
     {
         _ = Task.Run(async () =>
         {
             try
             {
                 await scanJobs.UpdateTraceAsync(jobId, step, libraryKey, libraryTitle, seriesKey, seriesTitle,
-                    episodeKey, episodeTitle, seasonNumber, episodeNumber, markerStatus, markerDetails, markerError);
+                    episodeKey, episodeTitle, seasonNumber, episodeNumber, markerStatus, markerDetails, markerError,
+                    processedDelta, skippedDelta, errorsDelta);
             }
             catch
             {
