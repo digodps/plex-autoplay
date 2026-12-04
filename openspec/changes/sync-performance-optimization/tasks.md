@@ -2,152 +2,275 @@
 
 ## Overview
 
-Otimizar o `FileSystemAwareSyncUseCase.RunAsync()` eliminando 4 gargalos principais:
-1. 2000+ queries DB individuais por existência de marcadores → bulk load num HashSet
-2. Writes redundantes de biblioteca/série por episódio → uma vez por série
-3. O(n) `FirstOrDefault` por episódio → Dictionary O(1)
-4. N chamadas API Plex por série → 1 chamada por biblioteca
+Otimizar o `FileSystemAwareSyncUseCase.RunAsync()` eliminando 4 gargalos existentes E adicionar real-time sync via WebSocket do Plex, reduzindo latência de detecção de minutos para segundos.
 
 ## Task List
 
-### Phase 1: Infrastructure — Bulk marker loading (P0)
+### Phase 1: Infrastructure — Bulk marker loading (P0) ✓ DONE
 
 - [x] **Task 1: Add `GetAllExistingMarkerPairsAsync()` to `IMarkerRepository`**
-  - Adicionar novo método à interface `IMarkerRepository`:
-    ```csharp
-    Task<HashSet<(string RatingKey, string Kind)>> GetAllExistingMarkerPairsAsync();
-    ```
-  - Retorna todos os pares (RatingKey, Kind) de marcadores existentes
-  - Usado pelo FSA para bulk preload — elimina N queries individuais
-
 - [x] **Task 2: Implement `GetAllExistingMarkerPairsAsync()` in `SqliteMarkerRepository`**
-  - Implementar no repositório SQLite:
-    ```sql
-    SELECT RatingKey, Kind FROM Markers WHERE Kind IN ('intro', 'credits')
-    ```
-  - Converter resultado para `HashSet<(string RatingKey, string Kind)>`
-  - Retorna ~0-2000 tuples ≈ 80KB — irrelevante para memória
 
-### Phase 2: FileSystemAwareSyncUseCase — Core optimizations (P0)
+### Phase 2: FileSystemAwareSyncUseCase — Core optimizations (P0) ✓ DONE
 
 - [x] **Task 3: Bulk load markers before episode loop**
-  - No início de `RunAsync()`, chamar `GetAllExistingMarkerPairsAsync()` uma vez
-  - Armazenar resultado num `HashSet<(string, string)>` local
-  - Substituir linhas 242-243 (`ExistsAsync` por episódio) por lookup no HashSet:
-    ```csharp
-    var hasIntro = existingMarkers.Contains((plexEp.RatingKey, "intro"));
-    var hasCredits = existingMarkers.Contains((plexEp.RatingKey, "credits"));
-    ```
-  - Substituir linha 291 (`ExistsAsync` antes de inserir) por lookup no HashSet
-  - Remover ~2000 queries DB individuais
-
 - [x] **Task 4: Move library/series upsert outside episode loop**
-  - Dentro do loop de séries (linha ~144), antes do loop de episódios:
-    - Criar `knownLibraries = new HashSet<string>()`
-    - Criar `knownSeries = new HashSet<string>()`
-  - Mover biblioteca upsert (linhas 189-205) para fora do loop de episódios:
-    - Só upserta se `!knownLibraries.Contains(libraryRatingKey)`
-    - Adiciona ao HashSet após upsert
-  - Mover série upsert (linhas 207-216) para fora do loop de episódios:
-    - Só upserta se `!knownSeries.Contains(plexSeries.RatingKey)`
-    - Adiciona ao HashSet após upsert
-  - Resultado: biblioteca upsertada 1 vez/série, série upsertada 1 vez/série
-
 - [x] **Task 5: Dictionary-based library lookup**
-  - No início de `RunAsync()`, após buscar `showLibraries`:
-    ```csharp
-    var libraryDict = showLibraries.ToDictionary(l => l.Key, l => l);
-    ```
-  - Substituir `showLibraries.FirstOrDefault(l => l.Key == libraryRatingKey)` por `libraryDict.TryGetValue(libraryRatingKey, out var lib)`
-  - Atualizar linha 194 (upsert library)
-  - Atualizar linha 234 (trace library title lookup)
-  - Resultado: O(1) vs O(n) library lookup
 
-### Phase 3: Batch episode fetch with fallback (P1)
+### Phase 3: Batch episode fetch (P1) ✓ DONE
 
 - [x] **Task 6: Batch episode fetch with fallback**
-  - Dentro do loop de séries (antes de `GetSeriesEpisodesAsync` na linha 156):
-    - Tentar `GetEpisodesAsync(sectionKey)` uma vez por biblioteca
-    - Filtrar localmente os episódios que correspondem às séries do disco
-    - Se falhar ou retornar 0: fallback para `GetSeriesEpisodesAsync` por série (código existente)
-  - Adicionar `#if DEBUG` log informando qual caminho foi escolhido
-  - Manter compatibilidade backward — nunca lançar exceção
 
 ### Phase 4: Parallel processing (P1)
 
 - [x] **Task 7: Add SQLite retry logic for concurrent writes**
-  - Criar método helper `ExecuteWithRetryAsync(Func<Task>, CancellationToken)` em `SqliteScanJobRepository` ou `SqliteMarkerRepository`:
-    - Retry em `SqliteException` com `Message` contendo "BUSY" ou "LOCKED"
-    - Backoff exponencial: 10ms, 50ms, 200ms
-    - Max 3 tentativas
-    - Re-throw em caso de falha definitiva
-  - Usar em todos os `AddAsync` de marcadores durante processamento paralelo
-
 - [ ] **Task 8: Parallel marker detection**
-  - Dentro do loop de episódios, separar episódios que precisam de detecção em uma lista `processableEpisodes`
+  - Dentro do loop de episódios, separar episódios que precisam de detecção em `processableEpisodes`
   - Usar `Parallel.ForEachAsync` com `ParallelOptions`:
     ```csharp
     MaxDegreeOfParallelism = Math.Max(2, Environment.ProcessorCount)
     ```
-  - Dentro de cada tarefa paralela:
-    - Executar `_markerDetector.Detect(localPath)`
-    - Inserir marcadores com retry logic (Task 7)
-    - Atualizar trace fire-and-forget
-  - Coletar contadores com `Interlocked.Increment` thread-safe
-  - Manter trace atualizado mesmo em paralelo (fire-and-forget, ignora exceptions)
+  - Dentro de cada tarefa: `_markerDetector.Detect(localPath)` + inserir com retry
+  - Contadores thread-safe com `Interlocked.Increment`
+  - Trace fire-and-forget (ignora exceptions)
 
-### Phase 5: Disk scan caching (P2)
+### Phase 5: Disk scan caching & cleanup fix (P2) ✓ DONE
 
 - [x] **Task 9: In-memory disk scan cache**
-  - Adicionar campo privado `Dictionary<string, ScanEntry[]>? _diskScanCache` em `FileSystemAwareSyncUseCase`
-  - No `RunAsync()`, após `ScanDisk()`:
-    - Armazenar resultado no cache (key: string vazio ou hash das media roots)
-  - Substituir `ScanDisk()` por método `GetDiskScan()` que verifica cache primeiro
-  - Limpar cache ao final de `RunAsync()` (no finally ou ao retornar)
-  - Cache é válido apenas durante a execução — não persist entre calls
-
-### Phase 6: Logging and cleanup fix (P2)
-
 - [x] **Task 10: Add performance logging**
-  - Adicionar logs de timing em `RunAsync()`:
-    - `[FSA] Timing: disk_scan={X}ms, series_index={Y}ms, episode_fetch={Z}ms, marker_detection={W}ms`
-    - `[FSA] Timing: db_queries_preload={N} (bulk), episode_processing={E}ms, total={T}ms`
-    - `[FSA] Timing: plex_api_calls={C} (expected={E}, savings={S})`
-  - Adicionar log no `SynchronizationBackgroundService` com duração total:
-    - `[SYNC] Job {JobId} concluído em {Duration}`
-
 - [x] **Task 11: Cleanup fix verification**
-  - Verificar que `SqliteScanJobLogStore.CleanupOldLogsAsync` tem `CreatedAt < @Cutoff` no DELETE
-  - Já feito no commit anterior — apenas confirmar com test
 
-### Phase 7: SynchronizationBackgroundService improvements (P2)
+### Phase 6: Parallel library iteration (P2) ✓ DONE
 
 - [x] **Task 12: Parallel library iteration**
-  - No método `LoadSeriesIndexAsync()`, iterar bibliotecas em paralelo:
-    ```csharp
-    var parallelOptions = new ParallelOptions { MaxDegreeOfParallelism = 4 };
-    await Parallel.ForEachAsync(showLibraries, parallelOptions, async (lib, ct) => {
-        // Fetch series for this library
-    });
-    ```
-  - Manter a ordem final do resultado (não importa para matching, mas bom para consistência)
 
-### Phase 8: Build, deploy and validate (P0+P1)
+### Phase 7: Docker build & validate (P0+P1) ✓ DONE
 
 - [x] **Task 13: Docker build and deployment**
-  - `cd infra && docker compose build && docker compose up -d`
-  - Validar health endpoint
-  - Criar job de sync e verificar trace atualiza corretamente
-  - Comparar duração do sync com versão anterior
 
-- [x] **Task 14: Validate all requirements met**
-  - [ ] Bulk marker cache: 1 query para obter todos os marcadores
-  - [ ] Series/library upsert: uma vez por série, não por episódio
-  - [ ] Dictionary lookup: O(1) via Dictionary<string, PlexLibraryDto>
-  - [ ] Batch episode fetch: `GetEpisodesAsync(sectionKey)` com fallback
-  - [ ] Parallel detection: `Parallel.ForEachAsync` com concurrency limit
-  - [ ] SQLite retry: backoff exponencial em SQLITE_BUSY/LOCKED
-  - [ ] Disk scan cache: in-memory durante execução
-  - [ ] Cleanup fix: jobs recentes preservados
-  - [ ] Trace: atualiza corretamente via SSE
-  - [ ] Performance logging: timings visíveis nos logs
+---
+
+### Phase 8: Real-Time WebSocket Sync — NEW
+
+#### Task 14: Create `PlexWebSocketListener` BackgroundService skeleton
+
+- Criar nova classe `PlexWebSocketListener` em `src/PlexAutoplay.Infrastructure/Sync/PlexWebSocketListener.cs`
+- Herdar de `BackgroundService`
+- Injetar via DI: `IAppSettingsStore`, `IScanJobRepository`, `ILogger<PlexWebSocketListener>`
+- Definir configurações por env var:
+  - `USE_WEBSOCKET_SYNC` (bool, default false)
+  - `WEBSOCKET_RECONNECT_MAX_ATTEMPTS` (int, default 6)
+  - `WEBSOCKET_DEBOUNCE_SECONDS` (int, default 5)
+- `StartAsync`: ler settings, verificar flag, iniciar conexão
+- `StopAsync`: fechar conexão gracefully
+
+#### Task 15: Implement WebSocket connection with auto-reconnect
+
+- Implementar `ConnectWebSocketAsync(CancellationToken)` dentro do `PlexWebSocketListener`:
+  ```csharp
+  var uri = new Uri($"{plexUrl.TrimEnd('/')}/:/websockets/notifications?X-Plex-Token={token}");
+  var ws = new ClientWebSocket();
+  await ws.ConnectAsync(uri, ct);
+  ```
+- Implementar reconnect loop com backoff exponencial:
+  ```csharp
+  private async Task ReconnectAsync(CancellationToken ct) {
+      int attempt = 0;
+      while (attempt < maxAttempts) {
+          var delay = TimeSpan.FromSeconds(Math.Min(Math.Pow(2, attempt), 30));
+          await Task.Delay(delay, ct);
+          try {
+              await ConnectWebSocketAsync(ct);
+              return; // Connected, exit
+          } catch {
+              attempt++;
+          }
+      }
+  }
+  ```
+- Re-read token das settings a cada reconnect (suporte a token refresh)
+- Log de estado: connecting → connected → reconnecting → failed
+
+#### Task 16: Implement notification message reader loop
+
+- Implementar `ReadMessagesAsync(ClientWebSocket, CancellationToken)`:
+  ```csharp
+  var buffer = new ArraySegment<byte>(new byte[8192]);
+  while (!ct.IsCancellationRequested) {
+      var result = await ws.ReceiveAsync(buffer, ct);
+      if (result.MessageType == WebSocketMessageType.Close) break;
+      var json = Encoding.UTF8.GetString(buffer.ToArray(), 0, result.Count);
+      ProcessNotification(json);
+  }
+  ```
+- Parser simples de JSON: extrair `type` do `NotificationContainer`
+- Router: `type=timeline` → `ProcessTimelineEntry()`, `type=activity` → `ProcessActivity()`, `type=playing` → `ProcessPlaying()`
+- Try-catch em cada mensagem: erro de parsing não quebra a conexão
+
+#### Task 17: Implement Timeline event processing
+
+- Implementar `ProcessTimelineEntry(string json)`:
+  ```csharp
+  // Parse: itemID, state, metadataState, libraryKey
+  if (state == 5 && metadataState in ["created", "updated"]) {
+      // Item pronto para processamento
+      DebounceManager.AddOrReset(itemID, libraryKey, "timeline");
+  } else if (state == 9 && metadataState == "deleted") {
+      // Item removido — marcar marcadores como removidos
+      // (implementar depois: mark markers removed)
+  }
+  ```
+- Mapear `itemID` (ex: `"/library/metadata/217448"`) para `ratingKey` (ex: `"217448"`)
+- Para `state=5`: enfileirar delta sync após debounce
+- Log: `[WS] Timeline: ratingKey={key} state={state} metadataState={metadataState}`
+
+#### Task 18: Implement Activity event processing
+
+- Implementar `ProcessActivity(string json)`:
+  ```csharp
+  // Parse: type, event (started/updated/ended), cancellable
+  if (type == "library.refresh.items" || type == "library.refresh.local") {
+      if (event == "ended") {
+          // Plex terminou scan — disparar full sync ou delta por library
+          EnqueueFullSyncAfterPlexScan();
+      }
+  }
+  ```
+- `event=updated` com progress: opcionalmente atualizar job status (trace)
+- Log: `[WS] Activity: type={type} event={event} progress={progress}%`
+
+#### Task 19: Implement Playing event processing (optional, for future auto-skip)
+
+- Implementar `ProcessPlaying(string json)`:
+  - Extraindo `sessionKey`, `ratingKey`, `state` (playing/paused/stopped), `viewOffset`
+  - Apenas logar por enquanto (útil para auto-skip, não para marker sync)
+- Log: `[WS] Playing: sessionKey={key} state={state} ratingKey={ratingKey}`
+
+#### Task 20: Implement DebounceManager for event aggregation
+
+- Criar classe `DebounceManager` em `src/PlexAutoplay.Infrastructure/Sync/DebounceManager.cs`:
+  ```csharp
+  public class DebounceManager {
+      private readonly ConcurrentDictionary<string, DebounceEntry> _entries = new();
+      private readonly TimeSpan _window;
+      
+      public void AddOrReset(string id, string libraryKey, string eventType) {
+          var entry = _entries.AddOrUpdate(id,
+              _ => new DebounceEntry(libraryKey, eventType),
+              (_, existing) => { existing.LastEvent = eventType; return existing; });
+          entry.Timer.Change(_window, Timeout.InfiniteTimeSpan);
+      }
+      
+      private void OnTimeout(string id, DebounceEntry entry) {
+          // Enqueue delta sync job
+          EnqueueDeltaSync(entry.LibraryKey, entry.LastEvent);
+          _entries.TryRemove(id, out _);
+      }
+  }
+  ```
+- Timer por item ID — reseta em cada evento novo
+- Timeout dispara enfileiramento de job delta sync
+- `DebounceEntry`: mantém `LibraryKey` e `LastEvent`
+
+#### Task 21: Enqueue delta sync jobs from WebSocket events
+
+- Implementar `EnqueueDeltaSync(string libraryKey, string eventType)`:
+  ```csharp
+  var jobId = Guid.NewGuid().ToString("N");
+  var job = new ScanJob {
+      JobId = jobId,
+      Status = "queued",
+      Trigger = "websocket",
+      CurrentLibraryKey = libraryKey,
+      CurrentStep = eventType,
+      CreatedAt = DateTime.UtcNow,
+      UpdatedAt = DateTime.UtcNow
+  };
+  await _scanJobs.AddAsync(job);
+  ```
+- Para evento timeline: extrair `ratingKey` do item → definir `CurrentEpisodeKey` ou `CurrentSeriesKey`
+- Para evento activity scan-ended: sem rating key específico → trigger full ou library-level
+- Log: `[WS] Enqueued job {JobId} mode={mode} key={key}`
+
+#### Task 22: Register PlexWebSocketListener in DI
+
+- Em `ServiceCollectionExtensions.cs` (API project):
+  ```csharp
+  var useWebSocket = bool.Parse(settings.UseWebSocketSync ?? "false");
+  if (useWebSocket) {
+      services.AddHostedService<PlexWebSocketListener>();
+  }
+  ```
+- Configuração via env var `USE_WEBSOCKET_SYNC` ou settings do banco
+
+#### Task 23: Implement EventSource (SSE) fallback
+
+- Implementar fallback no `PlexWebSocketListener`:
+  - Se WebSocket falhar após N tentativas, conectar via `HttpClient.GetStreamAsync()`
+  - Ler stream de eventos SSE: `event: {type}\ndata: {json}\n\n`
+  - Parser SSE: extrair `event` (tipo) e `data` (JSON)
+  - Processar com os mesmos handlers (`ProcessTimelineEntry`, `ProcessActivity`, etc.)
+  - Após 60s sem eventos, testar reconexão WebSocket
+- Log: `[WS] SSE fallback activated for {url}`
+- Log: `[WS] SSE reconnected to WebSocket`
+
+#### Task 24: Handle timeline event for episode-level delta sync
+
+- Estender `EnqueueDeltaSync` para extrair `ratingKey` completo do timeline event
+- Mapear `itemID` path (`/library/metadata/217448`) → `ratingKey` string (`217448`)
+- No job, definir:
+  - `CurrentEpisodeKey` = rating key do item timeline (se for episódio/season/series)
+  - `CurrentSeriesKey` = parent rating key (se for episode)
+  - `CurrentLibraryKey` = library key (do evento timeline)
+- O `SynchronizationBackgroundService` usa esses campos para definir `SyncMode`
+
+#### Task 25: Update SynchronizationBackgroundService to handle websocket trigger
+
+- No método `TryProcessQueuedJobAsync`, estender switch de `trigger`:
+  ```csharp
+  var mode = trigger switch {
+      "watcher" => FileSystemAwareSyncUseCase.SyncMode.Episode,
+      "websocket" when !string.IsNullOrEmpty(seriesKey) => FileSystemAwareSyncUseCase.SyncMode.Series,
+      "websocket" when !string.IsNullOrEmpty(libraryKey) => FileSystemAwareSyncUseCase.SyncMode.Library,
+      "websocket" => FileSystemAwareSyncUseCase.SyncMode.All,
+      "manual" when !string.IsNullOrEmpty(seriesKey) => FileSystemAwareSyncUseCase.SyncMode.Series,
+      "manual" when !string.IsNullOrEmpty(libraryKey) => FileSystemAwareSyncUseCase.SyncMode.Library,
+      _ => FileSystemAwareSyncUseCase.SyncMode.All
+  };
+  ```
+- Log: `[SYNC] WebSocket job {JobId} → mode={mode}`
+
+---
+
+### Phase 9: Build, deploy and validate real-time sync (P0)
+
+- [ ] **Task 26: Build Docker image with WebSocket support**
+  - `cd infra && docker compose build && docker compose up -d`
+  - Health check passes
+  - `USE_WEBSOCKET_SYNC=true` no .env
+
+- [ ] **Task 27: Validate WebSocket connection**
+  - Verificar nos logs: `[WS] Connected to plex websocket`
+  - Adicionar novo episódio ao disco
+  - Verificar evento timeline recebido no log
+  - Verificar job enfileirado com trigger=`websocket`
+  - Verificar job processado com `SyncMode.Episode`
+  - Confirmar marcador detectado em < 30s
+
+- [ ] **Task 28: Validate debounce aggregation**
+  - Adicionar 5 episódios de uma série simultaneamente
+  - Verificar apenas 1 job enfileirado (não 5)
+  - Verificar tempo total < 2x tempo de um episódio individual
+
+- [ ] **Task 29: Validate auto-reconnect**
+  - Parar Plex container temporariamente
+  - Verificar reconnect attempts nos logs com backoff exponencial
+  - Reiniciar Plex
+  - Verificar reconexão bem-sucedida
+  - Verificar eventos continuam sendo recebidos
+
+- [ ] **Task 30: Performance comparison benchmark**
+  - Executar full sync: medir duração total
+  - Adicionar 1 episódio novo via WebSocket: medir latência (evento → marker)
+  - Comparar: antes (polling) vs depois (WebSocket delta)
+  - Registar resultados no PR

@@ -242,6 +242,7 @@ public sealed class FileSystemAwareSyncUseCase
             }
 
             // Para cada episódio do disco, encontrar correspondência no Plex
+            // Detecção sequencial: FFmpeg trava quando processado em paralelo
             foreach (var diskEp in scan.EpisodePaths)
             {
                 ct.ThrowIfCancellationRequested();
@@ -311,7 +312,7 @@ public sealed class FileSystemAwareSyncUseCase
                     continue;
                 }
 
-                // Detectar marcadores (sequencial para evitar thread pool exhaustion com FFmpeg)
+                // Detectar marcadores (sequencial — FFmpeg trava em paralelo)
                 try
                 {
                     var markers = _markerDetector.Detect(localPath).ToList();

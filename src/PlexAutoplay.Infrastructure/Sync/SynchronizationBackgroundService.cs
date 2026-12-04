@@ -130,10 +130,16 @@ public class SynchronizationBackgroundService : BackgroundService
             var mode = trigger switch
             {
                 "watcher" => FileSystemAwareSyncUseCase.SyncMode.Episode,
+                "websocket" when !string.IsNullOrEmpty(episodeRatingKey) => FileSystemAwareSyncUseCase.SyncMode.Episode,
+                "websocket" when !string.IsNullOrEmpty(seriesKey) => FileSystemAwareSyncUseCase.SyncMode.Series,
+                "websocket" when !string.IsNullOrEmpty(libraryKey) => FileSystemAwareSyncUseCase.SyncMode.Library,
+                "websocket" => FileSystemAwareSyncUseCase.SyncMode.All,
                 "manual" when !string.IsNullOrEmpty(seriesKey) => FileSystemAwareSyncUseCase.SyncMode.Series,
                 "manual" when !string.IsNullOrEmpty(libraryKey) => FileSystemAwareSyncUseCase.SyncMode.Library,
                 _ => FileSystemAwareSyncUseCase.SyncMode.All
             };
+
+            _logger.LogInformation("SynchronizationBackgroundService: job {JobId} trigger={Trigger} → mode={Mode}", jobId, trigger, mode);
 
             using var scope = _serviceProvider.CreateScope();
             var settings = scope.ServiceProvider.GetRequiredService<IAppSettingsStore>();

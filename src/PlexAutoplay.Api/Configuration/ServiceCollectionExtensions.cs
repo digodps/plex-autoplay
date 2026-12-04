@@ -175,6 +175,9 @@ public static class ServiceCollectionExtensions
         // FileSystemWatcher service (real-time file change detection)
         services.AddHostedService<MediaFileWatcherService>();
 
+        // Plex WebSocket notification listener (real-time sync via WebSocket/SSE)
+        services.AddHostedService<PlexWebSocketListener>();
+
         // Auto-skip de intro/créditos (poll a cada 2s, monitora sessões + registra skips)
         services.AddHostedService<PlexAutoSkipBackgroundService>();
 
