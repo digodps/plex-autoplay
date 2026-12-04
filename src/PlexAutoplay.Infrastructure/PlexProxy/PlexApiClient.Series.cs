@@ -10,7 +10,7 @@ namespace PlexAutoplay.Infrastructure.PlexProxy;
 /// </summary>
 public partial class PlexApiClient
 {
-    public async Task<PlexSeriesPage> GetSeriesAsync(string sectionKey, int containerStart, int containerSize, string? titleQuery = null)
+    public async Task<PlexSeriesPage> GetSeriesAsync(string sectionKey, int containerStart, int containerSize)
     {
         using var activity = ActivitySource.StartActivity("Plex.GetSeries");
         activity?.SetTag("service.name", "plex");
@@ -25,11 +25,10 @@ public partial class PlexApiClient
             // (versão 1.43.x) retorna HTTP 500 "bad lexical cast" quando esse
             // parâmetro é enviado em /library/sections/{key}/all. O filtro por
             // tipo "show" já é feito do lado do cliente no parsing da resposta.
+            // NOTA 2: ?title.contains= é ignorado pelo servidor — a correspondência
+            // por título é feita no cliente (FileSystemAwareSyncUseCase) sobre
+            // a lista paginada de todas as séries.
             var url = $"library/sections/{sectionKey}/all";
-            if (!string.IsNullOrWhiteSpace(titleQuery))
-            {
-                url += $"?title.contains={Uri.EscapeDataString(titleQuery)}";
-            }
 
             using var request = new HttpRequestMessage(HttpMethod.Get, await BuildUrlAsync(url));
             // Paginação delegada ao Plex via cabeçalhos de container

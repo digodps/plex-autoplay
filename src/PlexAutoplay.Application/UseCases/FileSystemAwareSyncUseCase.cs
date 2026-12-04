@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging;
 using PlexAutoplay.Application;
 using PlexAutoplay.Domain.Entities;
 using PlexAutoplay.Domain.Ports;
+using System.Text.RegularExpressions;
 
 namespace PlexAutoplay.Application.UseCases;
 
@@ -68,6 +69,14 @@ public sealed class FileSystemAwareSyncUseCase
         int MarkersDetected,
         TimeSpan Duration);
 
+    /// <summary>
+    /// Uma série indexada do Plex, associada à biblioteca de origem.
+    /// </summary>
+    private sealed record IndexedSeries(PlexSeriesDto Series, PlexLibraryDto Library)
+    {
+        public string NormalizedTitle => NormalizeTitle(Series.Title);
+    }
+
     public async Task<ScanSummary> RunAsync(SyncRequest request, IReadOnlyList<string> mediaRoots, CancellationToken ct = default)
     {
         var overallStopwatch = System.Diagnostics.Stopwatch.StartNew();
@@ -80,48 +89,41 @@ public sealed class FileSystemAwareSyncUseCase
         var showLibraries = librariesResult.Failed ? (IReadOnlyList<PlexLibraryDto>)[] : librariesResult.Libraries.Where(l => l.Type == "show").ToList();
         _libraryResolver.Build(mediaRoots, showLibraries);
 
+        // Indexar todas as séries de todas as bibliotecas Plex (uma única passada paginada).
+        // O filtro ?title.contains= do servidor é ignorado, então a correspondência é feita
+        // localmente sobre este índice.
+        var seriesIndex = await LoadSeriesIndexAsync(showLibraries, ct);
+
+        // Resolver a série alvo (modo Series) — necessário para filtrar o disco.
+        PlexSeriesDto? targetSeries = null;
+        if (request.Mode == SyncMode.Series && !string.IsNullOrEmpty(request.SeriesKey))
+        {
+            targetSeries = seriesIndex.FirstOrDefault(i => i.Series.RatingKey == request.SeriesKey)?.Series;
+            if (targetSeries == null)
+            {
+                _logger.LogWarning("[FSA] Série {SeriesKey} não encontrada no Plex", request.SeriesKey);
+            }
+        }
+
         // Escanear disco para encontrar séries e episódios
-        var diskScans = ScanDisk(mediaRoots, request, showLibraries);
+        var diskScans = ScanDisk(mediaRoots, request, showLibraries, targetSeries);
         seriesScanned = diskScans.Count;
+        _logger.LogInformation("[FSA] Disco: {DiskSeries} séries indexadas de disco, {PlexSeries} séries no Plex",
+            diskScans.Count, seriesIndex.Count);
 
         foreach (var scan in diskScans)
         {
             ct.ThrowIfCancellationRequested();
             _logger.LogInformation("[FSA] Série do disco: {Series} ({Count} episódios)", scan.SeriesName, scan.EpisodePaths.Count);
 
-            // Buscar no Plex
-            PlexSeriesDto? plexSeries = null;
-
-            if (request.SeriesKey != null && request.Mode != SyncMode.Episode)
-            {
-                // Buscar série específica por RatingKey
-                var allSeries = new List<PlexSeriesDto>();
-                foreach (var lib in showLibraries)
-                {
-                    var page = await _plexClient.GetSeriesAsync(lib.Key, 0, 100);
-                    if (!page.Failed) allSeries.AddRange(page.Items);
-                }
-                plexSeries = allSeries.FirstOrDefault(s => s.RatingKey == request.SeriesKey);
-            }
-            else
-            {
-                // Buscar por título
-                foreach (var lib in showLibraries)
-                {
-                    var page = await _plexClient.GetSeriesAsync(lib.Key, 0, 100, scan.SeriesName);
-                    if (!page.Failed && page.Items.Count > 0)
-                    {
-                        plexSeries = page.Items.FirstOrDefault();
-                        break;
-                    }
-                }
-            }
-
-            if (plexSeries == null)
+            // Buscar no Plex (correspondência local — ver LoadSeriesIndexAsync/MatchSeries)
+            var indexed = MatchSeries(scan, seriesIndex, request);
+            if (indexed == null)
             {
                 _logger.LogWarning("[FSA] Série não encontrada no Plex: {Series}", scan.SeriesName);
                 continue;
             }
+            var plexSeries = indexed.Series;
 
             // Buscar episódios da série
             var episodesResult = await _plexClient.GetSeriesEpisodesAsync(plexSeries.RatingKey);
@@ -154,7 +156,7 @@ public sealed class FileSystemAwareSyncUseCase
 
                 // Resolver biblioteca Plex a partir do caminho do episódio
                 var library = _libraryResolver.Resolve(scan.EpisodePaths[0].FilePath);
-                var libraryRatingKey = library?.Key ?? "";
+                var libraryRatingKey = library?.Key ?? indexed.Library.Key;
 
                 // Persistir biblioteca primeiro (evita FOREIGN KEY constraint na série)
                 if (!string.IsNullOrEmpty(libraryRatingKey))
@@ -269,13 +271,155 @@ public sealed class FileSystemAwareSyncUseCase
     }
 
     /// <summary>
+    /// Carrega todas as séries de todas as bibliotecas SHOW (paginado).
+    /// O servidor Plex ignora o parâmetro de filtro ?title.contains=, então nenhuma
+    /// correspondência é feita no servidor — tudo é feito localmente.
+    /// </summary>
+    private async Task<IReadOnlyList<IndexedSeries>> LoadSeriesIndexAsync(IReadOnlyList<PlexLibraryDto> showLibraries, CancellationToken ct)
+    {
+        var index = new List<IndexedSeries>();
+
+        foreach (var lib in showLibraries)
+        {
+            ct.ThrowIfCancellationRequested();
+
+            var offset = 0;
+            var pageSize = 100;
+
+            while (true)
+            {
+                var page = await _plexClient.GetSeriesAsync(lib.Key, offset, pageSize);
+                if (page.Failed)
+                {
+                    _logger.LogWarning("[FSA] Falha ao carregar séries da biblioteca {Library} ({Key})", lib.Title, lib.Key);
+                    break;
+                }
+
+                if (page.Items.Count == 0)
+                    break;
+
+                index.AddRange(page.Items.Select(s => new IndexedSeries(s, lib)));
+
+                if (page.Items.Count < pageSize)
+                    break;
+
+                offset += pageSize;
+
+                if (offset > 5000) // proteção contra loop em servidores que ignoram paginação
+                    break;
+            }
+        }
+
+        return index;
+    }
+
+    /// <summary>
+    /// Encontra a série do Plex correspondente a uma entrada de disco.
+    /// Tenta primeiro a biblioteca de origem do disco (mais provável), depois o resto.
+    /// Correspondência exata (normalizada) antes de correspondência por tokens.
+    /// </summary>
+    private IndexedSeries? MatchSeries(ScanEntry scan, IReadOnlyList<IndexedSeries> index, SyncRequest request)
+    {
+        if (index.Count == 0)
+            return null;
+
+        var diskName = scan.NormalizedName;
+        if (string.IsNullOrEmpty(diskName))
+            return null;
+
+        // No modo Series, respeita a série alvo (já filtrado no disco, mas re-valida aqui).
+        if (request.Mode == SyncMode.Series && !string.IsNullOrEmpty(request.SeriesKey))
+        {
+            var target = index.FirstOrDefault(i => i.Series.RatingKey == request.SeriesKey);
+            if (target != null && NameMatches(diskName, target.NormalizedTitle))
+                return target;
+        }
+
+        // Preferir a biblioteca de origem do disco (mapeada via MediaRoot).
+        var preferred = index
+            .Where(i => !string.IsNullOrEmpty(scan.LibraryKey) && i.Library.Key == scan.LibraryKey)
+            .ToList();
+
+        // Correspondência exata (normalizada), prefere a biblioteca de origem do disco.
+        var exact = preferred.FirstOrDefault(i => i.NormalizedTitle == diskName)
+                   ?? index.FirstOrDefault(i => i.NormalizedTitle == diskName);
+        if (exact != null)
+            return exact;
+
+        // Correspondência por tokens sobre a biblioteca preferida (ou todas).
+        var candidates = (preferred.Count > 0 ? preferred : index.ToList())
+            .Where(i => NameMatches(diskName, i.NormalizedTitle))
+            .OrderByDescending(i => ScoreTokens(diskName, i.NormalizedTitle))
+            .ToList();
+
+        if (candidates.Count == 0)
+            return null;
+
+        var best = candidates[0];
+        _logger.LogDebug("[FSA] Lookup fuzzy: disco '{Disk}' ↔ Plex '{Plex}' ({Library})",
+            scan.SeriesName, best.Series.Title, best.Library.Title);
+        return best;
+    }
+
+    private static int ScoreTokens(string diskNormalized, string plexNormalized)
+    {
+        var plexTokens = new HashSet<string>(
+            plexNormalized.Split(' ', StringSplitOptions.RemoveEmptyEntries), StringComparer.Ordinal);
+        var diskTokens = diskNormalized.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return diskTokens.Count(t => plexTokens.Contains(t));
+    }
+
+    /// <summary>
+    /// Correspondência por tokens compartilhados: exata, ou ≥2 tokens e ≥50% do menor título.
+    /// </summary>
+    private static bool NameMatches(string diskNormalized, string plexNormalized)
+    {
+        if (string.IsNullOrEmpty(diskNormalized) || string.IsNullOrEmpty(plexNormalized))
+            return false;
+
+        if (diskNormalized == plexNormalized)
+            return true;
+
+        var diskTokens = diskNormalized.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var plexTokens = plexNormalized.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (diskTokens.Length == 0 || plexTokens.Length == 0)
+            return false;
+
+        var plexSet = new HashSet<string>(plexTokens, StringComparer.Ordinal);
+        var shared = diskTokens.Count(t => plexSet.Contains(t));
+        var minTokens = Math.Min(diskTokens.Length, plexTokens.Length);
+        return shared >= Math.Max(2, (int)Math.Ceiling(minTokens * 0.5));
+    }
+
+    /// <summary>
+    /// Normaliza títulos para comparação: trim, minúsculo, sem acentos,
+    /// separadores colapsados em um espaço único.
+    /// </summary>
+    private static string NormalizeTitle(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return "";
+
+        var normalized = value.Trim().ToLowerInvariant();
+
+        var chars = normalized.Normalize(System.Text.NormalizationForm.FormD)
+            .Where(c => System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c) != System.Globalization.UnicodeCategory.NonSpacingMark)
+            .ToArray();
+        normalized = new string(chars);
+
+        normalized = Regex.Replace(normalized, @"[^a-z0-9]+", " ").Trim();
+        return normalized;
+    }
+
+    /// <summary>
     /// Escaneia o disco para encontrar séries e seus episódios.
     /// Retorna uma lista de ScanEntry para cada série encontrada.
     /// </summary>
     private List<ScanEntry> ScanDisk(
         IReadOnlyList<string> mediaRoots,
         SyncRequest request,
-        IReadOnlyList<PlexLibraryDto> libraries)
+        IReadOnlyList<PlexLibraryDto> libraries,
+        PlexSeriesDto? targetSeries)
     {
         var results = new Dictionary<string, ScanEntry>(StringComparer.OrdinalIgnoreCase);
 
@@ -292,51 +436,82 @@ public sealed class FileSystemAwareSyncUseCase
             foreach (var seriesDir in seriesDirs)
             {
                 var seriesName = System.IO.Path.GetFileName(seriesDir);
+                var normalizedName = NormalizeTitle(seriesName);
+
+                // Buscar a biblioteca Plex do diretório de série (para dedupe por biblioteca)
+                var library = _libraryResolver.Resolve(seriesDir);
+                var libraryKey = library?.Key ?? "";
 
                 // Filtrar por biblioteca/série se solicitado
                 if (request.Mode == SyncMode.Library && request.LibraryKey != null)
                 {
                     var lib = libraries.FirstOrDefault(l => l.Key == request.LibraryKey);
-                    if (lib != null && _libraryResolver.Resolve(seriesDir) != lib)
+                    if (lib != null && !string.Equals(libraryKey, lib.Key, StringComparison.OrdinalIgnoreCase))
                         continue;
                 }
 
-                if (request.Mode == SyncMode.Series && request.SeriesKey != null &&
-                    request.SeriesKey != seriesName && !seriesName.Contains(request.SeriesKey, StringComparison.OrdinalIgnoreCase))
-                    continue;
+                if (request.Mode == SyncMode.Series && targetSeries != null)
+                {
+                    // Só a série alvo (modo Series) — título pode divergir levemente do disco
+                    if (!NameMatches(normalizedName, NormalizeTitle(targetSeries.Title)))
+                        continue;
+                }
 
                 // Encontrar arquivos de episódio nesta pasta
                 var episodePaths = FindEpisodeFiles(seriesDir, seriesName);
 
                 if (episodePaths.Count > 0)
                 {
-                    if (!results.ContainsKey(seriesName))
+                    // Deduplicação por (título normalizado, biblioteca) — mesma série em
+                    // diferentes bibliotecas permanece como entradas separadas.
+                    var key = normalizedName + "|" + libraryKey;
+                    if (!results.ContainsKey(key))
                     {
-                        results[seriesName] = new ScanEntry(seriesName);
+                        results[key] = new ScanEntry(seriesName, normalizedName, libraryKey);
                     }
-                    results[seriesName].EpisodePaths.AddRange(episodePaths);
+                    results[key].EpisodePaths.AddRange(episodePaths);
                 }
             }
 
             // Buscar arquivos diretamente no root (sem pasta de série)
             var rootFiles = System.IO.Directory.GetFiles(root, "*", SearchOption.TopDirectoryOnly)
-                .Where(f => IsVideoFile(f) && System.IO.Path.GetFileName(f).Contains("S", StringComparison.OrdinalIgnoreCase) ||
-                           System.IO.Path.GetFileName(f).Contains("E", StringComparison.OrdinalIgnoreCase))
+                .Where(f => IsVideoFile(f))
                 .ToList();
 
             foreach (var file in rootFiles)
             {
                 var inference = InferFromFileName(System.IO.Path.GetFileName(file));
-                if (inference.SeriesName != null)
+                if (inference.EpisodeNumber.HasValue)
                 {
-                    var seriesName = inference.SeriesName!;
-                    if (!results.ContainsKey(seriesName))
+                    var seriesName = inference.SeriesName ?? System.IO.Path.GetFileNameWithoutExtension(file);
+                    var normalizedName = NormalizeTitle(seriesName);
+                    var library = _libraryResolver.Resolve(file);
+                    var libraryKey = library?.Key ?? "";
+
+                    // Filtro por biblioteca se solicitado (mesma regra das pastas de série)
+                    if (request.Mode == SyncMode.Library && request.LibraryKey != null)
                     {
-                        results[seriesName] = new ScanEntry(seriesName);
+                        var lib = libraries.FirstOrDefault(l => l.Key == request.LibraryKey);
+                        if (lib != null && !string.Equals(libraryKey, lib.Key, StringComparison.OrdinalIgnoreCase))
+                            continue;
                     }
-                    results[seriesName].EpisodePaths.Add(new DiskEpisode(
-                        inference.SeasonNumber ?? 0,
-                        inference.EpisodeNumber ?? 0,
+
+                    // Filtro por série se solicitado (mesma regra das pastas de série)
+                    if (request.Mode == SyncMode.Series && targetSeries != null)
+                    {
+                        if (!NameMatches(normalizedName, NormalizeTitle(targetSeries.Title)))
+                            continue;
+                    }
+
+                    var key = normalizedName + "|" + libraryKey;
+
+                    if (!results.ContainsKey(key))
+                    {
+                        results[key] = new ScanEntry(seriesName, normalizedName, libraryKey);
+                    }
+                    results[key].EpisodePaths.Add(new DiskEpisode(
+                        inference.SeasonNumber ?? 1,
+                        inference.EpisodeNumber.Value,
                         System.IO.Path.GetFileName(file),
                         file));
                 }
@@ -358,20 +533,11 @@ public sealed class FileSystemAwareSyncUseCase
         foreach (var file in dirFiles)
         {
             var inference = InferFromFileName(System.IO.Path.GetFileName(file));
-            if (inference.SeasonNumber.HasValue && inference.EpisodeNumber.HasValue)
+            if (inference.EpisodeNumber.HasValue)
             {
+                var season = inference.SeasonNumber ?? InferSeasonFromFolder(seriesDir, seriesName);
                 episodes.Add(new DiskEpisode(
-                    inference.SeasonNumber.Value,
-                    inference.EpisodeNumber.Value,
-                    System.IO.Path.GetFileName(file),
-                    file));
-            }
-            else if (inference.EpisodeNumber.HasValue && !inference.SeasonNumber.HasValue)
-            {
-                // Tentar identificar temporada da pasta
-                var seasonFromFolder = InferSeasonFromFolder(seriesDir, seriesName);
-                episodes.Add(new DiskEpisode(
-                    seasonFromFolder,
+                    season,
                     inference.EpisodeNumber.Value,
                     System.IO.Path.GetFileName(file),
                     file));
@@ -396,8 +562,10 @@ public sealed class FileSystemAwareSyncUseCase
                 var inference = InferFromFileName(System.IO.Path.GetFileName(file));
                 if (inference.EpisodeNumber.HasValue)
                 {
+                    // Arquivo com temporada explícita vence a temporada da pasta
+                    var season = inference.SeasonNumber ?? seasonFromSubDir;
                     episodes.Add(new DiskEpisode(
-                        seasonFromSubDir,
+                        season,
                         inference.EpisodeNumber.Value,
                         System.IO.Path.GetFileName(file),
                         file));
@@ -413,9 +581,9 @@ public sealed class FileSystemAwareSyncUseCase
         var folderName = System.IO.Path.GetFileName(dirPath);
 
         // Tentar regex de temporada
-        var seasonRegex = new System.Text.RegularExpressions.Regex(
+        var seasonRegex = new Regex(
             @"(?:s|season|temporada|temp)\s*(\d{1,3})",
-            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            RegexOptions.IgnoreCase);
         var match = seasonRegex.Match(folderName);
         if (match.Success && int.TryParse(match.Groups[1].Value, out var season))
             return season;
@@ -439,39 +607,51 @@ public sealed class FileSystemAwareSyncUseCase
     {
         var nameWithoutExt = System.IO.Path.GetFileNameWithoutExtension(fileName);
 
-        // Regex para S01E03
-        var episodeRegex = new System.Text.RegularExpressions.Regex(
-            @"(?:s|season)[_-]?\s*(\d{1,3})\s*[_.\-]?[e_\-]?\s*(\d{1,3})",
-            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        // 1) Padrão clássico: S01E03 / s1e03 / Season 1 Episode 03 (temporada explícita).
+        // Word boundary no token de temporada para não casar "s" dentro de palavras
+        // (ex: "Revengers", "Inhumans").
+        var episodeRegex = new Regex(
+            @"\b(?:s|season|temporada|saison)\b[_\-\s]*(\d{1,3})\s*[_\-\s]*(?:ep|episode|e)?[_\-\s]*(\d{1,3})",
+            RegexOptions.IgnoreCase);
         var match = episodeRegex.Match(nameWithoutExt);
         if (match.Success && int.TryParse(match.Groups[1].Value, out var season) &&
-            int.TryParse(match.Groups[2].Value, out var episode))
+            int.TryParse(match.Groups[2].Value, out var episode) &&
+            season >= 1 && season <= 50 && episode >= 1 && episode <= 999)
         {
             return new EpisodeInference(null, season, episode);
         }
 
-        // Padrão numérico (01, 01-03)
-        var numericRegex = new System.Text.RegularExpressions.Regex(
-            @"^(\d{1,3})(?:[_.\- ]+(\d{1,3}))?",
-            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-        var numMatch = numericRegex.Match(nameWithoutExt);
-        if (numMatch.Success && int.TryParse(numMatch.Groups[1].Value, out var numSeason))
+        // 2) Padrão "Título 2 -03" / "Título 2 -03" / "Título 2 -03.mp4" (temporada + episódio no final)
+        var seasonEpRegex = new Regex(
+            @"(\d{1,2})\s*[-_.\s]+(\d{1,3})\s*$",
+            RegexOptions.IgnoreCase);
+        var seasonMatch = seasonEpRegex.Match(nameWithoutExt);
+        if (seasonMatch.Success && int.TryParse(seasonMatch.Groups[1].Value, out var season2) &&
+            int.TryParse(seasonMatch.Groups[2].Value, out var episode2) &&
+            season2 >= 1 && season2 <= 50 && episode2 >= 1 && episode2 <= 999)
         {
-            int? episodeNum = null;
-            if (numMatch.Groups.Count > 2 && numMatch.Groups[2].Success &&
-                int.TryParse(numMatch.Groups[2].Value, out var numEpisode))
-            {
-                episodeNum = numEpisode;
-            }
-            return new EpisodeInference(null, numSeason, episodeNum);
+            return new EpisodeInference(null, season2, episode2);
+        }
+
+        // 3) Padrão "Título -03" / "Título - 03" / "Título -03" (apenas episódio no final)
+        var epRegex = new Regex(
+            @"[-_.\s]+(\d{1,3})\s*$",
+            RegexOptions.IgnoreCase);
+        var epMatch = epRegex.Match(nameWithoutExt);
+        if (epMatch.Success && int.TryParse(epMatch.Groups[1].Value, out var episode3) &&
+            episode3 >= 1 && episode3 <= 999)
+        {
+            return new EpisodeInference(null, null, episode3);
         }
 
         return new EpisodeInference(null, null, null);
     }
 
-    private sealed class ScanEntry(string seriesName)
+    private sealed class ScanEntry(string seriesName, string normalizedName, string libraryKey)
     {
         public string SeriesName { get; } = seriesName;
+        public string NormalizedName { get; } = normalizedName;
+        public string? LibraryKey { get; } = libraryKey;
         public List<DiskEpisode> EpisodePaths { get; } = new();
     }
 
