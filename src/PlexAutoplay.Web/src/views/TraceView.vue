@@ -239,11 +239,11 @@ onUnmounted(() => {
           Itens Processando / Processados
         </h3>
         
-        <div class="space-y-1.5 max-h-96 overflow-y-auto">
+        <div class="space-y-1.5 max-h-[28rem] overflow-y-auto">
           <div
             v-for="(entry, idx) in traceEntries"
             :key="entry.EpisodeKey + '-' + entry.Timestamp"
-            class="flex items-center gap-3 px-3 py-2 rounded-lg transition-all duration-300"
+            class="flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all duration-300"
             :class="idx === 0 ? 'bg-accent/10 border border-accent/30' : 'hover:bg-bg-secondary'"
           >
             <!-- Status Icon -->
@@ -251,19 +251,25 @@ onUnmounted(() => {
               {{ getEpisodeStatusIcon(entry.Status) }}
             </span>
             
-            <!-- Title + Subtitle -->
-            <div class="flex-1 min-w-0">
-              <p class="text-sm font-medium text-text-primary truncate">
-                {{ entry.Title || '—' }}
+            <!-- Description -->
+            <div class="flex-1 min-w-0 space-y-0.5">
+              <p v-if="entry.LibraryTitle" class="text-xs text-text-muted truncate">
+                Biblioteca: {{ entry.LibraryTitle }}
               </p>
-              <p class="text-xs text-text-muted truncate">
-                <span v-if="entry.SeriesTitle">{{ entry.SeriesTitle }} · </span>
-                <span v-if="entry.SeasonNumber && entry.EpisodeNumber">S{{ entry.SeasonNumber.padStart(2, '0') }}E{{ entry.EpisodeNumber.padStart(2, '0') }}</span>
+              <p v-if="entry.SeriesTitle" class="text-xs text-text-muted truncate">
+                Série: {{ entry.SeriesTitle }}
+              </p>
+              <p v-if="entry.SeasonNumber && entry.EpisodeNumber" class="text-sm font-medium text-text-primary truncate">
+                <span>S{{ String(entry.SeasonNumber).padStart(2, '0') }}E{{ String(entry.EpisodeNumber).padStart(2, '0') }} ·</span>
+                <span class="text-text-secondary font-normal">{{ entry.Title }}</span>
+              </p>
+              <p v-else class="text-sm font-medium text-text-primary truncate">
+                {{ entry.Title || '—' }}
               </p>
             </div>
             
             <!-- Status Badge -->
-            <span class="badge text-xs" :class="entry.EventType === 'series' ? 'badge-info' : 'badge-ghost'">
+            <span class="badge text-xs flex-shrink-0" :class="entry.EventType === 'series' ? 'badge-info' : 'badge-ghost'">
               {{ entry.Status }}
             </span>
             
@@ -275,49 +281,6 @@ onUnmounted(() => {
           
           <div v-if="traceEntries.length === 0 && (trace.status === 'running' || trace.status === 'queued')" class="text-center py-6 text-text-muted text-sm">
             <p>Processando...</p>
-          </div>
-        </div>
-      </div>
-
-      <!-- Current Episode Detail (if episode processing) -->
-      <div v-if="trace.currentStep && trace.currentStep.startsWith('markers:')" class="mb-6 p-4 bg-bg-secondary rounded-lg space-y-3">
-        <h3 class="text-sm font-medium text-text-muted uppercase tracking-wider">Detalhes Atuais</h3>
-        
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <!-- Library & Series -->
-          <div>
-            <p class="text-xs text-text-muted">Biblioteca</p>
-            <p class="text-sm font-semibold text-text-primary">{{ trace.currentLibraryTitle || '--' }}</p>
-            <p class="text-xs text-text-muted mt-1">Série</p>
-            <p class="text-sm font-semibold text-text-primary">{{ trace.currentSeriesTitle || '--' }}</p>
-          </div>
-          
-          <!-- Episode -->
-          <div>
-            <p class="text-xs text-text-muted">Episódio</p>
-            <p class="text-sm font-semibold text-text-primary">
-              <span v-if="trace.currentSeasonNumber !== null && trace.currentEpisodeNumber !== null">
-                S{{ String(trace.currentSeasonNumber).padStart(2, '0') }}E{{ String(trace.currentEpisodeNumber).padStart(2, '0') }} ·
-              </span>
-              {{ trace.currentEpisodeTitle || '--' }}
-            </p>
-            <p class="mt-2">
-              <span class="badge" :class="getMarkerBadgeClass(trace.currentMarkerStatus || 'none')">
-                {{ trace.currentMarkerStatus || '—' }}
-              </span>
-            </p>
-          </div>
-        </div>
-        
-        <!-- Marker Details -->
-        <div v-if="markerDetails" class="space-y-2 pt-2 border-t border-border">
-          <div v-if="hasIntro" class="p-2 bg-success/10 border border-success/20 rounded">
-            <span class="badge badge-success text-xs">Intro</span>
-            <span class="text-xs text-text-muted ml-2">{{ formatMs(markerDetails.introStartMs!) }} — {{ formatMs(markerDetails.introEndMs!) }} ({{ formatDurationMs(introDuration) }})</span>
-          </div>
-          <div v-if="hasCredits" class="p-2 bg-info/10 border border-info/20 rounded">
-            <span class="badge badge-info text-xs">Créditos</span>
-            <span class="text-xs text-text-muted ml-2">{{ formatMs(markerDetails.creditsStartMs!) }} — {{ formatMs(markerDetails.creditsEndMs!) }} ({{ formatDurationMs(creditsDuration) }})</span>
           </div>
         </div>
       </div>
