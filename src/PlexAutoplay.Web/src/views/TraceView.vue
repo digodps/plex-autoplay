@@ -82,15 +82,16 @@ async function fetchTraceEntries(id: string) {
     const res = await api.sync.traceEntries(id, { limit: 25 })
     if (res.ok) {
       const data = await res.json()
+      console.log(`[Trace] Entries para job ${id}:`, data.length, 'entradas', data.slice(0, 3))
       traceEntries.value = data
     }
-  } catch {
-    // Non-critical
+  } catch (err) {
+    console.error('[Trace] Falha ao buscar entries:', err)
   }
 }
 
 // Sync status badge for timeline entries
-function getEpisodeStatusIcon(status: string): string {
+function getEpisodeStatusIcon(status: string | undefined): string {
   switch (status) {
     case 'processing': return '⏳'
     case 'detected': return '✅'
@@ -100,7 +101,7 @@ function getEpisodeStatusIcon(status: string): string {
   }
 }
 
-function getEpisodeStatusColor(status: string): string {
+function getEpisodeStatusColor(status: string | undefined): string {
   switch (status) {
     case 'processing': return 'text-info'
     case 'detected': return 'text-success'
@@ -242,7 +243,7 @@ onUnmounted(() => {
         <div class="space-y-2 max-h-[28rem] overflow-y-auto">
           <div
             v-for="(entry, idx) in traceEntries"
-            :key="entry.EpisodeKey + '-' + entry.Timestamp"
+            :key="entry.EpisodeKey || entry.Title || idx + '-' + entry.Timestamp"
             class="bg-bg-secondary rounded-lg border border-border p-3 transition-all duration-300"
             :class="idx === 0 ? 'border-accent/50 shadow-sm shadow-accent/5' : ''"
           >
@@ -272,7 +273,7 @@ onUnmounted(() => {
                     </span>
                     <span class="ml-1.5">·</span>
                   </template>
-                  <span class="text-text-primary">{{ entry.Title }}</span>
+                  <span class="text-text-primary">{{ entry.Title || entry.Subtitle || '(Item sem nome)' }}</span>
                 </p>
               </div>
               
