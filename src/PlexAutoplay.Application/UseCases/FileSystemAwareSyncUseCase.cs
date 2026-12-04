@@ -77,10 +77,16 @@ public sealed class FileSystemAwareSyncUseCase
         public string NormalizedTitle => NormalizeTitle(Series.Title);
     }
 
-    public async Task<ScanSummary> RunAsync(SyncRequest request, IReadOnlyList<string> mediaRoots, CancellationToken ct = default)
+    public async Task<ScanSummary> RunAsync(SyncRequest request, IReadOnlyList<string> mediaRoots, CancellationToken ct = default, string? jobId = null)
     {
         var overallStopwatch = System.Diagnostics.Stopwatch.StartNew();
         _logger.LogInformation("[FSA] Iniciando filesystem-aware sync (mode={Mode})", request.Mode);
+
+        // Trace: início
+        if (!string.IsNullOrEmpty(jobId))
+        {
+            _scanJobs.UpdateTrace(jobId, "starting");
+        }
 
         int seriesScanned = 0, episodesScanned = 0, episodesProcessed = 0, episodesSkipped = 0, episodesErrors = 0, markersDetected = 0;
 
@@ -93,6 +99,12 @@ public sealed class FileSystemAwareSyncUseCase
         // O filtro ?title.contains= do servidor é ignorado, então a correspondência é feita
         // localmente sobre este índice.
         var seriesIndex = await LoadSeriesIndexAsync(showLibraries, ct);
+
+        // Trace: catálogo carregado
+        if (!string.IsNullOrEmpty(jobId))
+        {
+            _scanJobs.UpdateTrace(jobId, "catalog:loaded");
+        }
 
         // Resolver a série alvo (modo Series) — necessário para filtrar o disco.
         PlexSeriesDto? targetSeries = null;
@@ -111,6 +123,12 @@ public sealed class FileSystemAwareSyncUseCase
         _logger.LogInformation("[FSA] Disco: {DiskSeries} séries indexadas de disco, {PlexSeries} séries no Plex",
             diskScans.Count, seriesIndex.Count);
 
+        // Trace: disco escaneado
+        if (!string.IsNullOrEmpty(jobId))
+        {
+            _scanJobs.UpdateTrace(jobId, "disk:scanned");
+        }
+
         foreach (var scan in diskScans)
         {
             ct.ThrowIfCancellationRequested();
@@ -124,6 +142,15 @@ public sealed class FileSystemAwareSyncUseCase
                 continue;
             }
             var plexSeries = indexed.Series;
+
+            // Trace: processando série
+            if (!string.IsNullOrEmpty(jobId))
+            {
+                var libKey = indexed.Library.Key;
+                var libTitle = indexed.Library.Title;
+                _scanJobs.UpdateTrace(jobId, "catalog:series", libKey, libTitle,
+                    plexSeries.RatingKey, plexSeries.Title);
+            }
 
             // Buscar episódios da série
             var episodesResult = await _plexClient.GetSeriesEpisodesAsync(plexSeries.RatingKey);
@@ -200,6 +227,17 @@ public sealed class FileSystemAwareSyncUseCase
                     UpdatedAt = DateTime.UtcNow
                 });
 
+                // Trace: episódio atual
+                if (!string.IsNullOrEmpty(jobId))
+                {
+                    var libKey = libraryRatingKey;
+                    var libTitle = showLibraries.FirstOrDefault(l => l.Key == libKey)?.Title;
+                    _scanJobs.UpdateTrace(jobId, "markers:episode", libKey, libTitle,
+                        plexSeries.RatingKey, plexSeries.Title,
+                        plexEp.RatingKey, plexEp.Title,
+                        plexEp.ParentIndex, plexEp.Index);
+                }
+
                 // Skip se já tem marcador
                 var hasIntro = await _markerRepo.ExistsAsync(plexEp.RatingKey, "intro");
                 var hasCredits = await _markerRepo.ExistsAsync(plexEp.RatingKey, "credits");
@@ -222,6 +260,10 @@ public sealed class FileSystemAwareSyncUseCase
                 if (string.IsNullOrEmpty(localPath) || !System.IO.File.Exists(localPath))
                 {
                     _logger.LogWarning("[FSA] Arquivo não encontrado: {Path}", localPath ?? "null");
+                    if (!string.IsNullOrEmpty(jobId))
+                    {
+                        _scanJobs.UpdateTrace(jobId, "markers:episode", markerStatus: "skipped");
+                    }
                     continue;
                 }
 
@@ -232,6 +274,20 @@ public sealed class FileSystemAwareSyncUseCase
 
                     foreach (var marker in markers)
                     {
+                        if (!string.IsNullOrEmpty(jobId))
+                        {
+                            var startMs = marker.StartMs;
+                            var endMs = marker.EndMs;
+                            _scanJobs.UpdateTrace(jobId, $"markers:{marker.Kind}", markerStatus: "detected",
+                                markerDetails: System.Text.Json.JsonSerializer.Serialize(new {
+                                    markerType = marker.Kind,
+                                    introStartMs = marker.Kind == "intro" ? (long?)startMs : null,
+                                    introEndMs = marker.Kind == "intro" ? (long?)endMs : null,
+                                    creditsStartMs = marker.Kind == "credits" ? (long?)startMs : null,
+                                    creditsEndMs = marker.Kind == "credits" ? (long?)endMs : null
+                                }));
+                        }
+
                         if (!await _markerRepo.ExistsAsync(plexEp.RatingKey, marker.Kind))
                         {
                             await _markerRepo.AddAsync(marker with
@@ -246,13 +302,27 @@ public sealed class FileSystemAwareSyncUseCase
                     }
 
                     episodesProcessed++;
+                    if (!string.IsNullOrEmpty(jobId))
+                    {
+                        _scanJobs.UpdateTrace(jobId, "markers:episode", markerStatus: "completed");
+                    }
                 }
                 catch (Exception ex)
                 {
                     episodesErrors++;
                     _logger.LogError(ex, "[FSA] Erro ao detectar marcadores: {EpId}", epId);
+                    if (!string.IsNullOrEmpty(jobId))
+                    {
+                        _scanJobs.UpdateTrace(jobId, "markers:episode", markerStatus: "error", markerError: ex.Message);
+                    }
                 }
             }
+        }
+
+        // Trace: concluído
+        if (!string.IsNullOrEmpty(jobId))
+        {
+            _scanJobs.UpdateTrace(jobId, "completed");
         }
 
         overallStopwatch.Stop();

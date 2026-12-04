@@ -112,13 +112,14 @@ public sealed class SqliteScanJobLogStore : IScanJobLogStore
         var cutoff = DateTime.UtcNow.AddDays(-retentionDays).ToString("o");
 
         const string deleteLogsSql = "DELETE FROM ScanJobLog WHERE Timestamp < @Cutoff";
-        const string deleteOrphanJobsSql = "DELETE FROM ScanJob WHERE JobId NOT IN (SELECT DISTINCT JobId FROM ScanJobLog)";
+        // Só remove jobs órfãos que também são antigos (evita apagar jobs recentes sem logs)
+        const string deleteOrphanJobsSql = "DELETE FROM ScanJob WHERE JobId NOT IN (SELECT DISTINCT JobId FROM ScanJobLog) AND CreatedAt < @Cutoff";
 
         await using var conn = CreateConnection();
         await conn.OpenAsync();
 
         var deletedLogs = await conn.ExecuteAsync(deleteLogsSql, new { Cutoff = cutoff });
-        var deletedJobs = await conn.ExecuteAsync(deleteOrphanJobsSql);
+        var deletedJobs = await conn.ExecuteAsync(deleteOrphanJobsSql, new { Cutoff = cutoff });
 
         return deletedLogs + deletedJobs;
     }

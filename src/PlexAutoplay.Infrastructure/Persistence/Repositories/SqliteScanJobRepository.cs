@@ -162,7 +162,7 @@ public sealed class SqliteScanJobRepository : IScanJobRepository
         const string sql = """
             UPDATE ScanJob
             SET Status = @Status, Trigger = @Trigger, Processed = @Processed, Skipped = @Skipped, Errors = @Errors,
-                ErrorMessage = @ErrorMessage, UpdatedAt = @UpdatedAt
+                ErrorMessage = @ErrorMessage, CurrentStep = @CurrentStep, UpdatedAt = @UpdatedAt
             WHERE JobId = @JobId
             """;
 
@@ -177,6 +177,7 @@ public sealed class SqliteScanJobRepository : IScanJobRepository
             job.Skipped,
             job.Errors,
             job.ErrorMessage,
+            job.CurrentStep,
             UpdatedAt = job.UpdatedAt.ToString("o")
         });
     }
