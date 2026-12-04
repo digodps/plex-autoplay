@@ -222,15 +222,19 @@ public sealed class SqliteScanJobRepository : IScanJobRepository
         const string sql = """
             UPDATE ScanJob
             SET Status = 'interrupted', ErrorMessage = @ErrorMessage, UpdatedAt = @UpdatedAt
-            WHERE Status IN ('running', 'queued')
+            WHERE Status = 'running'
+            AND UpdatedAt < datetime('now', '-1 minute')
             """;
 
-        await using var conn = CreateConnection();
-        await conn.OpenAsync();
-        return await conn.ExecuteAsync(sql, new
+        return await SqliteMarkerRepository.ExecuteWithRetry(async () =>
         {
-            ErrorMessage = "Serviço encerrado anteriormente; job não finalizado.",
-            UpdatedAt = DateTime.UtcNow.ToString("o")
+            await using var conn = CreateConnection();
+            await conn.OpenAsync();
+            return await conn.ExecuteAsync(sql, new
+            {
+                ErrorMessage = "Serviço encerrado anteriormente; job não finalizado.",
+                UpdatedAt = DateTime.UtcNow.ToString("o")
+            });
         });
     }
 

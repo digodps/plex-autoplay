@@ -150,6 +150,40 @@ public class SqliteMarkerRepository : IMarkerRepository
         await action();
     }
 
+    /// <summary>
+    /// Executes an async function with exponential backoff retry for SQLITE_BUSY/LOCKED errors.
+    /// Returns the result of the function on success.
+    /// </summary>
+    public static async Task<T> ExecuteWithRetry<T>(Func<Task<T>> action, int maxRetries = 3)
+    {
+        var delays = new[] { TimeSpan.FromMilliseconds(10), TimeSpan.FromMilliseconds(50), TimeSpan.FromMilliseconds(200) };
+
+        for (var attempt = 0; attempt <= maxRetries; attempt++)
+        {
+            try
+            {
+                return await action();
+            }
+            catch (Microsoft.Data.Sqlite.SqliteException ex) when (
+                (ex.SqliteErrorCode == 5 || ex.SqliteErrorCode == 6) &&
+                attempt < maxRetries)
+            {
+                var delay = delays[attempt];
+                await Task.Delay(delay);
+            }
+            catch (DbException ex) when (
+                (ex.Message.Contains("BUSY") || ex.Message.Contains("LOCKED")) &&
+                attempt < maxRetries)
+            {
+                var delay = delays[attempt];
+                await Task.Delay(delay);
+            }
+        }
+
+        // Retry exhausted — re-throw
+        return await action();
+    }
+
     public async Task AddAsyncWithRetry(Marker marker)
     {
         await ExecuteWithRetry(async () =>
