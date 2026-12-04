@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # ============================================================================
-# deploy.sh — Build e deploy local direto para ZimaOS
+# deploy.sh — Build e deploy para ZimaOS (via Docker Compose)
 #
 # Uso:
 #   ./deploy.sh                    # Deploy normal
@@ -17,7 +17,6 @@ set -euo pipefail
 
 SERVER="diego@192.168.18.3"
 SERVER_PASS="@admin123"
-CONTAINER="plex-autoplay"
 IMAGE_NAME="plex-autoplay"
 TAG="${TAG:-latest}"
 
@@ -65,10 +64,9 @@ run() {
 }
 
 echo "============================================"
-echo " 🚀 Plex Autoplay — Deploy Local"
+echo " 🚀 Plex Autoplay — Deploy para ZimaOS"
 echo "============================================"
 echo "  Servidor:   $SERVER"
-echo "  Container:  $CONTAINER"
 echo "  Imagem:     $IMAGE_NAME:$TAG"
 echo "  Mode:       $(if $DRY_RUN; then echo 'DRY RUN'; else echo 'LIVE'; fi)"
 echo "============================================"
@@ -103,39 +101,60 @@ fi
 echo ""
 echo "✅ Imagem carregada no servidor"
 
-# 3. (Opcional) Reiniciar container
+# 3. (Opcional) Sair sem reiniciar
 if $NO_RESTART; then
   echo ""
   echo "⏭️  Pulado: --no-restart definido"
   echo ""
   echo "Deploy concluído. Para reiniciar manualmente:"
-  echo "  ssh $SERVER 'docker stop $CONTAINER && docker rm $CONTAINER'"
-  echo "  docker run -d ..."
+  echo "  ssh $SERVER 'cd /var/lib/casaos/apps/plex-autoplay && docker compose down && docker compose up -d'"
   exit 0
 fi
 
 echo ""
-echo "🔄 3. Reiniciando container..."
+echo "🔄 3. Implantando via Docker Compose..."
 
-# Parar e remover container antigo
-ssh_cmd "docker stop $CONTAINER 2>/dev/null; docker rm -f $CONTAINER 2>/dev/null; echo 'STOPPED'"
-sleep 2
+# Remover deploy anterior que usava docker run (v1app)
+echo "  Limpando deploy antigo (docker run)..."
+ssh_cmd "docker rm -f plex-autoplay 2>/dev/null || true"
 
-# Executar novo container
-ssh_cmd "
-docker run -d \
-  --name $CONTAINER \
-  -p 8080:80 \
-  --restart unless-stopped \
-  -e SQLITE_CONNECTION_STRING='Data Source=/data/app.db' \
-  -e APP_CONFIG_PATH=/data/app-config.json \
-  -e LOG_LEVEL=Information \
-  -e ASPNETCORE_URLS=http://+:80 \
-  -e CORS_ORIGINS='http://localhost:8080,http://localhost:5173' \
-  -e CSP_ALLOWED_CONNECT_HOSTS='' \
-  -v plex_autoplay_data:/data \
-  $IMAGE_NAME:$TAG
-"
+# Criar diretório do compose app no ZimaOS
+echo "  Preparando diretório do compose app..."
+ssh_cmd "mkdir -p /var/lib/casaos/apps/plex-autoplay"
+
+# Copiar docker-compose.yml para o ZimaOS
+echo "  Copiando docker-compose.yml para o servidor..."
+if $DRY_RUN; then
+  echo "[dry-run] cp docker-compose.yml /var/lib/casaos/apps/plex-autoplay/docker-compose.yml"
+else
+  ssh_cmd "cat > /var/lib/casaos/apps/plex-autoplay/docker-compose.yml << 'COMPOSE_EOF'
+services:
+  plex-autoplay:
+    image: plex-autoplay:latest
+    container_name: plex-autoplay
+    restart: unless-stopped
+    ports:
+      - '8080:80'
+    environment:
+      SQLITE_CONNECTION_STRING: 'Data Source=/data/app.db'
+      APP_CONFIG_PATH: /data/app-config.json
+      LOG_LEVEL: Information
+      ASPNETCORE_URLS: http://+:80
+      CORS_ORIGINS: 'http://localhost:8080,http://localhost:5173'
+      CSP_ALLOWED_CONNECT_HOSTS: ''
+    volumes:
+      - plex_autoplay_data:/data
+
+volumes:
+  plex_autoplay_data:
+COMPOSE_EOF"
+fi
+
+# Deploy usando docker compose (registrado como v2app no ZimaOS)
+echo "  Iniciando via docker compose..."
+ssh_cmd "cd /var/lib/casaos/apps/plex-autoplay && docker compose down --remove-orphans 2>/dev/null || true"
+sleep 1
+ssh_cmd "cd /var/lib/casaos/apps/plex-autoplay && docker compose up -d" 2>&1
 
 echo ""
 echo "⏳ Aguardando container iniciar..."
@@ -145,12 +164,12 @@ sleep 8
 echo ""
 echo "🔍 4. Verificando status..."
 
-CONTAINER_STATUS=$(ssh_cmd "docker ps --format '{{.Names}} {{.Status}}' | grep $CONTAINER" || echo "NOT FOUND")
+CONTAINER_STATUS=$(ssh_cmd "docker ps --format '{{.Names}} {{.Status}}' | grep plex-autoplay" || echo "NOT FOUND")
 echo "  Container: $CONTAINER_STATUS"
 
 echo ""
 echo "📋 Últimos logs:"
-ssh_cmd "docker logs $CONTAINER --tail 10 2>&1 | grep -v WARNING"
+ssh_cmd "docker logs plex-autoplay --tail 10 2>&1 | grep -v WARNING"
 
 echo ""
 echo "============================================"
@@ -161,7 +180,7 @@ echo "============================================"
 echo ""
 echo "Próximos passos:"
 echo "  1. Acessar http://192.168.18.3:8080"
-echo "  2. Login: admin / @Admin123"
+echo "  2. Login: diego / @Admin123"
 echo "  3. Configurar Plex Token (se necessário)"
 echo "  4. Disparar sync: POST /api/sync/run"
 echo ""
