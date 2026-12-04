@@ -189,19 +189,22 @@ public sealed class SqliteScanJobRepository : IScanJobRepository
             WHERE JobId = @JobId
             """;
 
-        await using var conn = CreateConnection();
-        await conn.OpenAsync();
-        await conn.ExecuteAsync(sql, new
+        await SqliteMarkerRepository.ExecuteWithRetry(async () =>
         {
-            job.JobId,
-            job.Status,
-            job.Trigger,
-            job.Processed,
-            job.Skipped,
-            job.Errors,
-            job.ErrorMessage,
-            job.CurrentStep,
-            UpdatedAt = job.UpdatedAt.ToString("o")
+            await using var conn = CreateConnection();
+            await conn.OpenAsync();
+            await conn.ExecuteAsync(sql, new
+            {
+                job.JobId,
+                job.Status,
+                job.Trigger,
+                job.Processed,
+                job.Skipped,
+                job.Errors,
+                job.ErrorMessage,
+                job.CurrentStep,
+                UpdatedAt = job.UpdatedAt.ToString("o")
+            });
         });
     }
 
