@@ -95,9 +95,9 @@ public static class ServiceCollectionExtensions
         services.AddTransient<PlexRequestHandler>();
         services.AddHttpClient<PlexApiClient>(client =>
         {
-            client.Timeout = TimeSpan.FromSeconds(10);
+            client.Timeout = TimeSpan.FromSeconds(60); // 60s for large Plex libraries
             client.DefaultRequestHeaders.ConnectionClose = false; // Keep-alive for connection pooling
-            client.MaxResponseContentBufferSize = 1_048_576; // 1 MB limit
+            client.MaxResponseContentBufferSize = 67_108_864; // 64 MB limit for large section episode lists
         })
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
             {
