@@ -215,4 +215,42 @@ public static class TraceEndpoints
         await context.Response.BodyWriter.WriteAsync(eventBytes, ct);
         await context.Response.BodyWriter.FlushAsync(ct);
     }
+
+    // Últimas N entradas de trace (timeline da UI)
+    public static void MapTraceEntriesEndpoint(this IEndpointRouteBuilder app)
+    {
+        app.MapGet("/api/sync/trace/{jobId}/entries", async (
+            string jobId,
+            [FromQuery] int? limit,
+            [FromServices] ISyncTraceEntryStore traceStore) =>
+        {
+            var entries = await traceStore.GetRecentAsync(jobId, limit ?? 20);
+            // Return in chronological order (oldest first for timeline display)
+            var result = entries.OrderBy(e => e.Timestamp).Select(e => new
+            {
+                e.EventType,
+                e.Title,
+                e.Subtitle,
+                e.Status,
+                e.LibraryTitle,
+                e.SeriesTitle,
+                e.EpisodeKey,
+                e.SeasonNumber,
+                e.EpisodeNumber,
+                Timestamp = e.Timestamp.ToString("o"),
+                RelativeTime = GetRelativeTimeString(e.Timestamp)
+            }).ToList();
+
+            return Results.Json(result);
+        });
+    }
+
+    private static string GetRelativeTimeString(DateTime timestamp)
+    {
+        var diff = DateTime.UtcNow - timestamp;
+        if (diff.TotalSeconds < 5) return "agora";
+        if (diff.TotalSeconds < 60) return $"{(int)diff.TotalSeconds}s atrás";
+        if (diff.TotalMinutes < 60) return $"{(int)diff.TotalMinutes}min atrás";
+        return $"{(int)diff.TotalHours}h atrás";
+    }
 }

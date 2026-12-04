@@ -159,6 +159,8 @@ public static class ServiceCollectionExtensions
             new SqliteScanJobRepository(sqliteConnectionString));
         services.AddSingleton<IScanJobLogStore>(sp =>
             new SqliteScanJobLogStore(sqliteConnectionString));
+        services.AddSingleton<ISyncTraceEntryStore>(sp =>
+            new SqliteSyncTraceEntryRepository(sqliteConnectionString));
 
         // Limpeza automática de logs antigos (executa no startup e a cada 24h)
         services.AddHostedService<LogCleanupBackgroundService>();

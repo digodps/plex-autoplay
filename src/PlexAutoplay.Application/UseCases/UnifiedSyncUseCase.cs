@@ -25,6 +25,7 @@ public sealed class UnifiedSyncUseCase
     private readonly IAppSettingsStore _settings;
     private readonly IScanJobRepository _scanJobs;
     private readonly IScanJobLogStore _scanJobLogs;
+    private readonly ISyncTraceEntryStore _traceEntries;
     private readonly ILogger<UnifiedSyncUseCase> _logger;
 
     public UnifiedSyncUseCase(
@@ -37,6 +38,7 @@ public sealed class UnifiedSyncUseCase
         IAppSettingsStore settings,
         IScanJobRepository scanJobs,
         IScanJobLogStore scanJobLogs,
+        ISyncTraceEntryStore traceEntries,
         ILogger<UnifiedSyncUseCase> logger)
     {
         _plexClient = plexClient;
@@ -48,6 +50,7 @@ public sealed class UnifiedSyncUseCase
         _settings = settings;
         _scanJobs = scanJobs;
         _scanJobLogs = scanJobLogs;
+        _traceEntries = traceEntries;
         _logger = logger;
     }
 
@@ -211,13 +214,13 @@ public sealed class UnifiedSyncUseCase
                         ct.ThrowIfCancellationRequested();
                         var epStopwatch = Stopwatch.StartNew();
 
-                        // Trace: episódio + marcadores (pending)
-                        _scanJobs.UpdateTrace(jobId, "markers:episode",
+                        // Trace: episódio em processamento
+                        LogEpisodeTrace(jobId,
                             lib.Key, lib.Title,
                             plexSerie.RatingKey, plexSerie.Title,
                             plexEp.RatingKey, plexEp.Title,
                             plexEp.ParentIndex, plexEp.Index,
-                            "pending", null, null);
+                            "processing", null);
 
                         Log(jobId, "info", $"[EP] Processando: S{plexEp.ParentIndex:D2}E{plexEp.Index:D2} \"{plexEp.Title}\" (Key: {plexEp.RatingKey})");
 
@@ -237,12 +240,12 @@ public sealed class UnifiedSyncUseCase
                             if (detectionResult.MarkerType == "skipped")
                             {
                                 episodesSkipped++;
-                                _scanJobs.UpdateTrace(jobId, "markers:episode",
+                                LogEpisodeTrace(jobId,
                                     lib.Key, lib.Title,
                                     plexSerie.RatingKey, plexSerie.Title,
                                     plexEp.RatingKey, plexEp.Title,
                                     plexEp.ParentIndex, plexEp.Index,
-                                    "skipped", "already has markers", null);
+                                    "skipped", "already has markers");
                                 Log(jobId, "info", $"[EP {plexEp.RatingKey}] ⏭ PULADO (já tem marcadores): S{plexEp.ParentIndex:D2}E{plexEp.Index:D2} \"{plexEp.Title}\"");
                             }
                             else
@@ -279,24 +282,24 @@ public sealed class UnifiedSyncUseCase
                                     Log(jobId, "info", $"[EP {plexEp.RatingKey}] 🎬 CREDITS: {detectionResult.CreditsStartMs}ms - {detectionResult.CreditsEndMs}ms");
                                 }
 
-                                _scanJobs.UpdateTrace(jobId, "markers:episode",
+                                LogEpisodeTrace(jobId,
                                     lib.Key, lib.Title,
                                     plexSerie.RatingKey, plexSerie.Title,
                                     plexEp.RatingKey, plexEp.Title,
                                     plexEp.ParentIndex, plexEp.Index,
-                                    "detected", detectionResult.ToMarkerDetailsJson(), null);
+                                    "detected", detectionResult.ToMarkerDetailsJson());
                                 Log(jobId, "info", $"[EP {plexEp.RatingKey}] ✅ {detectionResult.MarkerType.ToUpper()}: S{plexEp.ParentIndex:D2}E{plexEp.Index:D2} \"{plexEp.Title}\"");
                             }
                         }
                         else
                         {
                             episodesErrors++;
-                            _scanJobs.UpdateTrace(jobId, "markers:episode",
+                            LogEpisodeTrace(jobId,
                                 lib.Key, lib.Title,
                                 plexSerie.RatingKey, plexSerie.Title,
                                 plexEp.RatingKey, plexEp.Title,
                                 plexEp.ParentIndex, plexEp.Index,
-                                "error", null, detectionResult.ErrorMessage);
+                                "error", detectionResult.ErrorMessage);
                             Log(jobId, "error", $"[EP {plexEp.RatingKey}] ✗ ERRO: {detectionResult.ErrorMessage}");
                         }
                     }
@@ -490,6 +493,74 @@ public sealed class UnifiedSyncUseCase
         if (ts.TotalMinutes < 1) return $"{ts.TotalSeconds:F1}s";
         if (ts.TotalHours < 1) return $"{ts.TotalMinutes:F1}min";
         return $"{ts.TotalHours:F1}h";
+    }
+
+    private void EnqueueTraceEntry(string jobId, SyncTraceEntry entry)
+    {
+        // Fire-and-forget: não bloqueia o sync se DB estiver ocupado
+        _ = Task.Run(async () =>
+        {
+            try { await _traceEntries.AddAsync(jobId, entry); }
+            catch { /* trace is non-critical */ }
+        });
+    }
+
+    private void LogEpisodeTrace(
+        string jobId,
+        string libraryKey, string libraryTitle,
+        string seriesKey, string seriesTitle,
+        string episodeKey, string episodeTitle,
+        int? seasonNumber, int? episodeNumber,
+        string status, string? markerDetails = null)
+    {
+        EnqueueTraceEntry(jobId, new SyncTraceEntry(
+            JobId: jobId,
+            EventType: "episode",
+            Title: episodeTitle,
+            Subtitle: $"S{seasonNumber:D2}E{episodeNumber:D2}",
+            Status: status,
+            LibraryKey: libraryKey,
+            LibraryTitle: libraryTitle,
+            SeriesKey: seriesKey,
+            SeriesTitle: seriesTitle,
+            EpisodeKey: episodeKey,
+            SeasonNumber: seasonNumber?.ToString(),
+            EpisodeNumber: episodeNumber?.ToString(),
+            MarkerDetails: markerDetails,
+            Timestamp: DateTime.UtcNow
+        ));
+
+        // Atualiza o current do job também (para o trace endpoint atual)
+        _scanJobs.UpdateTrace(jobId, "markers:episode",
+            libraryKey, libraryTitle,
+            seriesKey, seriesTitle,
+            episodeKey, episodeTitle,
+            seasonNumber, episodeNumber,
+            status, markerDetails, null);
+    }
+
+    private void LogSeriesTrace(
+        string jobId,
+        string libraryKey, string libraryTitle,
+        string seriesKey, string seriesTitle,
+        string status)
+    {
+        EnqueueTraceEntry(jobId, new SyncTraceEntry(
+            JobId: jobId,
+            EventType: "series",
+            Title: seriesTitle,
+            Subtitle: null,
+            Status: status,
+            LibraryKey: libraryKey,
+            LibraryTitle: libraryTitle,
+            SeriesKey: seriesKey,
+            SeriesTitle: seriesTitle,
+            EpisodeKey: null,
+            SeasonNumber: null,
+            EpisodeNumber: null,
+            MarkerDetails: null,
+            Timestamp: DateTime.UtcNow
+        ));
     }
 }
 

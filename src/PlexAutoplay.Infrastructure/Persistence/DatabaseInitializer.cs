@@ -202,6 +202,26 @@ public static class DatabaseInitializer
             )
             """, false),
         (44, "CREATE INDEX IF NOT EXISTS IX_PasswordHistory_UserId ON PasswordHistory(UserId)", true),
+        (45, """
+            CREATE TABLE IF NOT EXISTS SyncTraceEntry (
+                Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                JobId TEXT NOT NULL,
+                EventType TEXT NOT NULL,
+                Title TEXT,
+                Subtitle TEXT,
+                Status TEXT,
+                LibraryKey TEXT,
+                LibraryTitle TEXT,
+                SeriesKey TEXT,
+                SeriesTitle TEXT,
+                EpisodeKey TEXT,
+                SeasonNumber TEXT,
+                EpisodeNumber TEXT,
+                MarkerDetails TEXT,
+                Timestamp TEXT NOT NULL DEFAULT (datetime('now'))
+            )
+            """, false),
+        (46, "CREATE INDEX IF NOT EXISTS IX_SyncTraceEntry_JobId_Timestamp ON SyncTraceEntry(JobId, Timestamp DESC)", true),
     ];
 
     public static async Task InitializeAsync(string connectionString)

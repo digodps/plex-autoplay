@@ -278,6 +278,8 @@ export const api: ApiNamespace = {
     run: (scope: string) => useApi().post('/api/sync/run', { scope }),
     traceActive: () => useApi().get('/api/sync/trace/active'),
     trace: (jobId: string) => useApi().get(`/api/sync/trace/${jobId}`),
+    traceEntries: (jobId: string, options?: { limit?: number }) =>
+      useApi().get(`/api/sync/trace/${jobId}/entries`, options),
   },
 
   filesystem: {
