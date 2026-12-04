@@ -4,6 +4,7 @@ using PlexAutoplay.Domain.Entities;
 using PlexAutoplay.Domain.Ports;
 using System.Collections.Concurrent;
 using System.Text.RegularExpressions;
+using System.Threading;
 
 namespace PlexAutoplay.Application.UseCases;
 
@@ -318,6 +319,9 @@ public sealed class FileSystemAwareSyncUseCase
                 episodesToDetect.Add((diskEp, plexEp, epId, localPath));
             }
 
+            // Semaforo para serializar escritas no SQLite (evita SQLITE_BUSY sem bloquear threads)
+            var dbWriteSemaphore = new SemaphoreSlim(1, 1);
+
             // Processar detecção de marcadores em paralelo (4 instâncias FFmpeg simultâneas)
             if (episodesToDetect.Count > 1)
             {
@@ -335,7 +339,7 @@ public sealed class FileSystemAwareSyncUseCase
                 var (diskEp, plexEp, epId, localPath) = ep;
                 var ratingKey = plexEp.RatingKey;
 
-                // Trace: episódio atual (fire-and-forget, ignora exceptions)
+                // Trace: episodio atual (fire-and-forget, ignora exceptions)
                 if (!string.IsNullOrEmpty(jobId))
                 {
                     try
@@ -350,7 +354,7 @@ public sealed class FileSystemAwareSyncUseCase
 
                 try
                 {
-                    // Detectar marcadores
+                    // Detectar marcadores (I/O de leitura no disco — pode ser paralelo)
                     var markers = _markerDetector.Detect(localPath).ToList();
 
                     foreach (var marker in markers)
@@ -374,26 +378,67 @@ public sealed class FileSystemAwareSyncUseCase
                             catch { }
                         }
 
-                        // Insert with retry (thread-safe: lock on HashSet + AddAsyncWithRetry)
-                        if (!existingMarkers.Contains((ratingKey, marker.Kind)))
+                        // Inserir marcador (thread-safe):
+                        // 1. lock curto para verificar/adicionar no HashSet (sem I/O)
+                        // 2. SemaphoreSlim para serializar escritas SQLite (evita SQLITE_BUSY)
+                        var isNew = false;
+                        lock (existingMarkers)
                         {
-                            lock (existingMarkers)
+                            if (!existingMarkers.Contains((ratingKey, marker.Kind)))
                             {
-                                if (!existingMarkers.Contains((ratingKey, marker.Kind)))
+                                isNew = true;
+                                existingMarkers.Add((ratingKey, marker.Kind));
+                            }
+                        }
+
+                        if (isNew)
+                        {
+                            await dbWriteSemaphore.WaitAsync(token);
+                            try
+                            {
+                                // Re-verifica: pode ter sido inserido por outro worker
+                                // entre o lock anterior e a aquisição do semaphore
+                                if (existingMarkers.Contains((ratingKey, marker.Kind)))
                                 {
-                                    _markerRepo.AddAsyncWithRetry(new Marker
+                                    continue; // já existe — pula para próximo marcador
+                                }
+
+                                try
+                                {
+                                    await _markerRepo.AddAsyncWithRetry(new Marker
                                     {
                                         RatingKey = ratingKey,
                                         Kind = marker.Kind,
                                         StartMs = marker.StartMs,
                                         EndMs = marker.EndMs,
                                         Origin = "detected"
-                                    }).Wait();
-                                    existingMarkers.Add((ratingKey, marker.Kind));
+                                    });
                                     Interlocked.Increment(ref markersDetected);
                                     _logger.LogInformation("[FSA] Marcador {Kind} adicionado: {EpId} | {Start}ms-{End}ms",
                                         marker.Kind, epId, marker.StartMs, marker.EndMs);
                                 }
+                                catch (Exception ex)
+                                {
+                                    // Se já existe no DB (race com outro worker), apenas registra e continua
+                                    if (ex.Message.Contains("UNIQUE") || ex.Message.Contains("constraint") ||
+                                        ex.Message.Contains("BUSY") || ex.Message.Contains("LOCKED"))
+                                    {
+                                        lock (existingMarkers)
+                                        {
+                                            existingMarkers.Add((ratingKey, marker.Kind));
+                                        }
+                                        _logger.LogDebug("[FSA] Marcador {Kind} já existe/ocorreu erro DB (ignora): {EpId}",
+                                            marker.Kind, epId);
+                                    }
+                                    else
+                                    {
+                                        throw; // erro real — propaga para o catch externo
+                                    }
+                                }
+                            }
+                            finally
+                            {
+                                dbWriteSemaphore.Release();
                             }
                         }
                     }
