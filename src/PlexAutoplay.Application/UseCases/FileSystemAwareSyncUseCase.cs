@@ -352,7 +352,8 @@ public sealed class FileSystemAwareSyncUseCase
                 {
                     try
                     {
-                        _scanJobs.UpdateTrace(jobId, "markers:episode", libraryRatingKey, null,
+                        var libTitle = libraryDict.TryGetValue(libraryRatingKey, out var l) ? l.Title : null;
+                        _scanJobs.UpdateTrace(jobId, "markers:episode", libraryRatingKey, libTitle,
                             plexSeries.RatingKey, plexSeries.Title,
                             plexEp.RatingKey, plexEp.Title,
                             plexEp.ParentIndex, plexEp.Index);
@@ -374,7 +375,12 @@ public sealed class FileSystemAwareSyncUseCase
                             {
                                 var startMs = marker.StartMs;
                                 var endMs = marker.EndMs;
-                                _scanJobs.UpdateTrace(jobId, $"markers:{marker.Kind}", markerStatus: "detected",
+                                var libTitle2 = libraryDict.TryGetValue(libraryRatingKey, out var l2) ? l2.Title : null;
+                                _scanJobs.UpdateTrace(jobId, $"markers:{marker.Kind}", libraryRatingKey, libTitle2,
+                                    plexSeries.RatingKey, plexSeries.Title,
+                                    plexEp.RatingKey, plexEp.Title,
+                                    plexEp.ParentIndex, plexEp.Index,
+                                    markerStatus: "detected",
                                     markerDetails: System.Text.Json.JsonSerializer.Serialize(new {
                                         markerType = marker.Kind,
                                         introStartMs = marker.Kind == "intro" ? (long?)startMs : null,
@@ -456,7 +462,16 @@ public sealed class FileSystemAwareSyncUseCase
                     // Trace completed (fire-and-forget)
                     if (!string.IsNullOrEmpty(jobId))
                     {
-                        try { _scanJobs.UpdateTrace(jobId, "markers:episode", markerStatus: "completed", processedDelta: 1); } catch { }
+                        try
+                        {
+                            var libTitle3 = libraryDict.TryGetValue(libraryRatingKey, out var l3) ? l3.Title : null;
+                            _scanJobs.UpdateTrace(jobId, "markers:episode", libraryRatingKey, libTitle3,
+                                plexSeries.RatingKey, plexSeries.Title,
+                                plexEp.RatingKey, plexEp.Title,
+                                plexEp.ParentIndex, plexEp.Index,
+                                markerStatus: "completed", processedDelta: 1);
+                        }
+                        catch { }
                     }
                 }
                 catch (Exception ex)
@@ -466,7 +481,16 @@ public sealed class FileSystemAwareSyncUseCase
 
                     if (!string.IsNullOrEmpty(jobId))
                     {
-                        try { _scanJobs.UpdateTrace(jobId, "markers:episode", markerStatus: "error", markerError: ex.Message, errorsDelta: 1); } catch { }
+                        try
+                        {
+                            var libTitle4 = libraryDict.TryGetValue(libraryRatingKey, out var l4) ? l4.Title : null;
+                            _scanJobs.UpdateTrace(jobId, "markers:episode", libraryRatingKey, libTitle4,
+                                plexSeries.RatingKey, plexSeries.Title,
+                                plexEp.RatingKey, plexEp.Title,
+                                plexEp.ParentIndex, plexEp.Index,
+                                markerStatus: "error", markerError: ex.Message, errorsDelta: 1);
+                        }
+                        catch { }
                     }
                 }
             });
