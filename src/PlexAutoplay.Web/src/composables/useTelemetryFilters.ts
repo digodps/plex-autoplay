@@ -53,6 +53,18 @@ export function useTelemetryFilters(
     onFiltersChanged?.(filters.value)
   }
 
+  // Exposed setter for components that need to update filters directly
+  function setFilter(name: keyof TelemetryFilters, value: string) {
+    switch (name) {
+      case 'level': level.value = value; break
+      case 'traceId': traceId.value = value; break
+      case 'text': text.value = value; break
+      case 'from': from.value = value; break
+      case 'to': to.value = value; break
+    }
+    onFiltersChanged?.(filters.value)
+  }
+
   return {
     level,
     traceId,
@@ -61,6 +73,7 @@ export function useTelemetryFilters(
     to,
     filters,
     hasActiveFilters,
-    resetFilters
+    resetFilters,
+    setFilter
   }
 }

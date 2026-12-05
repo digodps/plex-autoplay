@@ -1,4 +1,4 @@
-import { ref } from 'vue'
+import { ref, shallowRef } from 'vue'
 import type { TelemetryLogEntry } from '@/services/api'
 
 export { type TelemetryLogEntry } from '@/services/api'
@@ -7,8 +7,6 @@ export interface TelemetrySseConfig {
   onLog?: (entry: TelemetryLogEntry) => void
   onConnected?: () => void
   onError?: (error: Event) => void
-  level?: string
-  since?: string
 }
 
 export function useTelemetrySse(config: TelemetrySseConfig = {}) {
@@ -16,14 +14,23 @@ export function useTelemetrySse(config: TelemetrySseConfig = {}) {
   const isStreaming = ref(false)
   let eventSource: EventSource | null = null
 
-  function connect() {
+  // Mutable config holder so that filter changes can update live
+  const configRef = shallowRef(config)
+
+  function updateConfig(partial: Partial<TelemetrySseConfig>) {
+    configRef.value = { ...configRef.value, ...partial }
+  }
+
+  function connect(level?: string, since?: string, traceId?: string, textSearch?: string) {
     if (eventSource) {
       eventSource.close()
     }
 
     const params = new URLSearchParams()
-    if (config.level) params.set('level', config.level)
-    if (config.since) params.set('since', config.since)
+    if (level) params.set('level', level)
+    if (since) params.set('since', since)
+    if (traceId) params.set('traceId', traceId)
+    if (textSearch) params.set('text', textSearch)
     const query = params.toString() ? `?${params.toString()}` : ''
     const apiBase = import.meta.env.VITE_API_BASE_URL || ''
     eventSource = new EventSource(`${apiBase}/api/telemetry/logs/stream${query}`, { withCredentials: true })
@@ -35,12 +42,12 @@ export function useTelemetrySse(config: TelemetrySseConfig = {}) {
 
     eventSource.addEventListener('connected', () => {
       isConnected.value = true
-      config.onConnected?.()
+      configRef.value.onConnected?.()
     })
 
     eventSource.addEventListener('log', (event) => {
       const data = JSON.parse(event.data)
-      config.onLog?.(data.data)
+      configRef.value.onLog?.(data.data)
     })
 
     eventSource.addEventListener('heartbeat', () => {
@@ -49,7 +56,7 @@ export function useTelemetrySse(config: TelemetrySseConfig = {}) {
 
     eventSource.onerror = (err) => {
       isConnected.value = false
-      config.onError?.(err)
+      configRef.value.onError?.(err)
     }
   }
 
@@ -62,11 +69,11 @@ export function useTelemetrySse(config: TelemetrySseConfig = {}) {
     isStreaming.value = false
   }
 
-  function reconnect(since?: string) {
+  function reconnect(level?: string, since?: string, traceId?: string, textSearch?: string) {
     disconnect()
     // Wait 1-2 seconds before reconnecting (native EventSource behavior)
     setTimeout(() => {
-      connect()
+      connect(level, since, traceId, textSearch)
     }, 1500)
   }
 
@@ -75,6 +82,7 @@ export function useTelemetrySse(config: TelemetrySseConfig = {}) {
     isStreaming,
     connect,
     disconnect,
-    reconnect
+    reconnect,
+    updateConfig
   }
 }

@@ -33,11 +33,22 @@ public static class TelemetryEndpoints
             if (pageSize < 1 || pageSize > 500)
                 return Results.BadRequest(new { error = "PageSize must be between 1 and 500" });
 
+            // Normalize filter: map frontend aliases to Serilog level names
+            string? normalizedLevel = level?.ToLowerInvariant() switch
+            {
+                "info" or "information" => "INFORMATION",
+                "warn" or "warning" => "WARNING",
+                "debug" => "DEBUG",
+                "error" => "ERROR",
+                "fatal" => "FATAL",
+                _ => level?.ToUpperInvariant()
+            };
+
             var logs = await buffer.GetRecentAsync(page, pageSize);
 
             var filtered = logs
                 .Where(l =>
-                    (level == null || string.Equals(l.Level, level, StringComparison.OrdinalIgnoreCase))
+                    (normalizedLevel == null || string.Equals(l.Level, normalizedLevel, StringComparison.Ordinal))
                     && (traceId == null || l.TraceId?.StartsWith(traceId, StringComparison.OrdinalIgnoreCase) == true)
                     && (text == null || l.Message.Contains(text, StringComparison.OrdinalIgnoreCase))
                 )
@@ -71,7 +82,33 @@ public static class TelemetryEndpoints
             var cancellationToken = context.RequestAborted;
             var levelQueryStr = context.Request.Query["level"].ToString();
             var sinceQuery = context.Request.Query["since"].ToString();
+            var traceIdQuery = context.Request.Query["traceId"].ToString();
+            var textQuery = context.Request.Query["text"].ToString();
             var filterLevel = string.IsNullOrEmpty(levelQueryStr) ? null : levelQueryStr;
+
+            // Normalize filter: map frontend aliases to Serilog level names
+            string? normalizedLevel = filterLevel?.ToLowerInvariant() switch
+            {
+                "info" or "information" => "INFORMATION",
+                "warn" or "warning" => "WARNING",
+                "debug" => "DEBUG",
+                "error" => "ERROR",
+                "fatal" => "FATAL",
+                _ => filterLevel?.ToUpperInvariant()
+            };
+
+            // Filter helpers
+            bool MatchesFilterLevel(TelemetryLogEntry e) =>
+                normalizedLevel == null || string.Equals(e.Level, normalizedLevel, StringComparison.Ordinal);
+
+            bool MatchesFilterTraceId(TelemetryLogEntry e) =>
+                traceIdQuery == null || e.TraceId != null && e.TraceId.StartsWith(traceIdQuery, StringComparison.OrdinalIgnoreCase);
+
+            bool MatchesFilterText(TelemetryLogEntry e) =>
+                textQuery == null || e.Message.Contains(textQuery, StringComparison.OrdinalIgnoreCase);
+
+            bool MatchesAllFilters(TelemetryLogEntry e) =>
+                MatchesFilterLevel(e) && MatchesFilterTraceId(e) && MatchesFilterText(e);
 
             var logFormatter = new Func<TelemetryLogEntry, object>(l => new
             {
@@ -91,21 +128,65 @@ public static class TelemetryEndpoints
             {
                 var buffer = (IMemoryLogBuffer)context.RequestServices.GetRequiredService<IMemoryLogBuffer>();
 
-                // 1. Catch-up: send logs since `since` parameter (if provided)
-                if (!string.IsNullOrEmpty(sinceQuery))
+                // 1. Catch-up: send last logs from buffer (always) + logs since `since` parameter (if provided)
                 {
-                    var sinceTime = DateTime.Parse(sinceQuery);
-                    var catchUpLogs = await buffer.GetSinceAsync(sinceTime);
+                    // Always send last 50 logs from buffer, filtered
+                    var lastLogs = await buffer.GetRecentAsync(1, 50);
 
-                    foreach (var entry in catchUpLogs)
+                    foreach (var entry in lastLogs)
                     {
-                        if (filterLevel != null && !string.Equals(entry.Level, filterLevel, StringComparison.OrdinalIgnoreCase))
+                        // If `since` is provided, only include logs AFTER since time
+                        if (!string.IsNullOrEmpty(sinceQuery))
+                        {
+                            try
+                            {
+                                var sinceTime = DateTime.Parse(sinceQuery);
+                                if (entry.Timestamp <= sinceTime)
+                                    continue;
+                            }
+                            catch
+                            {
+                                // Invalid since format, skip the time filter
+                            }
+                        }
+
+                        if (!MatchesAllFilters(entry))
                             continue;
 
                         var payload = new { type = "log", data = logFormatter(entry) };
                         var dataBytes = System.Text.Encoding.UTF8.GetBytes(
                             $"event: log\ndata: {System.Text.Json.JsonSerializer.Serialize(payload)}\n\n");
                         await context.Response.BodyWriter.WriteAsync(dataBytes, cancellationToken);
+                    }
+
+                    // If `since` is provided, also send logs from the ring buffer since that time
+                    if (!string.IsNullOrEmpty(sinceQuery))
+                    {
+                        DateTime sinceTime;
+                        try
+                        {
+                            sinceTime = DateTime.Parse(sinceQuery);
+                        }
+                        catch
+                        {
+                            sinceTime = DateTime.MinValue;
+                        }
+
+                        var catchUpLogs = await buffer.GetSinceAsync(sinceTime);
+
+                        foreach (var entry in catchUpLogs)
+                        {
+                            if (entry.Timestamp <= sinceTime)
+                                continue;
+
+                            if (!MatchesAllFilters(entry))
+                                continue;
+
+                            var payload = new { type = "log", data = logFormatter(entry) };
+                            var dataBytes = System.Text.Encoding.UTF8.GetBytes(
+                                $"event: log\ndata: {System.Text.Json.JsonSerializer.Serialize(payload)}\n\n");
+                            await context.Response.BodyWriter.WriteAsync(dataBytes, cancellationToken);
+                        }
                     }
                 }
 
@@ -118,7 +199,22 @@ public static class TelemetryEndpoints
                 // 3. Subscribe for real-time entries
                 subscriptionCts = buffer.SubscribeAsync(async entry =>
                 {
-                    if (filterLevel != null && !string.Equals(entry.Level, filterLevel, StringComparison.OrdinalIgnoreCase))
+                    // Apply since filter to real-time entries
+                    if (!string.IsNullOrEmpty(sinceQuery))
+                    {
+                        try
+                        {
+                            var sinceTime = DateTime.Parse(sinceQuery);
+                            if (entry.Timestamp <= sinceTime)
+                                return;
+                        }
+                        catch
+                        {
+                            // Invalid since format, skip the filter
+                        }
+                    }
+
+                    if (!MatchesAllFilters(entry))
                         return;
 
                     var payload = new { type = "log", data = logFormatter(entry) };

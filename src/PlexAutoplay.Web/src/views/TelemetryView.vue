@@ -19,7 +19,7 @@ const toast = useToast()
 
 // Composables
 const { mode, setMode } = useTelemetryMode()
-const { filters, resetFilters, hasActiveFilters } = useTelemetryFilters()
+const { level, traceId, text, from: filterFrom, to: filterTo, filters, resetFilters, hasActiveFilters, setFilter } = useTelemetryFilters()
 const { autoFollowing, scrollTarget, scrollToBottom, handleScroll, resumeAutoFollow } = useConsoleScroll(true)
 const { isConnected, isStreaming, connect, disconnect, reconnect } = useTelemetrySse({
   onConnected: () => { toast.success(t('telemetry.sse.connected')) },
@@ -64,14 +64,14 @@ function confirmClear() {
 // SSE reconnect with catch-up when reconnecting after losing connection
 watch(() => isConnected.value, (val) => {
   if (val && wasConnected.value) {
-    reconnect()
+    reconnect(level.value, filterFrom.value, traceId.value, text.value)
   }
   wasConnected.value = val
 })
 
 // Connect on mount
 onMounted(() => {
-  connect()
+  connect(level.value, filterFrom.value, traceId.value, text.value)
 })
 
 onUnmounted(() => {
@@ -85,11 +85,12 @@ watch(() => mode.value, () => {
   }
 })
 
-// Filter change handler
+// Filter change handler — clear old logs and reconnect with updated filters
 function onFiltersChanged() {
+  logs.value = []
   disconnect()
   setTimeout(() => {
-    connect()
+    connect(level.value, filterFrom.value, traceId.value, text.value)
   }, 500)
 }
 
@@ -115,7 +116,7 @@ function onLogClick(entry: TelemetryLogEntry) {
       <div class="flex items-center gap-2">
         <button
           class="btn btn-sm btn-ghost"
-          @click="connect"
+          @click="connect(level, filterFrom, traceId, text)"
           :title="t('telemetry.reload')"
         >
           <Icon name="RotateCcw" :size="16" />
@@ -139,6 +140,7 @@ function onLogClick(entry: TelemetryLogEntry) {
     <FilterBar
       :filters="filters"
       :has-active-filters="hasActiveFilters"
+      :set-filter="setFilter"
       @reset="resetFilters"
       @changed="onFiltersChanged"
     />

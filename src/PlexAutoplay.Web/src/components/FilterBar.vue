@@ -6,6 +6,7 @@ import type { TelemetryFilters } from '@/composables/useTelemetryFilters'
 interface Props {
   filters: TelemetryFilters
   hasActiveFilters: boolean
+  setFilter?: (name: keyof TelemetryFilters, value: string) => void
 }
 
 const props = defineProps<Props>()
@@ -35,7 +36,7 @@ function handleChange() {
           <select
             class="input input-bordered input-sm w-full"
             :value="filters.level"
-            @change="filters.level = ($event.target as HTMLSelectElement).value; handleChange()"
+            @change="props.setFilter?.('level', ($event.target as HTMLSelectElement).value); handleChange()"
           >
             <option value="">{{ t('telemetry.filter.allLevels') }}</option>
             <option value="debug">{{ t('logs.level.debug') }}</option>
@@ -56,7 +57,7 @@ function handleChange() {
             class="input input-bordered input-sm w-full"
             :value="filters.traceId"
             :placeholder="t('telemetry.filter.traceIdPlaceholder')"
-            @input="filters.traceId = ($event.target as HTMLInputElement).value; handleChange()"
+            @input="props.setFilter?.('traceId', ($event.target as HTMLInputElement).value); handleChange()"
           />
         </label>
       </div>
@@ -70,7 +71,7 @@ function handleChange() {
             class="input input-bordered input-sm w-full"
             :value="filters.text"
             :placeholder="t('telemetry.filter.textPlaceholder')"
-            @input="filters.text = ($event.target as HTMLInputElement).value; handleChange()"
+            @input="props.setFilter?.('text', ($event.target as HTMLInputElement).value); handleChange()"
           />
         </label>
       </div>
@@ -83,7 +84,7 @@ function handleChange() {
             type="datetime-local"
             class="input input-bordered input-sm w-full"
             :value="filters.from"
-            @change="filters.from = ($event.target as HTMLInputElement).value; handleChange()"
+            @change="props.setFilter?.('from', ($event.target as HTMLInputElement).value); handleChange()"
           />
         </label>
       </div>
@@ -96,7 +97,7 @@ function handleChange() {
             type="datetime-local"
             class="input input-bordered input-sm w-full"
             :value="filters.to"
-            @change="filters.to = ($event.target as HTMLInputElement).value; handleChange()"
+            @change="props.setFilter?.('to', ($event.target as HTMLInputElement).value); handleChange()"
           />
         </label>
       </div>
