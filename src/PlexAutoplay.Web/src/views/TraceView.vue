@@ -285,47 +285,47 @@ onUnmounted(() => {
         <div class="space-y-2 max-h-[28rem] overflow-y-auto">
           <div
             v-for="(entry, idx) in traceEntries"
-            :key="entry.EpisodeKey || entry.Title || idx + '-' + entry.Timestamp"
+            :key="entry.episodeKey || entry.title || idx + '-' + entry.timestamp"
             class="bg-bg-secondary rounded-lg border border-border p-3 transition-all duration-300"
             :class="idx === 0 ? 'border-accent/50 shadow-sm shadow-accent/5' : ''"
           >
             <div class="flex items-start gap-3">
               <!-- Status Icon -->
-              <span class="text-xl flex-shrink-0 mt-0.5" :class="getEpisodeStatusColor(entry.Status)">
-                {{ getEpisodeStatusIcon(entry.Status) }}
+              <span class="text-xl flex-shrink-0 mt-0.5" :class="getEpisodeStatusColor(entry.status)">
+                {{ getEpisodeStatusIcon(entry.status) }}
               </span>
               
               <!-- Content -->
               <div class="flex-1 min-w-0 space-y-0.5">
                 <!-- Library + Series -->
                 <div class="flex flex-wrap gap-x-3 gap-y-0.5">
-                  <span v-if="entry.LibraryTitle" class="text-[11px] text-text-muted font-medium">
-                    📚 {{ entry.LibraryTitle }}
+                  <span v-if="entry.libraryTitle" class="text-[11px] text-text-muted font-medium">
+                    📚 {{ entry.libraryTitle }}
                   </span>
-                  <span v-if="entry.SeriesTitle" class="text-[11px] text-text-muted font-medium">
-                    🎬 {{ entry.SeriesTitle }}
+                  <span v-if="entry.seriesTitle" class="text-[11px] text-text-muted font-medium">
+                    🎬 {{ entry.seriesTitle }}
                   </span>
                 </div>
                 
                 <!-- Episode Title + S01E02 -->
                 <p class="text-sm font-semibold text-text-primary leading-tight">
-                  <template v-if="entry.SeasonNumber && entry.EpisodeNumber">
+                  <template v-if="entry.seasonNumber && entry.episodeNumber">
                     <span class="text-accent font-mono text-xs">
-                      S{{ String(entry.SeasonNumber).padStart(2, '0') }}E{{ String(entry.EpisodeNumber).padStart(2, '0') }}
+                      S{{ String(entry.seasonNumber).padStart(2, '0') }}E{{ String(entry.episodeNumber).padStart(2, '0') }}
                     </span>
                     <span class="ml-1.5">·</span>
                   </template>
-                  <span class="text-text-primary">{{ entry.Title || entry.Subtitle || '(Item sem nome)' }}</span>
+                  <span class="text-text-primary">{{ entry.title || entry.subtitle || '(Item sem nome)' }}</span>
                 </p>
               </div>
               
               <!-- Right side: Status + Time -->
               <div class="flex flex-col items-end gap-1 flex-shrink-0">
-                <span class="badge text-[10px] px-1.5 py-0.5" :class="entry.EventType === 'series' ? 'badge-info' : 'badge-ghost'">
-                  {{ entry.Status }}
+                <span class="badge text-[10px] px-1.5 py-0.5" :class="entry.eventType === 'series' ? 'badge-info' : 'badge-ghost'">
+                  {{ entry.status }}
                 </span>
                 <span class="text-[10px] text-text-muted">
-                  {{ entry.RelativeTime }}
+                  {{ entry.relativeTime }}
                 </span>
               </div>
             </div>
