@@ -188,8 +188,8 @@ export interface ApiNamespace {
     get: () => Promise<Response>
     set: (data: { mode: 'light' | 'dark' | 'auto' }) => Promise<Response>
   }
-  logs: {
-    list: (params: { jobId?: string; from?: string; to?: string; level?: string; text?: string; page?: number; pageSize?: number }) => Promise<Response>
+  telemetry: {
+    list: (params: { level?: string; traceId?: string; text?: string; page?: number; pageSize?: number }) => Promise<Response>
     stream: () => Promise<Response>
   }
   images: {
@@ -266,10 +266,10 @@ export const api: ApiNamespace = {
       }),
   },
 
-  logs: {
-    list: (params: { jobId?: string; from?: string; to?: string; level?: string; text?: string; page?: number; pageSize?: number }) =>
-      useApi().get('/api/logs', params),
-    stream: () => useApi().get('/api/logs/stream'),
+  telemetry: {
+    list: (params: { level?: string; traceId?: string; text?: string; page?: number; pageSize?: number }) =>
+      useApi().get('/api/telemetry/logs', params),
+    stream: () => useApi().get('/api/telemetry/logs/stream'),
   },
 
   images: {

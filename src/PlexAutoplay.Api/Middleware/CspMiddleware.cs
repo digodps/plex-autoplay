@@ -22,7 +22,7 @@ public class CspMiddleware
     // directly to the real Response.Body so FlushAsync actually sends data to the client.
     private static readonly string[] StreamingPaths = [
         "/api/sync/trace/",
-        "/api/logs/stream",
+        "/api/telemetry/logs/stream",
     ];
 
     public CspMiddleware(RequestDelegate next, IOptions<CspOptions> options)

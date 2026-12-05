@@ -14,7 +14,7 @@
 | **Sincronização assíncrona** | ✅ Fila de jobs (`POST /api/sync/run`) + sincronização periódica automática a cada `SYNC_INTERVAL_MINUTES` (padrão 5 min), com trilha de progresso (SSE) em **Trace**. |
 | **Auto‑skip server‑side** | ✅ Background service consulta `/status/sessions` a cada 2 s e envia `seekTo` ao player (companion direto ou via proxy do PMS) quando o playback entra em um marcador. |
 | **Monitor de sessões** | ✅ Sessões ativas em tempo real (SSE) + histórico dos últimos skips no **Dashboard**. |
-| **Interface Web** | ✅ Dashboard web (Vue 3 + Tailwind): wizard de setup, auth JWT, bibliotecas, séries, marcadores, logs, trace e configurações. **i18n** (pt‑BR, en, es) e temas claros/escuros. |
+| **Interface Web** | ✅ Dashboard web (Vue 3 + Tailwind): wizard de setup, auth JWT, bibliotecas, séries, marcadores, telemetria, trace e configurações. **i18n** (pt‑BR, en, es) e temas claros/escuros. |
 | **Infraestrutura** | ✅ Container único (.NET 10): ASP.NET Core Minimal API + Vue SPA (build Vite/pnpm) + SQLite + `ffmpeg`. |
 | **Testes E2E** | ✅ Executor de testes dentro do Docker com Playwright + Plex mockado + captura de artefatos de falha. |
 | **Observabilidade** | ✅ OpenTelemetry (traces + métricas) + Serilog + correlation ID em todas as requisições. |
@@ -219,8 +219,8 @@ O serviço embutido **substitui** a antiga abordagem do PlexAutoSkip via WebSock
 | `GET` | `/api/dashboard/summary` | Resumo do dashboard |
 | `GET/PUT` | `/api/settings` | Configurações operacionais persistidas no banco |
 | `GET/PUT` | `/api/theme` | Preferência de tema do usuário |
-| `GET` | `/api/logs` | Logs recentes |
-| `GET` | `/api/logs/stream` | Logs em tempo real via **SSE** |
+| `GET` | `/api/telemetry/logs` | Logs de telemetria recentes |
+| `GET` | `/api/telemetry/logs/stream` | Logs em tempo real via **SSE** |
 | `GET` | `/api/images/{imagePath}` | Proxy de imagens do Plex |
 | `GET` | `/api/filesystem/directories` | Navegar diretórios do container para escolher **Pastas onde estão seus arquivos de vídeo** (as próprias pastas das bibliotecas) |
 | `GET` | `/health`, `/api/health` | Health check (público) |
@@ -236,7 +236,7 @@ O serviço embutido **substitui** a antiga abordagem do PlexAutoSkip via WebSock
 | `/libraries` | Cards das bibliotecas do Plex |
 | `/libraries/:key/series` | Séries da biblioteca |
 | `/libraries/:key/series/:key/markers` | Episódios + marcadores (edição manual + sincronizar) |
-| `/logs` | Logs da aplicação (SSE) |
+| `/telemetry` | Telemetria da aplicação (SSE) |
 | `/trace` | Trilha detalhada do sync em andamento |
 | `/settings` | Configurações do Plex, **Pastas onde estão seus arquivos de vídeo** (as próprias pastas das bibliotecas p/ ffmpeg), intervalo de sync e conta |
 | `/change-password` | Alterar senha |
@@ -380,7 +380,7 @@ plex-autoplay/
 
 ## 📈  Observabilidade
 
-* Logs estruturados via **Serilog** – `LOG_LEVEL` controla verbosidade; visíveis em **Logs** na UI e em `/api/logs` (+ `/api/logs/stream` via SSE).
+* Logs estruturados via **Serilog** – `LOG_LEVEL` controla verbosidade; visíveis em **Telemetria** na UI e em `/api/telemetry/logs` (+ `/api/telemetry/logs/stream` via SSE).
 * **OpenTelemetry**: traces distribuídos e métricas (export `console` ou `otlp`).
 * Trilhas de **sync** com detalhe por série/episódio e tempos de detecção (tela **Trace**).
 

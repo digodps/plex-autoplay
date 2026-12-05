@@ -7,7 +7,6 @@
     "dashboard": "Painel",
     "libraries": "Bibliotecas",
     "trace": "Trace",
-    "logs": "Logs",
     "settings": "Configurações",
     "telemetry": "Telemetria"
   },
@@ -109,40 +108,6 @@
       "cancelled": "Cancelado",
       "interrupted": "Interrompido"
     }
-  },
-  "logs": {
-    "description": "Visualizar e filtrar logs do sistema",
-    "filter": {
-      "jobId": "ID do Job",
-      "jobIdPlaceholder": "Filtrar por ID do Job",
-      "level": "Nível",
-      "allLevels": "Todos os Níveis",
-      "text": "Mensagem contém",
-      "textPlaceholder": "Buscar na mensagem...",
-      "from": "De",
-      "to": "Até",
-      "search": "Buscar",
-      "clear": "Limpar"
-    },
-    "columns": {
-      "timestamp": "Data/Hora",
-      "level": "Nível",
-      "jobId": "Job ID",
-      "jobStatus": "Status do Job",
-      "message": "Mensagem"
-    },
-    "level": {
-      "debug": "Debug",
-      "info": "Info",
-      "warn": "Aviso",
-      "skip": "Skip",
-      "error": "Erro",
-      "fatal": "Fatal"
-    },
-    "pagination": {
-      "page": "Página {current} de {total}"
-    },
-    "noLogs": "Nenhum log encontrado"
   },
   "libraries": {
     "title": "Bibliotecas",

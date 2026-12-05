@@ -166,7 +166,6 @@ app.MapSessionEndpoints();
 app.MapDashboardEndpoints();
 app.MapSettingsEndpoints();
 app.MapThemeEndpoints();
-app.MapLogEndpoints();
 app.MapImageEndpoints();
 app.MapFileSystemEndpoints();
 app.MapPlexIdentityEndpoint();

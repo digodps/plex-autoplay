@@ -41,10 +41,6 @@ const router = createRouter({
           meta: { title: 'libraries.title' },
         },
         {
-          path: 'logs',
-          name: 'logs',
-          component: () => import('@/views/LogsView.vue'),
-          meta: { title: 'nav.logs' },
         },
         {
           path: 'settings',
