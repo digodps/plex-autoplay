@@ -1,8 +1,10 @@
 # Telemetry API Spec
 
-## Endpoints
+## ADDED Requirements
 
-### GET /api/telemetry/logs
+### API-1: Paginated Log Query
+
+**Requisito:** O endpoint `GET /api/telemetry/logs` retorna logs do sistema com paginação offset-based e filtros. Cada log inclui traceId e spanId do OpenTelemetry (injetados via `Activity.Current`).
 
 Retorna logs do sistema com paginação offset-based e filtros. Cada log inclui traceId e spanId do OpenTelemetry (injetados via `Activity.Current`).
 

@@ -82,6 +82,9 @@ if (app.Environment.IsDevelopment())
 // Global exception handler - ensures JSON responses for API errors
 app.UseMiddleware<GlobalExceptionMiddleware>();
 
+// Telemetry enrichment - adds traceId/spanId from OpenTelemetry Activity to Serilog LogContext
+app.UseMiddleware<TelemetryEnrichmentMiddleware>();
+
 // Security Headers middleware (first in pipeline)
 app.UseSecurityHeaders(policies =>
 {
@@ -168,6 +171,7 @@ app.MapImageEndpoints();
 app.MapFileSystemEndpoints();
 app.MapPlexIdentityEndpoint();
 app.MapTraceEndpoints();
+app.MapTelemetryEndpoints();
 
 // Health check
 app.MapGet("/health", () => Results.Ok(new { status = "healthy", timestamp = DateTime.UtcNow }))

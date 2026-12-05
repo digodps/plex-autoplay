@@ -8,7 +8,8 @@
     "libraries": "Libraries",
     "trace": "Trace",
     "logs": "Logs",
-    "settings": "Settings"
+    "settings": "Settings",
+    "telemetry": "Telemetry"
   },
   "auth": {
     "login": "Login",
@@ -256,5 +257,56 @@
     "passwordChanged": "Password changed",
     "loginSuccess": "Login successful",
     "logoutSuccess": "Logged out"
+  },
+  "telemetry": {
+    "description": "View OpenTelemetry logs and traces in real-time",
+    "mode": {
+      "console": "Console",
+      "timeline": "Timeline",
+      "table": "Table"
+    },
+    "clear": "Clear Logs",
+    "clear": {
+      "confirm": {
+        "title": "Clear Logs",
+        "message": "Are you sure you want to clear all displayed logs? This action does not affect the server.",
+        "cancel": "Cancel",
+        "yes": "Clear"
+      }
+    },
+    "sse": {
+      "connected": "Connected to logs stream",
+      "error": "Stream connection error"
+    },
+    "filter": {
+      "level": "Level",
+      "allLevels": "All",
+      "traceId": "Trace ID",
+      "text": "Search message",
+      "from": "From",
+      "to": "To",
+      "clear": "Clear Filters"
+    },
+    "level": {
+      "debug": "Debug",
+      "info": "Info",
+      "warn": "Warn",
+      "error": "Error",
+      "fatal": "Fatal"
+    },
+    "table": {
+      "timestamp": "Timestamp",
+      "level": "Level",
+      "traceId": "Trace ID",
+      "spanId": "Span ID",
+      "message": "Message"
+    },
+    "console": {
+      "autoFollow": "Auto-scroll",
+      "resume": "Resume"
+    },
+    "trace": {
+      "copy": "Copy Trace ID"
+    }
   }
 }

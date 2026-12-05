@@ -72,6 +72,16 @@ const router = createRouter({
           component: () => import('@/views/TraceView.vue'),
           meta: { title: 'nav.trace' },
         },
+        {
+          path: 'telemetry',
+          name: 'telemetry',
+          component: () => import('@/views/TelemetryView.vue'),
+          meta: { title: 'nav.telemetry' },
+        },
+        {
+          path: 'logs',
+          redirect: { name: 'telemetry' },
+        },
       ],
     },
     // Catch-all redirect
