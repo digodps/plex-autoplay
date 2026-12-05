@@ -79,6 +79,10 @@ function formatDurationMs(ms: number): string {
 
 // Fetch trace entries (timeline)
 async function fetchTraceEntries(id: string) {
+  if (!id) {
+    console.debug('[Trace] jobId vazio, pulando fetch de entries')
+    return
+  }
   try {
     const res = await api.sync.traceEntries(id, { limit: 25 })
     if (res.ok) {

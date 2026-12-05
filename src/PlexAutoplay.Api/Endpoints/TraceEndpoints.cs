@@ -213,6 +213,11 @@ public static class TraceEndpoints
             [FromQuery] int? limit,
             [FromServices] ISyncTraceEntryStore traceStore) =>
         {
+            if (string.IsNullOrEmpty(jobId))
+            {
+                return Results.BadRequest(new { error = "jobId is required" });
+            }
+
             var entries = await traceStore.GetRecentAsync(jobId, limit ?? 20);
             // Return in chronological order (oldest first for timeline display)
             var result = entries.OrderBy(e => e.Timestamp).Select(e => new
