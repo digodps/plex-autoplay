@@ -85,6 +85,7 @@ src/PlexAutoplay.Web/core.*
 
 # Docker runtime data (SQLite, app-config)
 data/
+data-fresh/
 publish/
 publish/
 docker-compose.override.yml

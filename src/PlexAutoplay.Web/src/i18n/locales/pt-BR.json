@@ -8,7 +8,8 @@
     "libraries": "Bibliotecas",
     "trace": "Trace",
     "logs": "Logs",
-    "settings": "Configurações"
+    "settings": "Configurações",
+    "telemetry": "Telemetria"
   },
   "auth": {
     "login": "Entrar",
@@ -195,8 +196,8 @@
     "connectionSuccess": "Conexão bem-sucedida!",
     "connectionFailed": "Falha na conexão",
     "mediaRoots": "Pastas onde estão seus arquivos de vídeo",
-    "mediaRootsHelp": "Indique a(s) pasta(s) raiz onde seus episódios e filmes ficam salvos dentro do container. Exemplo: se no Plex suas bibliotecas apontam para <code>/data/series</code> e <code>/data/filmes</code>, adicione aqui <code>/data</code> (uma pasta pai que contenha tudo). O app busca recursivamente em todas as subpastas — <strong>não precisa cadastrar cada série ou temporada separadamente</strong>.",
-    "addMediaRoot": "Adicionar pasta (ex.: /data, /media)",
+    "mediaRootsHelp": "Indique a(s) pasta(s) que contêm diretamente as pastas das suas séries e filmes dentro do container — normalmente são as próprias pastas das suas bibliotecas no Plex. Exemplo: se suas bibliotecas apontam para /data/series e /data/filmes, adicione exatamente essas duas pastas (uma por biblioteca), e não /data. Layout suportado: <pasta>/<Série>/<Temporada?>/S01E01.mkv (a pasta de temporada é opcional). Uma pasta pai mais ampla só funciona se as séries estiverem diretamente nela, sem camada intermediária (ex.: /data/series). Não precisa cadastrar cada série ou temporada separadamente.",
+    "addMediaRoot": "Adicionar pasta (ex.: /data/series, /data/filmes)",
     "browseFolders": "Navegar Pastas",
     "browseError": "Falha ao listar diretório",
     "noFolders": "Nenhuma subpasta",
@@ -260,5 +261,56 @@
     "passwordChanged": "Senha alterada",
     "loginSuccess": "Login realizado",
     "logoutSuccess": "Logout realizado"
+  },
+  "telemetry": {
+    "description": "Visualize logs e traces do OpenTelemetry em tempo real",
+    "mode": {
+      "console": "Console",
+      "timeline": "Timeline",
+      "table": "Tabela"
+    },
+    "clear": "Limpar Logs",
+    "clear": {
+      "confirm": {
+        "title": "Limpar Logs",
+        "message": "Tem certeza que deseja limpar todos os logs exibidos? Esta ação não afeta o servidor.",
+        "cancel": "Cancelar",
+        "yes": "Limpar"
+      }
+    },
+    "sse": {
+      "connected": "Conectado ao streaming de logs",
+      "error": "Erro na conexão com streaming"
+    },
+    "filter": {
+      "level": "Nível",
+      "allLevels": "Todos",
+      "traceId": "Trace ID",
+      "text": "Buscar mensagem",
+      "from": "De",
+      "to": "Até",
+      "clear": "Limpar Filtros"
+    },
+    "level": {
+      "debug": "Debug",
+      "info": "Info",
+      "warn": "Warn",
+      "error": "Error",
+      "fatal": "Fatal"
+    },
+    "table": {
+      "timestamp": "Timestamp",
+      "level": "Nível",
+      "traceId": "Trace ID",
+      "spanId": "Span ID",
+      "message": "Mensagem"
+    },
+    "console": {
+      "autoFollow": "Auto-scroll",
+      "resume": "Retomar"
+    },
+    "trace": {
+      "copy": "Copiar Trace ID"
+    }
   }
 }

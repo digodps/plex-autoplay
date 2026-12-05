@@ -33,7 +33,7 @@
 | Docker Compose (plugin) | 2.x |
 | Plex Media Server | qualquer versão recente, acessível pelo container |
 | Conta Plex com **Owner / Admin** | – |
-| Mídia legível no container | arquivos montados como volumes e informados em **Pastas onde estão seus arquivos de vídeo** (configuração `MEDIA_ROOTS`) — **configure uma raiz ampla** (ex.: `/media` ou `/data`) que cubra todas as bibliotecas; o app varre recursivamente, não precisa adicionar pasta por pasta/série |
+| Mídia legível no container | arquivos montados como volumes e informados em **Pastas onde estão seus arquivos de vídeo** (configuração `MEDIA_ROOTS`) — configure a(s) pasta(s) que contêm **diretamente** as séries/filmes (em geral, as próprias pastas das bibliotecas no Plex, ex.: `/media/series` e `/media/filmes`); layout `<pasta>/<Série>/<Temporada?>/*.mkv` (temporada opcional) — não precisa adicionar pasta por série/temporada |
 
 ---
 
@@ -57,7 +57,7 @@ cp .env.example .env
 # Health: http://localhost:8080/health
 
 # 5️⃣  No wizard de setup (/setup) crie a senha admin
-#     → Em ⚙ Configurações confirme URL/Token do Plex e **Pastas onde estão seus arquivos de vídeo** (raiz ampla ex.: `/media`; o app varre recursivamente)
+#     → Em ⚙ Configurações confirme URL/Token do Plex e **Pastas onde estão seus arquivos de vídeo** (as próprias pastas das bibliotecas, ex.: `/media/series` e `/media/filmes` — as séries devem estar diretamente nelas)
 #     → Em ▤ Bibliotecas → séries → episódios → sincronize os marcadores
 ```
 
@@ -147,14 +147,14 @@ O container roda .NET 10 ASP.NET Core + Vue SPA + SQLite + ffmpeg.
 
 - **HTTP** na porta 80 do container (mapeada para 8080 no host por padrão).
 - **TLS/HTTPS** é responsabilidade da infraestrutura do usuário (reverse proxy: NGINX, Traefik, Caddy, ou load balancer cloud).
-- **Volumes**: bind mount de `/data` (SQLite) e diretórios de mídia. Em **Pastas onde estão seus arquivos de vídeo** configure **uma raiz ampla** (ex.: `/media`) que cubra todas as bibliotecas; o app varre recursivamente — não precisa adicionar pasta por pasta/série.
+- **Volumes**: bind mount de `/data` (SQLite) e diretórios de mídia. Em **Pastas onde estão seus arquivos de vídeo** configure a(s) pasta(s) que contêm **diretamente** as séries/filmes — em geral, as próprias pastas das bibliotecas no Plex (ex.: `/media/series` e `/media/filmes`); layout suportado `<pasta>/<Série>/<Temporada?>/S01E01.mkv` (pasta de temporada opcional). Não precisa adicionar pasta por série/temporada.
 - **ffmpeg** é instalado na imagem para a detecção automática de marcadores (capítulos + silence detect).
 
 ---
 
 ## 🔍  Detecção automática de marcadores
 
-O detector (`FfmpegMarkerDetector`) roda para cada arquivo de vídeo encontrado **recursivamente** nas **Pastas onde estão seus arquivos de vídeo** (configure uma raiz ampla, ex.: `/media`):
+O detector (`FfmpegMarkerDetector`) roda para cada arquivo de vídeo encontrado nas **Pastas onde estão seus arquivos de vídeo** (configure as próprias pastas das bibliotecas, ex.: `/media/series` — as séries devem estar como subpastas diretas delas):
 
 1. **Capítulos**: se o arquivo tem capítulos nomeados (`intro`/`op`/`opening`, `credits`/`ed`/`ending`…), usa-os diretamente (origem `detected-chapter`).
 2. **Análise de silêncio** (fallback): quando não há capítulos, o `ffmpeg` faz silence/loudness detect:
@@ -222,7 +222,7 @@ O serviço embutido **substitui** a antiga abordagem do PlexAutoSkip via WebSock
 | `GET` | `/api/logs` | Logs recentes |
 | `GET` | `/api/logs/stream` | Logs em tempo real via **SSE** |
 | `GET` | `/api/images/{imagePath}` | Proxy de imagens do Plex |
-| `GET` | `/api/filesystem/directories` | Navegar diretórios do container para escolher **Pastas onde estão seus arquivos de vídeo** (raiz ampla) |
+| `GET` | `/api/filesystem/directories` | Navegar diretórios do container para escolher **Pastas onde estão seus arquivos de vídeo** (as próprias pastas das bibliotecas) |
 | `GET` | `/health`, `/api/health` | Health check (público) |
 
 > Autenticação via **JWT Bearer** em todas as rotas de `/api/` (exceto auth/setup e health). Rotas não‑API servem a SPA (fallback para `index.html`).
@@ -238,7 +238,7 @@ O serviço embutido **substitui** a antiga abordagem do PlexAutoSkip via WebSock
 | `/libraries/:key/series/:key/markers` | Episódios + marcadores (edição manual + sincronizar) |
 | `/logs` | Logs da aplicação (SSE) |
 | `/trace` | Trilha detalhada do sync em andamento |
-| `/settings` | Configurações do Plex, **Pastas onde estão seus arquivos de vídeo** (raiz ampla p/ ffmpeg), intervalo de sync e conta |
+| `/settings` | Configurações do Plex, **Pastas onde estão seus arquivos de vídeo** (as próprias pastas das bibliotecas p/ ffmpeg), intervalo de sync e conta |
 | `/change-password` | Alterar senha |
 
 ---
@@ -247,7 +247,7 @@ O serviço embutido **substitui** a antiga abordagem do PlexAutoSkip via WebSock
 
 1. **Manual**: botão **Sincronizar** na UI → `POST /api/sync/run` → job `queued` (apenas o último job manual fica na fila).
 2. **Automático**: a cada `SYNC_INTERVAL_MINUTES` o background service dispara uma sync de catálogo + marcadores.
-3. O worker processa o job: para cada episódio, localiza o arquivo **recursivamente** nas **Pastas onde estão seus arquivos de vídeo** (raiz ampla, ex.: `/media`) e roda a **detecção ffmpeg** (capítulos → silêncio).
+3. O worker processa o job: para cada episódio, localiza o arquivo nas **Pastas onde estão seus arquivos de vídeo** (as próprias pastas das bibliotecas, ex.: `/media/series`) e roda a **detecção ffmpeg** (capítulos → silêncio).
 4. Marcadores detectados/manuais são gravados no SQLite; o progresso é publicado por **SSE** (telas **Trace**/**Dashboard**).
 5. O **auto‑skip server‑side** já enxerga os novos marcadores no próximo ciclo de polling (2 s).
 

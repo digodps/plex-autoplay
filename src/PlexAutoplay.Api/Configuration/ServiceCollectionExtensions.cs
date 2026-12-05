@@ -33,6 +33,7 @@ public static class ServiceCollectionExtensions
         services.AddCors();
         services.AddOpenApi();
         services.AddOpenTelemetryTelemetry(builder.Configuration);
+        services.AddSingleton<IMemoryLogBuffer, MemoryLogBuffer>();
 
         // In-memory cache and the generic cache port (pluggable backend)
         services.AddMemoryCache();
