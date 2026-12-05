@@ -18,7 +18,7 @@ public sealed class SqliteScanJobRepository : IScanJobRepository
 
     public async Task AddAsync(ScanJob job)
     {
-        const string sql = """
+        const string insertSql = """
             INSERT INTO ScanJob (JobId, Status, Trigger, Processed, Skipped, Errors, ErrorMessage, CreatedAt, UpdatedAt)
             VALUES (@JobId, @Status, @Trigger, @Processed, @Skipped, @Errors, @ErrorMessage, @CreatedAt, @UpdatedAt)
             """;
@@ -27,7 +27,27 @@ public sealed class SqliteScanJobRepository : IScanJobRepository
         {
             await using var conn = CreateConnection();
             await conn.OpenAsync();
-            await conn.ExecuteAsync(sql, new
+
+            // A2: Queue capacity limit — if full, remove oldest queued jobs
+            var currentQueuedCount = await conn.ExecuteScalarAsync<int>(
+                "SELECT COUNT(*) FROM ScanJob WHERE Status = 'queued'");
+
+            if (currentQueuedCount >= MaxQueueSize)
+            {
+                var removed = await conn.ExecuteAsync("""
+                    DELETE FROM ScanJob WHERE RowId IN (
+                        SELECT RowId FROM ScanJob WHERE Status = 'queued'
+                        ORDER BY CreatedAt ASC LIMIT @RemovedCount
+                    )
+                    """, new { RemovedCount = currentQueuedCount - MaxQueueSize + 1 });
+
+                if (removed > 0)
+                {
+                    // Re-execute insert since we deleted rows
+                }
+            }
+
+            await conn.ExecuteAsync(insertSql, new
             {
                 job.JobId,
                 job.Status,
@@ -297,6 +317,40 @@ public sealed class SqliteScanJobRepository : IScanJobRepository
         await using var conn = CreateConnection();
         await conn.OpenAsync();
         return await conn.ExecuteAsync(sql);
+    }
+
+    /// <summary>
+    /// Limite máximo da fila de jobs. Quando cheia, remove os jobs mais antigos antes de adicionar novo.
+    /// Previne memory leak sob eventos contínuos massivos (Goldfish A2).
+    /// </summary>
+    private const int MaxQueueSize = 100;
+
+    public async Task<int> RemovePendingJobsBySourceAsync(string triggerType)
+    {
+        const string sql = """
+            DELETE FROM ScanJob
+            WHERE Trigger = @TriggerType AND Status IN ('queued', 'running')
+            """;
+
+        await using var conn = CreateConnection();
+        await conn.OpenAsync();
+        return await conn.ExecuteAsync(sql, new { TriggerType = triggerType });
+    }
+
+    public async Task<bool> HasPendingJobAsync(string triggerType, string identifier)
+    {
+        // Match by trigger + CurrentEpisodeKey or CurrentLibraryKey
+        const string sql = """
+            SELECT COUNT(*) FROM ScanJob
+            WHERE Trigger = @TriggerType
+              AND Status IN ('queued', 'running')
+              AND (CurrentEpisodeKey = @Identifier OR CurrentLibraryKey = @Identifier)
+            """;
+
+        await using var conn = CreateConnection();
+        await conn.OpenAsync();
+        var count = await conn.ExecuteScalarAsync<int>(sql, new { TriggerType = triggerType, Identifier = identifier });
+        return count > 0;
     }
 
     private static ScanJob MapJob(dynamic row) => new ScanJob

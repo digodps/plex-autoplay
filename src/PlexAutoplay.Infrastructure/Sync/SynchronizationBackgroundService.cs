@@ -152,6 +152,24 @@ public class SynchronizationBackgroundService : BackgroundService
 
             _logger.LogInformation("SynchronizationBackgroundService: job {JobId} trigger={Trigger} → mode={Mode}", jobId, trigger, mode);
 
+            // A4: Remove jobs pendentes de outras origens antes de executar full sync
+            // Evita race condition entre WebSocket e scheduled sync
+            if (mode == FileSystemAwareSyncUseCase.SyncMode.All)
+            {
+                using var scopeDedup = _serviceProvider.CreateScope();
+                var scanJobsDedup = scopeDedup.ServiceProvider.GetRequiredService<IScanJobRepository>();
+                var removedCount = await scanJobsDedup.RemovePendingJobsBySourceAsync("websocket");
+                if (removedCount > 0)
+                {
+                    _logger.LogInformation("SynchronizationBackgroundService: removed {Count} pending websocket jobs before full sync (job {JobId})", removedCount, jobId);
+                }
+                removedCount = await scanJobsDedup.RemovePendingJobsBySourceAsync("watcher");
+                if (removedCount > 0)
+                {
+                    _logger.LogInformation("SynchronizationBackgroundService: removed {Count} pending watcher jobs before full sync (job {JobId})", removedCount, jobId);
+                }
+            }
+
             using var scope = _serviceProvider.CreateScope();
             var settings = scope.ServiceProvider.GetRequiredService<IAppSettingsStore>();
             var appSettings = await settings.GetAsync();

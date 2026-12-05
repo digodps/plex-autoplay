@@ -24,7 +24,7 @@ Otimizar o `FileSystemAwareSyncUseCase.RunAsync()` eliminando 4 gargalos existen
 ### Phase 4: Parallel processing (P1)
 
 - [x] **Task 7: Add SQLite retry logic for concurrent writes**
-- [ ] **Task 8: Parallel marker detection**
+- [x] **Task 8: Parallel marker detection**
   - Dentro do loop de episódios, separar episódios que precisam de detecção em `processableEpisodes`
   - Usar `Parallel.ForEachAsync` com `ParallelOptions`:
     ```csharp
@@ -50,9 +50,9 @@ Otimizar o `FileSystemAwareSyncUseCase.RunAsync()` eliminando 4 gargalos existen
 
 ---
 
-### Phase 8: Real-Time WebSocket Sync — NEW
+### Phase 8: Real-Time WebSocket Sync — DONE
 
-#### Task 14: Create `PlexWebSocketListener` BackgroundService skeleton
+#### Task 14: Create `PlexWebSocketListener` BackgroundService skeleton ✓ DONE
 
 - Criar nova classe `PlexWebSocketListener` em `src/PlexAutoplay.Infrastructure/Sync/PlexWebSocketListener.cs`
 - Herdar de `BackgroundService`
@@ -64,7 +64,7 @@ Otimizar o `FileSystemAwareSyncUseCase.RunAsync()` eliminando 4 gargalos existen
 - `StartAsync`: ler settings, verificar flag, iniciar conexão
 - `StopAsync`: fechar conexão gracefully
 
-#### Task 15: Implement WebSocket connection with auto-reconnect
+#### Task 15: Implement WebSocket connection with auto-reconnect ✓ DONE
 
 - Implementar `ConnectWebSocketAsync(CancellationToken)` dentro do `PlexWebSocketListener`:
   ```csharp
@@ -91,7 +91,7 @@ Otimizar o `FileSystemAwareSyncUseCase.RunAsync()` eliminando 4 gargalos existen
 - Re-read token das settings a cada reconnect (suporte a token refresh)
 - Log de estado: connecting → connected → reconnecting → failed
 
-#### Task 16: Implement notification message reader loop
+#### Task 16: Implement notification message reader loop ✓ DONE
 
 - Implementar `ReadMessagesAsync(ClientWebSocket, CancellationToken)`:
   ```csharp
@@ -107,7 +107,7 @@ Otimizar o `FileSystemAwareSyncUseCase.RunAsync()` eliminando 4 gargalos existen
 - Router: `type=timeline` → `ProcessTimelineEntry()`, `type=activity` → `ProcessActivity()`, `type=playing` → `ProcessPlaying()`
 - Try-catch em cada mensagem: erro de parsing não quebra a conexão
 
-#### Task 17: Implement Timeline event processing
+#### Task 17: Implement Timeline event processing ✓ DONE
 
 - Implementar `ProcessTimelineEntry(string json)`:
   ```csharp
@@ -124,7 +124,7 @@ Otimizar o `FileSystemAwareSyncUseCase.RunAsync()` eliminando 4 gargalos existen
 - Para `state=5`: enfileirar delta sync após debounce
 - Log: `[WS] Timeline: ratingKey={key} state={state} metadataState={metadataState}`
 
-#### Task 18: Implement Activity event processing
+#### Task 18: Implement Activity event processing ✓ DONE
 
 - Implementar `ProcessActivity(string json)`:
   ```csharp
@@ -139,14 +139,14 @@ Otimizar o `FileSystemAwareSyncUseCase.RunAsync()` eliminando 4 gargalos existen
 - `event=updated` com progress: opcionalmente atualizar job status (trace)
 - Log: `[WS] Activity: type={type} event={event} progress={progress}%`
 
-#### Task 19: Implement Playing event processing (optional, for future auto-skip)
+#### Task 19: Implement Playing event processing (optional, for future auto-skip) ✓ DONE
 
 - Implementar `ProcessPlaying(string json)`:
   - Extraindo `sessionKey`, `ratingKey`, `state` (playing/paused/stopped), `viewOffset`
   - Apenas logar por enquanto (útil para auto-skip, não para marker sync)
 - Log: `[WS] Playing: sessionKey={key} state={state} ratingKey={ratingKey}`
 
-#### Task 20: Implement DebounceManager for event aggregation
+#### Task 20: Implement DebounceManager for event aggregation ✓ DONE
 
 - Criar classe `DebounceManager` em `src/PlexAutoplay.Infrastructure/Sync/DebounceManager.cs`:
   ```csharp
@@ -172,7 +172,7 @@ Otimizar o `FileSystemAwareSyncUseCase.RunAsync()` eliminando 4 gargalos existen
 - Timeout dispara enfileiramento de job delta sync
 - `DebounceEntry`: mantém `LibraryKey` e `LastEvent`
 
-#### Task 21: Enqueue delta sync jobs from WebSocket events
+#### Task 21: Enqueue delta sync jobs from WebSocket events ✓ DONE
 
 - Implementar `EnqueueDeltaSync(string libraryKey, string eventType)`:
   ```csharp
@@ -192,7 +192,7 @@ Otimizar o `FileSystemAwareSyncUseCase.RunAsync()` eliminando 4 gargalos existen
 - Para evento activity scan-ended: sem rating key específico → trigger full ou library-level
 - Log: `[WS] Enqueued job {JobId} mode={mode} key={key}`
 
-#### Task 22: Register PlexWebSocketListener in DI
+#### Task 22: Register PlexWebSocketListener in DI ✓ DONE
 
 - Em `ServiceCollectionExtensions.cs` (API project):
   ```csharp
@@ -203,7 +203,7 @@ Otimizar o `FileSystemAwareSyncUseCase.RunAsync()` eliminando 4 gargalos existen
   ```
 - Configuração via env var `USE_WEBSOCKET_SYNC` ou settings do banco
 
-#### Task 23: Implement EventSource (SSE) fallback
+#### Task 23: Implement EventSource (SSE) fallback ✓ DONE
 
 - Implementar fallback no `PlexWebSocketListener`:
   - Se WebSocket falhar após N tentativas, conectar via `HttpClient.GetStreamAsync()`
@@ -214,7 +214,7 @@ Otimizar o `FileSystemAwareSyncUseCase.RunAsync()` eliminando 4 gargalos existen
 - Log: `[WS] SSE fallback activated for {url}`
 - Log: `[WS] SSE reconnected to WebSocket`
 
-#### Task 24: Handle timeline event for episode-level delta sync
+#### Task 24: Handle timeline event for episode-level delta sync ✓ DONE
 
 - Estender `EnqueueDeltaSync` para extrair `ratingKey` completo do timeline event
 - Mapear `itemID` path (`/library/metadata/217448`) → `ratingKey` string (`217448`)
@@ -224,7 +224,7 @@ Otimizar o `FileSystemAwareSyncUseCase.RunAsync()` eliminando 4 gargalos existen
   - `CurrentLibraryKey` = library key (do evento timeline)
 - O `SynchronizationBackgroundService` usa esses campos para definir `SyncMode`
 
-#### Task 25: Update SynchronizationBackgroundService to handle websocket trigger
+#### Task 25: Update SynchronizationBackgroundService to handle websocket trigger ✓ DONE
 
 - No método `TryProcessQueuedJobAsync`, estender switch de `trigger`:
   ```csharp

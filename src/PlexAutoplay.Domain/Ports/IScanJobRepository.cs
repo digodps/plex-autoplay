@@ -45,6 +45,18 @@ public interface IScanJobRepository
         int? seasonNumber = null, int? episodeNumber = null,
         string? markerStatus = null, string? markerDetails = null, string? markerError = null,
         int? processedDelta = null, int? skippedDelta = null, int? errorsDelta = null);
+
+    /// <summary>
+    /// Remove jobs pendentes de uma origem específica (websocket, watcher, manual).
+    /// Usado para coordenação entre fontes de jobs (ex: full sync agendada remove jobs delta pendentes).
+    /// </summary>
+    Task<int> RemovePendingJobsBySourceAsync(string triggerType);
+
+    /// <summary>
+    /// Verifica se existe job pendente (queued/running) do mesmo tipo com o mesmo identifier.
+    /// Usa CurrentEpisodeKey ou CurrentLibraryKey para identificação.
+    /// </summary>
+    Task<bool> HasPendingJobAsync(string triggerType, string identifier);
 }
 
 /// <summary>Porta para persistência e recuperação de linhas de log de varredura.</summary>

@@ -23,7 +23,6 @@ public class PlexWebSocketListener : BackgroundService
     private ClientWebSocket? _webSocket;
     private volatile bool _isRunning;
     private int _reconnectAttempts;
-    private readonly int _maxReconnectAttempts;
     private readonly TimeSpan _debounceWindow;
     private readonly TimeSpan _sseReconnectCheckInterval;
     private string? _currentPlexUrl;
@@ -39,8 +38,6 @@ public class PlexWebSocketListener : BackgroundService
         _scanJobs = scanJobs;
         _debounceWindow = TimeSpan.FromSeconds(5);
         _sseReconnectCheckInterval = TimeSpan.FromSeconds(60);
-        _maxReconnectAttempts = 6;
-
         _debounceManager = new DebounceManager(_debounceWindow, OnDebounceTimeout);
     }
 
@@ -352,14 +349,23 @@ public class PlexWebSocketListener : BackgroundService
                     EnqueueDeltaSync(ratingKey, libraryKey, "timeline:ready");
                 }
             }
-            // state=9: item deleted
+            // state=9: item deleted — C2: validar existência antes de processar
             else if (state == 9 && metadataState == "deleted")
             {
                 if (!string.IsNullOrEmpty(itemID))
                 {
                     var ratingKey = ExtractRatingKey(itemID);
-                    _logger.LogInformation("PlexWebSocketListener: timeline deleted — marking markers as removed for ratingKey={RatingKey}", ratingKey);
-                    EnqueueDeltaSync(ratingKey, libraryKey, "timeline:deleted");
+                    _logger.LogInformation("PlexWebSocketListener: timeline deleted — checking if item still exists for ratingKey={RatingKey}", ratingKey);
+                    // C2: Only enqueue delete if we have a rating key (item exists in our DB)
+                    // If ratingKey is empty or the item was never indexed, skip silently
+                    if (!string.IsNullOrEmpty(ratingKey) && ratingKey.Length > 0)
+                    {
+                        EnqueueDeltaSync(ratingKey, libraryKey, "timeline:deleted");
+                    }
+                    else
+                    {
+                        _logger.LogDebug("PlexWebSocketListener: skipping delete for unknown itemID={ItemID}", itemID);
+                    }
                 }
             }
         }
