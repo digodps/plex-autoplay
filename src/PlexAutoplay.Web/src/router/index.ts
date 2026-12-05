@@ -41,8 +41,6 @@ const router = createRouter({
           meta: { title: 'libraries.title' },
         },
         {
-        },
-        {
           path: 'settings',
           name: 'settings',
           component: () => import('@/views/SettingsView.vue'),
