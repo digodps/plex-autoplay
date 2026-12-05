@@ -22,7 +22,7 @@ services:
     volumes:
       # Instância limpa (dados legados permanecem em ../data e não são usados)
       - ../data-fresh:/data
-      # Monte aqui os diretórios de mídia. Em "Pastas onde estão seus arquivos de vídeo" configure UMA raiz ampla (ex.: /media) que cubra todas as bibliotecas; o app varre recursivamente — não precisa adicionar pasta por pasta/série.
+      # Monte aqui os diretórios de mídia. Em "Pastas onde estão seus arquivos de vídeo" configure a(s) pasta(s) que contêm diretamente as séries — em geral as próprias pastas das bibliotecas no Plex (ex.: /media/series e /media/filmes); layout <pasta>/<Série>/<Temporada?>/S01E01.mkv — não precisa adicionar pasta por série/temporada.
       - /Volumes/Dados/Medias:/media:ro
     # Security hardening
     read_only: true
