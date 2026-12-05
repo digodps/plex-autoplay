@@ -195,7 +195,7 @@
     "connectionSuccess": "¡Conexión exitosa!",
     "connectionFailed": "Falló la conexión",
     "mediaRoots": "Carpetas donde están sus archivos de vídeo",
-    "mediaRootsHelp": "Indique la(s) carpeta(s) raíz donde están sus episodios y películas dentro del contenedor. Ejemplo: si en Plex sus bibliotecas apuntan a <code>/data/series</code> y <code>/data/peliculas</code>, agregue aquí <code>/data</code> (una carpeta padre que contenga todo). La app busca recursivamente en todas las subcarpetas — <strong>no necesita registrar cada serie o temporada por separado</strong>.",
+    "mediaRootsHelp": "Indique la(s) carpeta(s) raíz donde están sus episodios y películas dentro del contenedor. Ejemplo: si en Plex sus bibliotecas apuntan a /data/series y /data/peliculas, agregue aquí /data (una carpeta padre que contenga todo). La app busca recursicamente en todas las subcarpetas — no necesita registrar cada serie o temporada por separado.",
     "addMediaRoot": "Agregar carpeta (ej.: /data, /media)",
     "browseFolders": "Examinar Carpetas",
     "syncInterval": "Intervalo de Sincronización (minutos)",
