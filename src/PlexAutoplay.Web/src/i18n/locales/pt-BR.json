@@ -234,6 +234,7 @@
       "timeline": "Timeline",
       "table": "Tabela"
     },
+    "reload": "Recarregar",
     "clear": "Limpar Logs",
     "clear": {
       "confirm": {
@@ -251,7 +252,9 @@
       "level": "Nível",
       "allLevels": "Todos",
       "traceId": "Trace ID",
+      "traceIdPlaceholder": "Filtrar por Trace ID",
       "text": "Buscar mensagem",
+      "textPlaceholder": "Buscar nos logs...",
       "from": "De",
       "to": "Até",
       "clear": "Limpar Filtros"
@@ -276,6 +279,15 @@
     },
     "trace": {
       "copy": "Copiar Trace ID"
+    }
+  },
+  "logs": {
+    "level": {
+      "debug": "Debug",
+      "info": "Info",
+      "warn": "Warn",
+      "error": "Error",
+      "fatal": "Fatal"
     }
   }
 }

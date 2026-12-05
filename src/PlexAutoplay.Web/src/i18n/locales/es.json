@@ -256,5 +256,59 @@
     "passwordChanged": "Contraseña cambiada",
     "loginSuccess": "Inicio de sesión exitoso",
     "logoutSuccess": "Sesión cerrada"
+  },
+  "telemetry": {
+    "description": "Visualiza logs y traces del OpenTelemetry en tiempo real",
+    "mode": {
+      "console": "Consola",
+      "timeline": "Línea de tiempo",
+      "table": "Tabla"
+    },
+    "reload": "Recargar",
+    "clear": "Limpiar Logs",
+    "clear": {
+      "confirm": {
+        "title": "Limpiar Logs",
+        "message": "¿Estás seguro de que deseas limpiar todos los logs mostrados? Esta acción no afecta al servidor.",
+        "cancel": "Cancelar",
+        "yes": "Limpiar"
+      }
+    },
+    "sse": {
+      "connected": "Conectado al streaming de logs",
+      "error": "Error en la conexión con streaming"
+    },
+    "filter": {
+      "level": "Nivel",
+      "allLevels": "Todos",
+      "traceId": "Trace ID",
+      "traceIdPlaceholder": "Filtrar por Trace ID",
+      "text": "Buscar mensaje",
+      "textPlaceholder": "Buscar en los logs...",
+      "from": "De",
+      "to": "Hasta",
+      "clear": "Limpiar Filtros"
+    },
+    "level": {
+      "debug": "Depuración",
+      "info": "Info",
+      "warn": "Advertencia",
+      "error": "Error",
+      "fatal": "Fatal"
+    },
+    "table": {
+      "timestamp": "Timestamp",
+      "level": "Nivel",
+      "traceId": "Trace ID",
+      "spanId": "Span ID",
+      "message": "Mensaje"
+    },
+    "console": {
+      "autoFollow": "Auto-scroll",
+      "resume": "Retomar"
+    },
+    "trace": {
+      "copy": "Copiar Trace ID"
+    }
   }
 }

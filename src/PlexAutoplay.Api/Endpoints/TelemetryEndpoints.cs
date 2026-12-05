@@ -104,14 +104,14 @@ public static class TelemetryEndpoints
 
                         var payload = new { type = "log", data = logFormatter(entry) };
                         var dataBytes = System.Text.Encoding.UTF8.GetBytes(
-                            $"data: {System.Text.Json.JsonSerializer.Serialize(payload)}\n\n");
+                            $"event: log\ndata: {System.Text.Json.JsonSerializer.Serialize(payload)}\n\n");
                         await context.Response.BodyWriter.WriteAsync(dataBytes, cancellationToken);
                     }
                 }
 
                 // 2. Send initial connected event
                 var connectedBytes = System.Text.Encoding.UTF8.GetBytes(
-                    "data: {\"type\":\"connected\"}\n\n");
+                    "event: connected\ndata: {\"type\":\"connected\"}\n\n");
                 await context.Response.BodyWriter.WriteAsync(connectedBytes, cancellationToken);
                 await context.Response.BodyWriter.FlushAsync(cancellationToken);
 
@@ -123,7 +123,7 @@ public static class TelemetryEndpoints
 
                     var payload = new { type = "log", data = logFormatter(entry) };
                     var dataBytes = System.Text.Encoding.UTF8.GetBytes(
-                        $"data: {System.Text.Json.JsonSerializer.Serialize(payload)}\n\n");
+                        $"event: log\ndata: {System.Text.Json.JsonSerializer.Serialize(payload)}\n\n");
                     try
                     {
                         await context.Response.BodyWriter.WriteAsync(dataBytes, cancellationToken);
@@ -144,7 +144,7 @@ public static class TelemetryEndpoints
                         {
                             await Task.Delay(15000, heartbeatCts.Token);
                             var heartbeatBytes = System.Text.Encoding.UTF8.GetBytes(
-                                "data: {\"type\":\"heartbeat\"}\n\n");
+                                "event: heartbeat\ndata: {\"type\":\"heartbeat\"}\n\n");
                             await context.Response.BodyWriter.WriteAsync(heartbeatBytes, heartbeatCts.Token);
                             await context.Response.BodyWriter.FlushAsync(heartbeatCts.Token);
                         }

@@ -237,11 +237,12 @@ public sealed class SqliteScanJobRepository : IScanJobRepository
 
     public async Task<int> MarkInterruptedJobsAsync()
     {
+        // 1) Converte jobs running obsoletos em queued para serem reprocessados
         const string sql = """
             UPDATE ScanJob
-            SET Status = 'interrupted', ErrorMessage = @ErrorMessage, UpdatedAt = @UpdatedAt
+            SET Status = 'queued', ErrorMessage = @ErrorMessage, UpdatedAt = @UpdatedAt
             WHERE Status = 'running'
-            AND UpdatedAt < datetime('now', '-1 minute')
+            AND replace(replace(UpdatedAt, 'T', ' '), 'Z', '') < replace(datetime('now', '-1 minute'), ' ', 'T')
             """;
 
         return await SqliteMarkerRepository.ExecuteWithRetry(async () =>

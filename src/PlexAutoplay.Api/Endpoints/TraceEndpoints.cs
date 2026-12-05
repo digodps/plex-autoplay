@@ -235,7 +235,11 @@ public static class TraceEndpoints
                 RelativeTime = GetRelativeTimeString(e.Timestamp)
             }).ToList();
 
-            return Results.Json(result);
+            return Results.Json(result, new JsonSerializerOptions
+            {
+                PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+                WriteIndented = false
+            });
         });
     }
 
