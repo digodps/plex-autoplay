@@ -24,9 +24,13 @@ var logLevel = logLevelRaw switch
     _ => Serilog.Events.LogEventLevel.Information
 };
 
+// Create telemetry buffer early (before Build) so Serilog can reference it
+var _telemetryBuffer = new MemoryLogBuffer();
+
 Log.Logger = new LoggerConfiguration()
     .MinimumLevel.ControlledBy(new Serilog.Core.LoggingLevelSwitch(logLevel))
     .WriteTo.Console(outputTemplate: "{Timestamp:yyyy-MM-dd HH:mm:ss.fff} [{Level:u3}] {CorrelationId} {Message:lj}{NewLine}{Exception:lj}")
+    .WriteTo.Sink(new TelemetryLogSink(_telemetryBuffer))
     .Enrich.FromLogContext()
     .Enrich.WithProperty("Service", "plex-autoplay")
     .CreateBootstrapLogger();
@@ -38,10 +42,12 @@ builder.Host.UseSerilog();
 builder.Host.ConfigureServices(s => s.Configure<HostOptions>(o => o.BackgroundServiceExceptionBehavior = BackgroundServiceExceptionBehavior.Ignore));
 
 // HTTP only - TLS handled by infrastructure (reverse proxy, load balancer)
-// WEB_PORT defines a porta interna do container; ASPNETCORE_URLS tem precedência se definido
 var webPort = Environment.GetEnvironmentVariable("WEB_PORT") ?? "80";
 var urlsEnv = Environment.GetEnvironmentVariable("ASPNETCORE_URLS") ?? $"http://+:{webPort}";
 builder.WebHost.UseUrls(urlsEnv);
+
+// Register telemetry buffer in DI (before Build)
+builder.Services.AddSingleton<IMemoryLogBuffer>(_telemetryBuffer);
 
 // --- Services (DI) ---
 Log.Information("Adicionando serviços de aplicação...");
@@ -72,10 +78,6 @@ catch (Exception ex)
     Log.Fatal(ex, "Erro ao construir a aplicação!");
     throw;
 }
-
-// Wire up telemetry log processor to Serilog (bridges Serilog → MemoryLogBuffer → SSE)
-using var telemetryProcessor = app.Services.GetRequiredService<TelemetryLogProcessor>();
-Log.Logger.AddProcessor(telemetryProcessor);
 
 // --- HTTP request pipeline ---
 if (app.Environment.IsDevelopment())

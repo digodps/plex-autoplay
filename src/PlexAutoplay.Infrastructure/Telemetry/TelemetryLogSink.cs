@@ -1,15 +1,17 @@
+using System.Diagnostics;
 using Serilog.Core;
 using Serilog.Events;
 
 namespace PlexAutoplay.Infrastructure.Telemetry;
 
 /// <summary>
-/// Serilog sink that writes structured log entries into the in-memory telemetry ring buffer
+/// Serilog sink that writes every log event into the in-memory telemetry ring buffer
 /// for real-time SSE streaming to the web UI.
 /// </summary>
-public sealed class TelemetryLogSink : ILogEventSink
+public sealed class TelemetryLogSink : ILogEventSink, IDisposable
 {
     private readonly IMemoryLogBuffer _buffer;
+    private bool _disposed;
 
     public TelemetryLogSink(IMemoryLogBuffer buffer)
     {
@@ -18,6 +20,9 @@ public sealed class TelemetryLogSink : ILogEventSink
 
     public void Emit(LogEvent logEvent)
     {
+        if (_disposed || logEvent is null)
+            return;
+
         try
         {
             var properties = new Dictionary<string, object>();
@@ -27,7 +32,6 @@ public sealed class TelemetryLogSink : ILogEventSink
                 properties[prop.Key] = FormatPropertyValue(prop.Value);
             }
 
-            // Enrich with OpenTelemetry trace/span IDs if available
             var traceId = Activity.Current?.TraceId.ToString();
             var spanId = Activity.Current?.SpanId.ToString();
 
@@ -63,24 +67,9 @@ public sealed class TelemetryLogSink : ILogEventSink
             _ => value.ToString() ?? string.Empty
         };
     }
-}
 
-/// <summary>
-/// Serilog configuration extension to add the telemetry log sink.
-/// </summary>
-public static class TelemetrySinkExtensions
-{
-    /// <summary>
-    /// Adds the telemetry log sink that writes all Serilog events into the in-memory ring buffer.
-    /// </summary>
-    public static LoggerConfiguration TelemetryLogBuffer(
-        this LoggerSinkConfiguration sinkConfiguration,
-        IMemoryLogBuffer buffer,
-        LogEventLevel minimumLevel = LogEventLevel.Verbose)
+    public void Dispose()
     {
-        if (sinkConfiguration is null)
-            throw new ArgumentNullException(nameof(sinkConfiguration));
-
-        return sinkConfiguration.Sink(new TelemetryLogSink(buffer), minimumLevel);
+        _disposed = true;
     }
 }
