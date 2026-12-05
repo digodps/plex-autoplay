@@ -166,6 +166,9 @@ public static class ServiceCollectionExtensions
         // Limpeza automática de logs antigos (executa no startup e a cada 24h)
         services.AddHostedService<LogCleanupBackgroundService>();
 
+        // Cancelamento sob demanda do sync em execução (POST /api/sync/cancel)
+        services.AddSingleton<SyncCancellationManager>();
+
         // Sincronização periódica unificada (catálogo → marcadores) em um único intervalo
         services.AddHostedService<SynchronizationBackgroundService>();
 

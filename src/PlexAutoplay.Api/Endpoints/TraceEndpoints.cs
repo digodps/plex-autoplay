@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using PlexAutoplay.Domain.Ports;
+using PlexAutoplay.Infrastructure.Sync;
 using System.Text.Json;
 
 namespace PlexAutoplay.Api.Endpoints;
@@ -178,6 +179,32 @@ public static class TraceEndpoints
                     break;
                 }
             }
+        });
+
+        // Cancela o job de sincronização em execução (botão "Parar" da UI).
+        // O SynchronizationBackgroundService recebe o OCE, marca o job como
+        // "cancelled" e continua o loop da fila.
+        app.MapPost("/api/sync/cancel", async (
+            [FromServices] SyncCancellationManager cancellation,
+            [FromServices] IScanJobRepository scanJobs) =>
+        {
+            var currentJobId = cancellation.CurrentJobId;
+            if (currentJobId == null || !cancellation.TryCancel())
+            {
+                return Results.NotFound(new { error = "Nenhum job em execução para cancelar" });
+            }
+
+            // Pré-marca para a UI/SSE refletirem o estado imediatamente;
+            // o serviço confirma o status ao terminar o use case.
+            var job = await scanJobs.GetByIdAsync(currentJobId);
+            if (job != null && job.Status == "running")
+            {
+                job.Status = "cancelled";
+                job.UpdatedAt = DateTime.UtcNow;
+                await scanJobs.UpdateAsync(job);
+            }
+
+            return Results.Ok(new { jobId = currentJobId, status = "cancelled" });
         });
 
         // Últimas N entradas de trace (timeline da UI)

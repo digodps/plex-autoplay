@@ -15,6 +15,7 @@ const jobId = ref('')
 const trace = ref<any>(null)
 const traceEntries = ref<any[]>([])
 const loading = ref(false)
+const stopping = ref(false)
 let eventSource: EventSource | null = null
 
 // Status badges
@@ -131,6 +132,35 @@ async function startSync() {
   }
 }
 
+async function stopSync() {
+  stopping.value = true
+  try {
+    const res = await api.sync.cancel()
+    if (res.ok) {
+      toast.success('Processamento parado')
+      // Volta imediatamente para a tela com o botão "Nova Sincronização"
+      resetTraceView()
+    } else {
+      toast.error('Nenhum job em execução para cancelar')
+    }
+  } catch (e) {
+    toast.error('Falha ao solicitar parada')
+    console.error(e)
+  } finally {
+    stopping.value = false
+  }
+}
+
+function resetTraceView() {
+  if (eventSource) {
+    eventSource.close()
+    eventSource = null
+  }
+  trace.value = null
+  traceEntries.value = []
+  jobId.value = ''
+}
+
 function connectStream(id: string) {
   if (eventSource) {
     eventSource.close()
@@ -230,6 +260,14 @@ onUnmounted(() => {
           <span v-if="trace.updatedAt" class="text-xs text-text-secondary">
             {{ new Date(trace.updatedAt).toLocaleTimeString() }}
           </span>
+          <button
+            v-if="trace.status === 'running' || trace.status === 'queued'"
+            @click="stopSync"
+            :disabled="stopping"
+            class="btn btn-danger text-xs"
+          >
+            {{ stopping ? 'Parando...' : 'Parar' }}
+          </button>
         </div>
       </div>
 

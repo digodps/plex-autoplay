@@ -285,6 +285,14 @@ public sealed class FileSystemAwareSyncUseCase
                 if (hasIntro && hasCredits)
                 {
                     episodesSkipped++;
+                    if (!string.IsNullOrEmpty(jobId))
+                    {
+                        EnqueueEpisodeTrace(jobId, libraryRatingKey, libraryDict.TryGetValue(libraryRatingKey, out var libSkip) ? libSkip.Title : null,
+                            plexSeries.RatingKey, plexSeries.Title,
+                            plexEp.RatingKey, plexEp.Title,
+                            plexEp.ParentIndex, plexEp.Index,
+                            "skipped", "already has markers");
+                    }
                     _logger.LogDebug("[FSA] SKIP (marcadores existentes): {EpId}", epId);
                     continue;
                 }
@@ -338,7 +346,7 @@ public sealed class FileSystemAwareSyncUseCase
 
             var parallelOptions = new ParallelOptions
             {
-                MaxDegreeOfParallelism = 4,
+                MaxDegreeOfParallelism = 2, // Reduzido de 4 para evitar SQLite contention em volumes Docker
                 CancellationToken = ct
             };
 
@@ -363,8 +371,10 @@ public sealed class FileSystemAwareSyncUseCase
 
                 try
                 {
+                    _logger.LogInformation("[FSA] Detectando marcadores: {EpId} ({Path})", epId, localPath);
                     // Detectar marcadores (I/O de leitura no disco — pode ser paralelo)
                     var markers = _markerDetector.Detect(localPath).ToList();
+                    _logger.LogInformation("[FSA] Detectados {Count} marcadores para {EpId}", markers.Count, epId);
 
                     foreach (var marker in markers)
                     {
@@ -419,6 +429,8 @@ public sealed class FileSystemAwareSyncUseCase
 
                                 try
                                 {
+                                    _logger.LogInformation("[FSA] Tentando inserir marcador {Kind} para {EpId} (RatingKey: {RatingKey})",
+                                        marker.Kind, epId, ratingKey);
                                     await _markerRepo.AddAsyncWithRetry(new Marker
                                     {
                                         RatingKey = ratingKey,
@@ -433,9 +445,12 @@ public sealed class FileSystemAwareSyncUseCase
                                 }
                                 catch (Exception ex)
                                 {
+                                    _logger.LogError(ex, "[FSA] Erro ao inserir marcador {Kind} para {EpId}: {Error}",
+                                        marker.Kind, epId, ex.Message);
                                     // Se já existe no DB (race com outro worker), apenas registra e continua
                                     if (ex.Message.Contains("UNIQUE") || ex.Message.Contains("constraint") ||
-                                        ex.Message.Contains("BUSY") || ex.Message.Contains("LOCKED"))
+                                        ex.Message.Contains("BUSY") || ex.Message.Contains("LOCKED") ||
+                                        ex.Message.Contains("I/O"))
                                     {
                                         lock (existingMarkers)
                                         {
@@ -470,6 +485,21 @@ public sealed class FileSystemAwareSyncUseCase
                                 plexEp.RatingKey, plexEp.Title,
                                 plexEp.ParentIndex, plexEp.Index,
                                 markerStatus: "completed", processedDelta: 1);
+
+                            // Estado final na timeline (append-only; antes só o job era atualizado
+                            // e o item ficava "processing" para sempre)
+                            var details = System.Text.Json.JsonSerializer.Serialize(new
+                            {
+                                introStartMs = markers.FirstOrDefault(m => m.Kind == "intro")?.StartMs,
+                                introEndMs = markers.FirstOrDefault(m => m.Kind == "intro")?.EndMs,
+                                creditsStartMs = markers.FirstOrDefault(m => m.Kind == "credits")?.StartMs,
+                                creditsEndMs = markers.FirstOrDefault(m => m.Kind == "credits")?.EndMs
+                            });
+                            EnqueueEpisodeTrace(jobId, libraryRatingKey, libTitle3,
+                                plexSeries.RatingKey, plexSeries.Title,
+                                plexEp.RatingKey, plexEp.Title,
+                                plexEp.ParentIndex, plexEp.Index,
+                                "detected", details);
                         }
                         catch { }
                     }
@@ -489,6 +519,13 @@ public sealed class FileSystemAwareSyncUseCase
                                 plexEp.RatingKey, plexEp.Title,
                                 plexEp.ParentIndex, plexEp.Index,
                                 markerStatus: "error", markerError: ex.Message, errorsDelta: 1);
+
+                            // Estado final na timeline (append-only)
+                            EnqueueEpisodeTrace(jobId, libraryRatingKey, libTitle4,
+                                plexSeries.RatingKey, plexSeries.Title,
+                                plexEp.RatingKey, plexEp.Title,
+                                plexEp.ParentIndex, plexEp.Index,
+                                "error", ex.Message);
                         }
                         catch { }
                     }

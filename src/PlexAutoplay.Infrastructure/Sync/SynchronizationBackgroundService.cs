@@ -6,6 +6,7 @@ using PlexAutoplay.Application.UseCases;
 using PlexAutoplay.Domain.Ports;
 using System.Diagnostics.Metrics;
 using System.Threading;
+using PlexAutoplay.Infrastructure.Sync;
 using System.Threading.Tasks;
 
 namespace PlexAutoplay.Infrastructure.Sync;
@@ -23,12 +24,16 @@ public class SynchronizationBackgroundService : BackgroundService
     private static readonly Counter<int> SyncCounter = SyncMeter.CreateCounter<int>("plex_sync_total");
     private static readonly Histogram<double> SyncDurationHistogram = SyncMeter.CreateHistogram<double>("plex_sync_duration_ms");
 
+    private readonly SyncCancellationManager _cancellationManager;
+
     public SynchronizationBackgroundService(
         ILogger<SynchronizationBackgroundService> logger,
-        IServiceProvider serviceProvider)
+        IServiceProvider serviceProvider,
+        SyncCancellationManager cancellationManager)
     {
         _logger = logger;
         _serviceProvider = serviceProvider;
+        _cancellationManager = cancellationManager;
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -124,6 +129,12 @@ public class SynchronizationBackgroundService : BackgroundService
             return false;
 
         var syncStart = DateTime.UtcNow;
+
+        // Token do job: cancelamento sob demanda (POST /api/sync/cancel) + parada do host.
+        var jobCtsSource = _cancellationManager.BeginJob(jobId);
+        using var jobCts = CancellationTokenSource.CreateLinkedTokenSource(
+            jobCtsSource?.Token ?? CancellationToken.None, stoppingToken);
+
         try
         {
             // Determinar modo de sincronização a partir do trigger e trace do job
@@ -156,7 +167,7 @@ public class SynchronizationBackgroundService : BackgroundService
                 !string.IsNullOrEmpty(episodeRatingKey) ? episodeRatingKey : null);
 
             _logger.LogInformation("SynchronizationBackgroundService: executando RunAsync para {JobId}", jobId);
-            var result = await syncUseCase.RunAsync(request, mediaRoots, stoppingToken, jobId);
+            var result = await syncUseCase.RunAsync(request, mediaRoots, jobCts.Token, jobId);
             _logger.LogInformation("SynchronizationBackgroundService: RunAsync concluído para {JobId}", jobId);
 
             // Atualizar job com resultados
@@ -178,9 +189,10 @@ public class SynchronizationBackgroundService : BackgroundService
             _logger.LogInformation("Job {JobId} concluído: {Processed} processados, {Skipped} pulados, {Errors} erros",
                 jobId, result.EpisodesProcessed, result.EpisodesSkipped, result.EpisodesErrors);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
-            // Atualizar job como cancelled
+            // Parada do host: marca cancelled (best effort) e re-lança para o
+            // BackgroundService encerrar normalmente.
             using var scopeC = _serviceProvider.CreateScope();
             var scanJobsC = scopeC.ServiceProvider.GetRequiredService<IScanJobRepository>();
             var jobC = await scanJobsC.GetByIdAsync(jobId);
@@ -191,6 +203,21 @@ public class SynchronizationBackgroundService : BackgroundService
                 await scanJobsC.UpdateAsync(jobC);
             }
             throw;
+        }
+        catch (OperationCanceledException)
+        {
+            // Cancelamento solicitado pelo usuário (POST /api/sync/cancel):
+            // marca o job e continua o loop da fila SEM derrubar o serviço.
+            using var scopeU = _serviceProvider.CreateScope();
+            var scanJobsU = scopeU.ServiceProvider.GetRequiredService<IScanJobRepository>();
+            var jobU = await scanJobsU.GetByIdAsync(jobId);
+            if (jobU != null)
+            {
+                jobU.Status = "cancelled";
+                jobU.UpdatedAt = DateTime.UtcNow;
+                await scanJobsU.UpdateAsync(jobU);
+            }
+            _logger.LogInformation("Job {JobId} cancelado pelo usuário", jobId);
         }
         catch (Exception ex)
         {
@@ -212,6 +239,10 @@ public class SynchronizationBackgroundService : BackgroundService
         {
             var syncDurationMs = (DateTime.UtcNow - syncStart).TotalMilliseconds;
             SyncDurationHistogram.Record(syncDurationMs);
+            if (jobCtsSource != null)
+            {
+                _cancellationManager.EndJob(jobId);
+            }
         }
 
         return true;

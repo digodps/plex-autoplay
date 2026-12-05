@@ -23,19 +23,22 @@ public sealed class SqliteScanJobRepository : IScanJobRepository
             VALUES (@JobId, @Status, @Trigger, @Processed, @Skipped, @Errors, @ErrorMessage, @CreatedAt, @UpdatedAt)
             """;
 
-        await using var conn = CreateConnection();
-        await conn.OpenAsync();
-        await conn.ExecuteAsync(sql, new
+        await SQLiteConnectionGuard.ExecuteWithGuard(async () =>
         {
-            job.JobId,
-            job.Status,
-            job.Trigger,
-            job.Processed,
-            job.Skipped,
-            job.Errors,
-            job.ErrorMessage,
-            CreatedAt = job.CreatedAt.ToString("o"),
-            UpdatedAt = job.UpdatedAt.ToString("o")
+            await using var conn = CreateConnection();
+            await conn.OpenAsync();
+            await conn.ExecuteAsync(sql, new
+            {
+                job.JobId,
+                job.Status,
+                job.Trigger,
+                job.Processed,
+                job.Skipped,
+                job.Errors,
+                job.ErrorMessage,
+                CreatedAt = job.CreatedAt.ToString("o"),
+                UpdatedAt = job.UpdatedAt.ToString("o")
+            });
         });
     }
 

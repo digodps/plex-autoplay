@@ -197,6 +197,7 @@ export interface ApiNamespace {
   }
   sync: {
     run: (scope: string) => Promise<Response>
+    cancel: () => Promise<Response>
     traceActive: () => Promise<Response>
     trace: (jobId: string) => Promise<Response>
     traceEntries: (jobId: string, options?: { limit?: number }) => Promise<Response>
@@ -277,6 +278,7 @@ export const api: ApiNamespace = {
 
   sync: {
     run: (scope: string) => useApi().post('/api/sync/run', { scope }),
+    cancel: () => useApi().post('/api/sync/cancel', {}),
     traceActive: () => useApi().get('/api/sync/trace/active'),
     trace: (jobId: string) => useApi().get(`/api/sync/trace/${jobId}`),
     traceEntries: (jobId: string, options?: { limit?: number }) =>
