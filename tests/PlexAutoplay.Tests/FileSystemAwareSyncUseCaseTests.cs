@@ -26,6 +26,7 @@ public class FileSystemAwareSyncUseCaseTests : IDisposable
     private readonly Mock<IPathResolver> _pathResolver = new();
     private readonly Mock<IScanJobRepository> _scanJobs = new();
     private readonly Mock<IScanJobLogStore> _scanJobLogs = new();
+    private readonly Mock<ISyncTraceEntryStore> _traceEntries = new();
     private readonly Mock<ILogger<FileSystemAwareSyncUseCase>> _logger = new();
 
     private readonly LibraryLocationResolver _libraryResolver = new();
@@ -51,6 +52,7 @@ public class FileSystemAwareSyncUseCaseTests : IDisposable
         // Repositórios default
         _libraryRepo.Setup(r => r.GetByRatingKeyAsync(It.IsAny<string>())).ReturnsAsync((Library?)null);
         _markerRepo.Setup(r => r.ExistsAsync(It.IsAny<string>(), It.IsAny<string>())).ReturnsAsync(false);
+        _markerRepo.Setup(r => r.GetAllExistingMarkerPairsAsync()).ReturnsAsync(new HashSet<(string RatingKey, string Kind)>());
 
         // Detector: um marcador intro por arquivo
         _detector.Setup(d => d.Detect(It.IsAny<string>()))
@@ -107,11 +109,11 @@ public class FileSystemAwareSyncUseCaseTests : IDisposable
         // A série da biblioteca SEGUNDA (Animes Dublados) deve ter sido persistida com a biblioteca correta
         _seriesRepo.Verify(r => r.UpsertAsync(It.Is<Series>(s => s.RatingKey == "4779" && s.LibraryRatingKey == "5")), Times.Once);
         // A série da biblioteca PRIMEIRA (Animes) deve ter sido persistida com a biblioteca correta
-        _seriesRepo.Verify(r => r.UpsertAsync(It.Is<Series>(s => s.RatingKey == "5250" && s.LibraryRatingKey == "6")), Times.Exactly(2)); // uma vez por episódio
+        _seriesRepo.Verify(r => r.UpsertAsync(It.Is<Series>(s => s.RatingKey == "5250" && s.LibraryRatingKey == "6")), Times.Once);
 
         // Marcadores detectados para episódios de AMBAS as bibliotecas
         result.MarkersDetected.Should().Be(3, "uma intro por episódio (2 no Animes + 1 no Animes Dublados)");
-        _markerRepo.Verify(r => r.AddAsync(It.Is<Marker>(m => m.RatingKey == "ep-3")), Times.Once);
+        _markerRepo.Verify(r => r.AddAsyncWithRetry(It.Is<Marker>(m => m.RatingKey == "ep-3")), Times.Once);
     }
 
     [Fact]
@@ -139,11 +141,15 @@ public class FileSystemAwareSyncUseCaseTests : IDisposable
         // Act
         var result = await useCase.RunAsync(new FileSystemAwareSyncUseCase.SyncRequest(FileSystemAwareSyncUseCase.SyncMode.Library, LibraryKey: "6"), new[] { _rootA, _rootB });
 
+        // Debug: mostrar o que aconteceu
+        System.Console.Error.WriteLine($"[DEBUG] SeriesScanned={result.SeriesScanned}, EpisodesScanned={result.EpisodesScanned}, MarkersDetected={result.MarkersDetected}, EpisodesProcessed={result.EpisodesProcessed}, EpisodesSkipped={result.EpisodesSkipped}, EpisodesErrors={result.EpisodesErrors}");
+
         // Assert — apenas a série da biblioteca 6 (Animes)
         result.SeriesScanned.Should().Be(1);
-        _seriesRepo.Verify(r => r.UpsertAsync(It.Is<Series>(s => s.RatingKey == "5250" && s.LibraryRatingKey == "6")), Times.Exactly(2));
+        _seriesRepo.Verify(r => r.UpsertAsync(It.Is<Series>(s => s.RatingKey == "5250" && s.LibraryRatingKey == "6")), Times.Once);
         _seriesRepo.Verify(r => r.UpsertAsync(It.Is<Series>(s => s.RatingKey == "4779")), Times.Never);
-        result.MarkersDetected.Should().Be(2);
+        // Marcadores: 2 episódios × 1 marcador (intro) = 2
+        result.MarkersDetected.Should().Be(2, $"SeriesScanned={result.SeriesScanned}, EpisodesScanned={result.EpisodesScanned}, EpisodesProcessed={result.EpisodesProcessed}, EpisodesErrors={result.EpisodesErrors}");
     }
 
     [Fact]
@@ -173,6 +179,7 @@ public class FileSystemAwareSyncUseCaseTests : IDisposable
             _pathResolver.Object,
             _scanJobs.Object,
             _scanJobLogs.Object,
+            _traceEntries.Object,
             _logger.Object,
             _libraryResolver);
     }

@@ -69,6 +69,7 @@ public class FileSystemAwareSyncFilenameParsingTests : IDisposable
 
         libraryRepo.Setup(r => r.GetByRatingKeyAsync(It.IsAny<string>())).ReturnsAsync((Library?)null);
         markerRepo.Setup(r => r.ExistsAsync(It.IsAny<string>(), It.IsAny<string>())).ReturnsAsync(false);
+        markerRepo.Setup(r => r.GetAllExistingMarkerPairsAsync()).ReturnsAsync(new HashSet<(string RatingKey, string Kind)>());
         detector
             .Setup(d => d.Detect(It.IsAny<string>()))
             .Returns(new[] { new Marker { RatingKey = "", Kind = "intro", StartMs = 0, EndMs = 1000 } });
@@ -90,10 +91,11 @@ public class FileSystemAwareSyncFilenameParsingTests : IDisposable
                 new PlexEpisodeDto("ep-7", "Ep 7", 2, 7, _files[3]),  // Hotaru no Yomeiri-07 → (2,7)
             }));
 
+        var traceEntries = new Mock<ISyncTraceEntryStore>();
         var useCase = new FileSystemAwareSyncUseCase(
             plexClient.Object, libraryRepo.Object, seriesRepo.Object, episodeRepo.Object,
             markerRepo.Object, detector.Object, pathResolver.Object, scanJobs.Object,
-            scanJobLogs.Object, logger.Object, libraryResolver);
+            scanJobLogs.Object, traceEntries.Object, logger.Object, libraryResolver);
 
         // Act
         var result = await useCase.RunAsync(

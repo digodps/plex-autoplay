@@ -139,7 +139,7 @@ public sealed class FileSystemAwareSyncUseCase
 
         // D1: Bulk load existing markers (single query, HashSet for O(1) lookup)
         var existingMarkers = await _markerRepo.GetAllExistingMarkerPairsAsync();
-        _logger.LogDebug("[FSA] Marcadores existentes carregados em bulk: {Count} pares", existingMarkers.Count);
+        _logger.LogDebug("[FSA] Marcadores existentes carregados em bulk: {Count} pares (ref={Ref})", existingMarkers?.Count ?? -1, new IntPtr(System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(existingMarkers)));
 
         foreach (var scan in diskScans)
         {
@@ -339,6 +339,7 @@ public sealed class FileSystemAwareSyncUseCase
             var dbWriteSemaphore = new SemaphoreSlim(1, 1);
 
             // Processar detecção de marcadores em paralelo (4 instâncias FFmpeg simultâneas)
+            _logger.LogInformation("[FSA] episodesToDetect.Count={Count}", episodesToDetect.Count);
             if (episodesToDetect.Count > 1)
             {
                 _logger.LogDebug("[FSA] Processando {Count} episódios em paralelo (4 FFmpeg)", episodesToDetect.Count);
@@ -420,12 +421,10 @@ public sealed class FileSystemAwareSyncUseCase
                             await dbWriteSemaphore.WaitAsync(token);
                             try
                             {
-                                // Re-verifica: pode ter sido inserido por outro worker
-                                // entre o lock anterior e a aquisição do semaphore
-                                if (existingMarkers.Contains((ratingKey, marker.Kind)))
-                                {
-                                    continue; // já existe — pula para próximo marcador
-                                }
+                                // Nota: não re-verificamos Contains aqui porque isNew já foi
+                                // validado com o lock. A única race possível é se outro thread
+                                // inseriu o mesmo marcador no DB entre o lock e o Insert — isso
+                                // gera UNIQUE constraint que é capturada no catch abaixo.
 
                                 try
                                 {
@@ -552,6 +551,9 @@ public sealed class FileSystemAwareSyncUseCase
             EpisodesErrors: episodesErrors,
             MarkersDetected: markersDetected,
             Duration: overallStopwatch.Elapsed);
+
+        _logger.LogInformation("[FSA] DONE: MarkersDetected={MarkersDetected}, EpisodesScanned={EpisodesScanned}, EpisodesProcessed={EpisodesProcessed}",
+            markersDetected, episodesScanned, episodesProcessed);
     }
 
     /// <summary>
