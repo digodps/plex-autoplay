@@ -9,6 +9,7 @@ using PlexAutoplay.Domain.Ports;
 using PlexAutoplay.Infrastructure.Auth;
 using PlexAutoplay.Infrastructure.AutoSkip;
 using PlexAutoplay.Infrastructure.Cache;
+using PlexAutoplay.Infrastructure.Telemetry;
 using PlexAutoplay.Infrastructure;
 using PlexAutoplay.Infrastructure.Persistence.Repositories;
 using PlexAutoplay.Infrastructure.Detection;
@@ -33,6 +34,9 @@ public static class ServiceCollectionExtensions
         services.AddCors();
         services.AddOpenApi();
         services.AddOpenTelemetryTelemetry(builder.Configuration);
+
+        // Telemetry log processor – bridges Serilog → in-memory buffer → SSE streaming
+        services.AddSingleton<TelemetryLogProcessor>();
         services.AddSingleton<IMemoryLogBuffer, MemoryLogBuffer>();
 
         // In-memory cache and the generic cache port (pluggable backend)

@@ -73,6 +73,10 @@ catch (Exception ex)
     throw;
 }
 
+// Wire up telemetry log processor to Serilog (bridges Serilog → MemoryLogBuffer → SSE)
+using var telemetryProcessor = app.Services.GetRequiredService<TelemetryLogProcessor>();
+Log.Logger.AddProcessor(telemetryProcessor);
+
 // --- HTTP request pipeline ---
 if (app.Environment.IsDevelopment())
 {

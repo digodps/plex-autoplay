@@ -126,7 +126,7 @@ function onLogClick(entry: TelemetryLogEntry) {
           @click="clearLogs"
           :title="t('telemetry.clearLogs')"
         >
-          <Icon name="Broom" :size="16" />
+          <Icon name="Trash2" :size="16" />
           {{ t('telemetry.clearLogs') }}
         </button>
       </div>
