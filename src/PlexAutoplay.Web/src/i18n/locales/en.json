@@ -231,7 +231,7 @@
       "table": "Table"
     },
     "reload": "Reload",
-    "clear": "Clear Logs",
+    "clearLogs": "Clear Logs",
     "clear": {
       "confirm": {
         "title": "Clear Logs",

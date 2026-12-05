@@ -265,7 +265,7 @@
       "table": "Tabla"
     },
     "reload": "Recargar",
-    "clear": "Limpiar Logs",
+    "clearLogs": "Limpiar Logs",
     "clear": {
       "confirm": {
         "title": "Limpiar Logs",

@@ -124,10 +124,10 @@ function onLogClick(entry: TelemetryLogEntry) {
         <button
           class="btn btn-sm btn-ghost"
           @click="clearLogs"
-          :title="t('telemetry.clear')"
+          :title="t('telemetry.clearLogs')"
         >
           <Icon name="Broom" :size="16" />
-          {{ t('telemetry.clear') }}
+          {{ t('telemetry.clearLogs') }}
         </button>
       </div>
     </div>
