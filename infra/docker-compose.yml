@@ -20,10 +20,10 @@ services:
     ports:
       - "${WEB_PORT:-8080}:80"
     volumes:
-      - ../data:/data
-      - /Volumes/Dados/Medias:/mnt/Medias:ro
-      - test-media:/media:ro
+      # Instância limpa (dados legados permanecem em ../data e não são usados)
+      - ../data-fresh:/data
       # Monte aqui os diretórios de mídia. Em "Pastas onde estão seus arquivos de vídeo" configure UMA raiz ampla (ex.: /media) que cubra todas as bibliotecas; o app varre recursivamente — não precisa adicionar pasta por pasta/série.
+      - /Volumes/Dados/Medias:/media:ro
     # Security hardening
     read_only: true
     tmpfs:
@@ -45,6 +45,3 @@ services:
       timeout: 10s
       retries: 3
       start_period: 10s
-
-volumes:
-  test-media:
