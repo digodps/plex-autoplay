@@ -292,6 +292,14 @@ public sealed class FileSystemAwareSyncUseCase
                             plexEp.RatingKey, plexEp.Title,
                             plexEp.ParentIndex, plexEp.Index,
                             "skipped", "already has markers");
+
+                        // Update trace with skipped delta for real-time counter
+                        _scanJobs.UpdateTrace(jobId, "catalog:series", libraryRatingKey, libraryDict.TryGetValue(libraryRatingKey, out var libSkip2) ? libSkip2.Title : null,
+                            plexSeries.RatingKey, plexSeries.Title,
+                            plexEp.RatingKey, plexEp.Title,
+                            plexEp.ParentIndex, plexEp.Index,
+                            "skipped", "already has markers",
+                            skippedDelta: 1);
                     }
                     _logger.LogDebug("[FSA] SKIP (marcadores existentes): {EpId}", epId);
                     continue;
@@ -300,6 +308,16 @@ public sealed class FileSystemAwareSyncUseCase
                 if (hasIntro)
                 {
                     episodesSkipped++;
+                    if (!string.IsNullOrEmpty(jobId))
+                    {
+                        // Update trace with skipped delta for real-time counter
+                        _scanJobs.UpdateTrace(jobId, "catalog:series", libraryRatingKey, libraryDict.TryGetValue(libraryRatingKey, out var libIntro) ? libIntro.Title : null,
+                            plexSeries.RatingKey, plexSeries.Title,
+                            plexEp.RatingKey, plexEp.Title,
+                            plexEp.ParentIndex, plexEp.Index,
+                            "skipped", "intro exists, credits missing",
+                            skippedDelta: 1);
+                    }
                     _logger.LogDebug("[FSA] SKIP (intro existente): {EpId}", epId);
                 }
 
@@ -327,6 +345,14 @@ public sealed class FileSystemAwareSyncUseCase
                             plexEp.RatingKey, plexEp.Title,
                             plexEp.ParentIndex, plexEp.Index,
                             "skipped", "file not found");
+
+                        // Update trace with skipped delta for real-time counter
+                        _scanJobs.UpdateTrace(jobId, "catalog:series", libraryRatingKey, libraryDict.TryGetValue(libraryRatingKey, out var l2) ? l2.Title : null,
+                            plexSeries.RatingKey, plexSeries.Title,
+                            plexEp.RatingKey, plexEp.Title,
+                            plexEp.ParentIndex, plexEp.Index,
+                            "skipped", "file not found",
+                            skippedDelta: 1);
                     }
                     continue;
                 }

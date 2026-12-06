@@ -531,12 +531,15 @@ public sealed class UnifiedSyncUseCase
         ));
 
         // Atualiza o current do job também (para o trace endpoint atual)
+        // Adiciona skippedDelta: 1 quando status é "skipped" para contador em tempo real
+        var skippedDelta = status == "skipped" ? 1 : (int?)null;
         _scanJobs.UpdateTrace(jobId, "markers:episode",
             libraryKey, libraryTitle,
             seriesKey, seriesTitle,
             episodeKey, episodeTitle,
             seasonNumber, episodeNumber,
-            status, markerDetails, null);
+            status, markerDetails, null,
+            skippedDelta: skippedDelta);
     }
 
     private void LogSeriesTrace(
