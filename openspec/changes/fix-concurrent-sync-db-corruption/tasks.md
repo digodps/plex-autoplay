@@ -82,10 +82,11 @@
   - Delete orphan collections in `List<string>` during iteration
   - Call `IBulkInsertService` methods at end of each collection processing phase
   - Remove individual `_libraryRepository.UpsertAsync()` calls
-- [ ] T17 — Refactor `EpisodeMarkerSyncUseCase` to use bulk insert
-  - Collect markers in `List<Marker>` during episode processing
-  - Call `_bulkInsert.BulkInsertMarkersAsync()` at end of library processing
-  - Remove individual `_markerRepository.AddAsync()` calls
+- [x] T17 — Refactor `EpisodeMarkerSyncUseCase` to use bulk insert
+  - Add `IBulkInsertService` dependency in constructor
+  - Collect markers in `ConcurrentBag<Marker>` during episode processing (via `ScanLibraryAsync` overload)
+  - Call `_bulkInsert.BulkInsertMarkersAsync(markers)` at end of library processing
+  - Remove individual `_markerRepository.AddAsync()` calls (replaced by in-memory collection)
 - [ ] T18 — Refactor `LibraryScanUseCase` to use bulk insert for episode markers
   - Batch collect markers instead of individual inserts
   - Use `BulkInsertMarkersAsync` + `BulkDeleteMarkersByEpisodeKeysAsync`

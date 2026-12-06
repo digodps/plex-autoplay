@@ -173,6 +173,12 @@ public class LibraryScanUseCase
             }
         });
 
+        // Bulk upsert all collected episode metadata in a single transaction
+        if (episodesToUpsert.Count > 0)
+        {
+            await _bulkInsert.BulkUpsertSeriesEpisodesAsync(episodesToUpsert.ToList());
+        }
+
         processed = processedCount;
         skipped += skippedCount;
         errors = errorsCount;

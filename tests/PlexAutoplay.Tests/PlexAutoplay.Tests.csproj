@@ -28,10 +28,4 @@
     <ProjectReference Include="..\..\src\PlexAutoplay.Infrastructure\PlexAutoplay.Infrastructure.csproj" />
   </ItemGroup>
 
-  <!-- Exclude pre-existing broken test files (will be fixed in later tasks) -->
-  <ItemGroup>
-    <Compile Remove="RedisSyncEventStoreTests.cs" />
-    <Compile Remove="SqliteBulkInsertServiceTests.cs" />
-  </ItemGroup>
-
 </Project>
