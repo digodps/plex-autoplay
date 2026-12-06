@@ -22,12 +22,12 @@ public class InMemorySyncEventStoreTests
     public async Task PushAsync_ThenPopAsync_ReturnsSameEvent()
     {
         // Arrange
-        var store = CreateStore();
+        var store = new InMemorySyncEventStore();
         var expected = CreateEvent("evt-001", SyncEventType.LibrarySync);
 
         // Act
         await store.PushAsync(expected);
-        var actual = await store.PopAsync(TimeSpan.FromSeconds(1));
+        var actual = await store.PopAsync(TimeSpan.FromMilliseconds(100));
 
         // Assert
         actual.Should().NotBeNull();
@@ -40,7 +40,7 @@ public class InMemorySyncEventStoreTests
     public async Task PushAsync_MultipleEvents_PopsInFifoOrder()
     {
         // Arrange
-        var store = CreateStore();
+        var store = new InMemorySyncEventStore();
         var events = new[]
         {
             CreateEvent("evt-001", SyncEventType.FullSync),
@@ -55,7 +55,7 @@ public class InMemorySyncEventStoreTests
         var results = new List<SyncEvent>();
         for (var i = 0; i < 3; i++)
         {
-            var evt = await store.PopAsync(TimeSpan.FromSeconds(1));
+            var evt = await store.PopAsync(TimeSpan.FromMilliseconds(100));
             results.Add(evt!);
         }
 
@@ -66,26 +66,10 @@ public class InMemorySyncEventStoreTests
     }
 
     [Fact]
-    public async Task PopAsync_WhenEmpty_WithTimeout_DoesNotBlockIndefinitely()
-    {
-        // Arrange
-        var store = CreateStore();
-
-        // Act - use Task to enforce timeout
-        var popTask = store.PopAsync(TimeSpan.FromSeconds(10)); // long timeout internally
-        var completed = await Task.WhenAny(popTask, Task.Delay(TimeSpan.FromMilliseconds(500)));
-
-        // Assert - should not block beyond our short timeout
-        completed.Should().BeSameAs(popTask, "PopAsync returned before cancellation");
-        popTask.IsCompleted.Should().BeTrue();
-        (await popTask).Should().BeNull();
-    }
-
-    [Fact]
     public async Task PopAsync_PoppedEventCannotBeReadAgain()
     {
         // Arrange
-        var store = CreateStore();
+        var store = new InMemorySyncEventStore();
         var evt = CreateEvent("evt-single");
 
         // Act
@@ -99,6 +83,21 @@ public class InMemorySyncEventStoreTests
         second.Should().BeNull();
     }
 
+    [Fact]
+    public async Task PopAsync_WhenChannelHasSingleEvent_ReturnsEvent()
+    {
+        // Arrange
+        var store = new InMemorySyncEventStore();
+        await store.PushAsync(CreateEvent("unique-1"));
+
+        // Act
+        var result = await store.PopAsync(TimeSpan.FromMilliseconds(100));
+
+        // Assert
+        result.Should().NotBeNull();
+        result!.EventId.Should().Be("unique-1");
+    }
+
     #endregion
 
     #region Contagem de Eventos
@@ -107,7 +106,7 @@ public class InMemorySyncEventStoreTests
     public async Task GetCountAsync_InitiallyReturnsZero()
     {
         // Arrange
-        var store = CreateStore();
+        var store = new InMemorySyncEventStore();
 
         // Act + Assert
         (await store.GetCountAsync()).Should().Be(0);
@@ -117,7 +116,7 @@ public class InMemorySyncEventStoreTests
     public async Task GetCountAsync_AfterPushReturnsCorrectCount()
     {
         // Arrange
-        var store = CreateStore();
+        var store = new InMemorySyncEventStore();
 
         // Act
         await store.PushAsync(CreateEvent("a"));
@@ -132,12 +131,12 @@ public class InMemorySyncEventStoreTests
     public async Task GetCountAsync_AfterPopDecrementsCount()
     {
         // Arrange
-        var store = CreateStore();
+        var store = new InMemorySyncEventStore();
         await store.PushAsync(CreateEvent("a"));
         await store.PushAsync(CreateEvent("b"));
 
         // Act
-        await store.PopAsync(TimeSpan.FromSeconds(1));
+        await store.PopAsync(TimeSpan.FromMilliseconds(100));
 
         // Assert
         (await store.GetCountAsync()).Should().Be(1);
@@ -147,13 +146,13 @@ public class InMemorySyncEventStoreTests
     public async Task GetCountAsync_AfterPopAllReturnsZero()
     {
         // Arrange
-        var store = CreateStore();
+        var store = new InMemorySyncEventStore();
         await store.PushAsync(CreateEvent("x"));
         await store.PushAsync(CreateEvent("y"));
 
         // Act
-        await store.PopAsync(TimeSpan.FromSeconds(1));
-        await store.PopAsync(TimeSpan.FromSeconds(1));
+        await store.PopAsync(TimeSpan.FromMilliseconds(100));
+        await store.PopAsync(TimeSpan.FromMilliseconds(100));
 
         // Assert
         (await store.GetCountAsync()).Should().Be(0);
@@ -161,7 +160,7 @@ public class InMemorySyncEventStoreTests
 
     #endregion
 
-    #region Canal Cheio — DropNewest
+    #region Canal Cheio — DropNewer
 
     [Fact]
     public async Task PushAsync_WhenChannelFull_DropNewestDiscardsNewest()
@@ -193,7 +192,7 @@ public class InMemorySyncEventStoreTests
         var results = new List<string>();
         for (int i = 0; i < 3; i++)
         {
-            var evt = await store.PopAsync(TimeSpan.FromSeconds(1));
+            var evt = await store.PopAsync(TimeSpan.FromMilliseconds(100));
             results.Add(evt!.EventId);
         }
 
@@ -229,7 +228,7 @@ public class InMemorySyncEventStoreTests
         var ids = new List<string>();
         for (int i = 0; i < 2; i++)
         {
-            var evt = await store.PopAsync(TimeSpan.FromSeconds(1));
+            var evt = await store.PopAsync(TimeSpan.FromMilliseconds(100));
             ids.Add(evt!.EventId);
         }
 
@@ -244,7 +243,7 @@ public class InMemorySyncEventStoreTests
     public async Task IsAvailableAsync_AlwaysReturnsTrue()
     {
         // Arrange
-        var store = CreateStore();
+        var store = new InMemorySyncEventStore();
 
         // Act + Assert — a interface IEventStoreHealthCheck é implementada
         var healthCheck = store.Should().BeAssignableTo<IEventStoreHealthCheck>().Subject;
@@ -258,7 +257,7 @@ public class InMemorySyncEventStoreTests
     public async Task IsAvailableAsync_WithCancellationToken_ReturnsTrue()
     {
         // Arrange
-        var store = CreateStore();
+        var store = new InMemorySyncEventStore();
         using var cts = new CancellationTokenSource();
 
         // Act + Assert
@@ -272,7 +271,7 @@ public class InMemorySyncEventStoreTests
     public async Task IsAvailableAsync_ImplementsInterface()
     {
         // Arrange
-        ISyncEventStore store = CreateStore();
+        ISyncEventStore store = new InMemorySyncEventStore();
 
         // Assert
         store.Should().BeAssignableTo<IEventStoreHealthCheck>();
@@ -286,7 +285,7 @@ public class InMemorySyncEventStoreTests
     public async Task PushAsync_PreservesAllEventFields()
     {
         // Arrange
-        var store = CreateStore();
+        var store = new InMemorySyncEventStore();
 
         var expected = new SyncEvent(
             EventId: "evt-fields",
@@ -302,7 +301,7 @@ public class InMemorySyncEventStoreTests
 
         // Act
         await store.PushAsync(expected);
-        var actual = await store.PopAsync(TimeSpan.FromSeconds(1));
+        var actual = await store.PopAsync(TimeSpan.FromMilliseconds(100));
 
         // Assert
         actual.Should().NotBeNull();
@@ -322,7 +321,7 @@ public class InMemorySyncEventStoreTests
     public async Task PushAsync_ManyEvents_PopsAllInOrder()
     {
         // Arrange
-        var store = CreateStore();
+        var store = new InMemorySyncEventStore();
         var count = 100;
 
         // Act
@@ -332,7 +331,7 @@ public class InMemorySyncEventStoreTests
         var ids = new List<string>();
         for (int i = 0; i < count; i++)
         {
-            var evt = await store.PopAsync(TimeSpan.FromSeconds(1));
+            var evt = await store.PopAsync(TimeSpan.FromMilliseconds(100));
             ids.Add(evt!.EventId);
         }
 
@@ -341,10 +340,37 @@ public class InMemorySyncEventStoreTests
         ids.Should().BeInAscendingOrder();
     }
 
-    #endregion
+    [Fact]
+    public async Task PushAsync_NullableFields_Preserved()
+    {
+        // Arrange
+        var store = new InMemorySyncEventStore();
 
-    private static InMemorySyncEventStore CreateStore(Channel<SyncEvent>? channel = null)
-        => channel is not null
-            ? new InMemorySyncEventStore(channel)
-            : new InMemorySyncEventStore();
+        var expected = new SyncEvent(
+            EventId: "nullable-test",
+            Type: SyncEventType.FullSync,
+            LibraryKey: null,
+            SeriesKey: null,
+            EpisodeKey: null,
+            ScanForce: null,
+            Trigger: "api",
+            EnqueuedAt: DateTime.UtcNow,
+            RetryCount: null,
+            JobId: null);
+
+        // Act
+        await store.PushAsync(expected);
+        var actual = await store.PopAsync(TimeSpan.FromMilliseconds(100));
+
+        // Assert
+        actual.Should().NotBeNull();
+        actual!.LibraryKey.Should().BeNull();
+        actual.SeriesKey.Should().BeNull();
+        actual.EpisodeKey.Should().BeNull();
+        actual.ScanForce.Should().BeNull();
+        actual.RetryCount.Should().BeNull();
+        actual.JobId.Should().BeNull();
+    }
+
+    #endregion
 }

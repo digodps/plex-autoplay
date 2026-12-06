@@ -239,7 +239,8 @@ public class SqliteBulkInsertServiceTests : IDisposable
 
         var titles = (await admin.QueryAsync<string>(
             "SELECT Title FROM Series ORDER BY RatingKey")).ToList();
-        titles.Should().Equal("Better Call Saul", "Breaking Bad", "The Office");
+        // ser-1 = Breaking Bad, ser-2 = Better Call Saul, ser-3 = The Office
+        titles.Should().Equal("Breaking Bad", "Better Call Saul", "The Office");
     }
 
     [Fact]
