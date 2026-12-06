@@ -107,7 +107,15 @@
       "failed": "Failed",
       "cancelled": "Cancelled",
       "interrupted": "Interrupted"
-    }
+    },
+    "lastSyncAt": "Last sync",
+    "neverSynced": "Never synced",
+    "syncNow": "Sync now",
+    "syncing": "Syncing...",
+    "syncingBanner": "Syncing data...",
+    "dataOutdated": "Outdated data",
+    "syncError": "Sync error",
+    "retry": "Retry"
   },
   "libraries": {
     "title": "Libraries",

@@ -15,6 +15,8 @@ const toast = useToast()
 const { t } = useI18n()
 const { lastProcessing, refresh: refreshSyncStatus } = useSyncStatus()
 
+const SYNC_INTERVAL_MINUTES = 5
+
 function formatDateTime(iso: string): string {
   const d = new Date(iso)
   return d.toLocaleString()
@@ -38,6 +40,7 @@ const stats = ref({
   markers: 0,
   activeSessions: 0,
   totalSkips: 0,
+  lastSyncAt: null as string | null,
 })
 
 const recentSessions = ref<any[]>([])
@@ -45,10 +48,16 @@ const recentSkips = ref<any[]>([])
 const loading = ref(true)
 let eventSource: EventSource | null = null
 
+// Sync state
+const syncing = ref(false)
+const syncError = ref<string | null>(null)
+const syncJobId = ref<string | null>(null)
+let syncPollInterval: ReturnType<typeof setInterval> | null = null
+
 async function loadDashboard() {
   loading.value = true
   try {
-    // Summary counts + last processing
+    // Summary counts + last processing + lastSyncAt
     const summaryRes = await api.dashboard.summary()
     if (!summaryRes.ok) throw new Error('Falha ao carregar resumo')
     const data = await summaryRes.json()
@@ -57,6 +66,7 @@ async function loadDashboard() {
     stats.value.episodes = data.episodes ?? 0
     stats.value.markers = data.markers ?? 0
     stats.value.activeSessions = data.activeSessions ?? 0
+    stats.value.lastSyncAt = data.lastSyncAt ?? null
 
     // Sessions and skips (fallback / initial)
     const sessionsRes = await api.sessions.list()
@@ -78,9 +88,6 @@ async function loadDashboard() {
 function setupEventSource() {
   const token = authStore.token
   const apiBase = import.meta.env.VITE_API_BASE_URL || ''
-  // EventSource não suporta header Authorization diretamente, passamos via query string se necessário ou endpoint aberto. Como o endpoint /api/sessions/stream exige auth se aplicável, vamos passar token na query string se o backend suportar, ou conectar diretamente. Vamos verificar se AuthMiddleware protege SSE.
-  // Como o JwtAuthenticationMiddleware intercepta /api, vamos passar o token via param `access_token` ou usar fetch streaming se necessário.
-  // Vamos usar EventSource com o token na query string ou simplificar.
   const url = `${apiBase}/api/sessions/stream${token ? `?access_token=${encodeURIComponent(token)}` : ''}`
   eventSource = new EventSource(url)
 
@@ -105,8 +112,126 @@ function setupEventSource() {
   }
 }
 
-onMounted(() => {
-  loadDashboard()
+function formatTime(ms: number) {
+  const hours = Math.floor(ms / 3600000)
+  const minutes = Math.floor((ms % 3600000) / 60000)
+  return `${hours}h ${minutes}m`
+}
+
+/**
+ * Poll a sync job until it completes, fails, or is cancelled.
+ */
+async function pollJob(jobId: string) {
+  const apiBase = import.meta.env.VITE_API_BASE_URL || ''
+  const token = authStore.token
+  const url = `${apiBase}/api/sync/jobs/${jobId}${token ? `?access_token=${encodeURIComponent(token)}` : ''}`
+
+  return new Promise<void>((resolve) => {
+    syncPollInterval = setInterval(async () => {
+      try {
+        const res = await fetch(url)
+        if (!res.ok) {
+          // If poll fails (e.g., server down), stop and accept current state
+          stopPolling()
+          resolve()
+          return
+        }
+        const job = await res.json()
+
+        if (job.status === 'completed') {
+          stopPolling()
+          syncJobId.value = null
+          syncError.value = null
+          syncing.value = false
+          await loadDashboard()
+          await refreshSyncStatus()
+          toast.success(t('toast.scanCompleted'))
+          resolve()
+        } else if (job.status === 'failed') {
+          stopPolling()
+          syncJobId.value = null
+          syncing.value = false
+          syncError.value = job.errorMessage ?? t('toast.scanFailed')
+          resolve()
+        } else if (job.status === 'cancelled') {
+          stopPolling()
+          syncJobId.value = null
+          syncing.value = false
+          resolve()
+        }
+        // Otherwise keep polling (queued / running)
+      } catch {
+        stopPolling()
+        resolve()
+      }
+    }, 2000)
+  })
+}
+
+function stopPolling() {
+  if (syncPollInterval) {
+    clearInterval(syncPollInterval)
+    syncPollInterval = null
+  }
+}
+
+/**
+ * Trigger sync (manual or auto).
+ */
+async function startSync() {
+  syncing.value = true
+  syncError.value = null
+  try {
+    const response = await api.dashboard.refresh()
+    if (response.ok) {
+      const data = await response.json()
+      syncJobId.value = data.jobId
+      toast.info(t('dashboard.syncing'))
+      await pollJob(data.jobId)
+    } else {
+      const body = await response.json().catch(() => null)
+      throw new Error(body?.error || t('toast.scanFailed'))
+    }
+  } catch (e: unknown) {
+    syncing.value = false
+    syncJobId.value = null
+    syncError.value = e instanceof Error ? e.message : t('toast.scanFailed')
+    toast.error(syncError.value)
+  }
+}
+
+/**
+ * Relative time from now: "há X minutos" or "agora".
+ */
+function relativeTime(iso: string | null): string {
+  if (!iso) return ''
+  const now = Date.now()
+  const then = new Date(iso).getTime()
+  const diffMs = now - then
+  const diffMin = Math.floor(diffMs / 60000)
+  if (diffMin < 1) return t('dashboard.syncing')
+  return `${diffMin} ${diffMin === 1 ? 'minuto' : 'minutos'}`
+}
+
+/**
+ * Check if last sync data is stale (> SYNC_INTERVAL_MINUTES ago).
+ */
+function isStale(): boolean {
+  if (!stats.value.lastSyncAt) return true
+  const now = Date.now()
+  const then = new Date(stats.value.lastSyncAt).getTime()
+  const diffMin = (now - then) / 60000
+  return diffMin > SYNC_INTERVAL_MINUTES
+}
+
+onMounted(async () => {
+  await loadDashboard()
+
+  // Auto-sync if data is stale (run in background, don't block mount)
+  if (isStale()) {
+    startSync()
+  }
+
   setupEventSource()
 })
 
@@ -115,13 +240,8 @@ onUnmounted(() => {
     eventSource.close()
     eventSource = null
   }
+  stopPolling()
 })
-
-function formatTime(ms: number) {
-  const hours = Math.floor(ms / 3600000)
-  const minutes = Math.floor((ms % 3600000) / 60000)
-  return `${hours}h ${minutes}m`
-}
 
 async function scanLibraries() {
   toast.info(t('toast.scanStarted'))
@@ -148,6 +268,34 @@ async function scanLibraries() {
     <div>
       <h1 class="text-2xl font-bold text-text-primary">{{ t('dashboard.title') }}</h1>
       <p class="text-text-secondary">{{ t('app.tagline') }}</p>
+    </div>
+
+    <!-- Sync Banner (during auto/manual sync) -->
+    <div
+      v-if="syncing"
+      class="flex items-center gap-3 p-4 rounded-lg bg-accent/10 border border-accent/20"
+      data-testid="syncing-banner"
+    >
+      <span class="loading-spinner" />
+      <span class="text-text-primary font-medium">{{ t('dashboard.syncingBanner') }}</span>
+    </div>
+
+    <!-- Sync Error Banner -->
+    <div
+      v-if="syncError"
+      class="flex items-center justify-between p-4 rounded-lg bg-error/10 border border-error/20"
+      data-testid="sync-error-banner"
+    >
+      <div class="flex items-center gap-3">
+        <Icon name="AlertCircle" :size="20" class="text-error" />
+        <span class="text-error">{{ syncError }}</span>
+      </div>
+      <button
+        class="px-3 py-1 rounded-md bg-error/20 text-error hover:bg-error/30 transition-colors text-sm font-medium"
+        @click="startSync"
+      >
+        {{ t('dashboard.retry') }}
+      </button>
     </div>
 
     <!-- Stats Grid -->
@@ -212,6 +360,7 @@ async function scanLibraries() {
         </div>
       </Card>
 
+      <!-- Last Processing + Sync Info Card -->
       <Card class="min-h-[140px] flex flex-col justify-center" data-testid="last-processing">
         <div class="flex items-center justify-between mb-4">
           <div class="flex items-center gap-4">
@@ -240,6 +389,31 @@ async function scanLibraries() {
           {{ t('dashboard.processed') }}: {{ lastProcessing.processed }} ·
           {{ t('dashboard.skipped') }}: {{ lastProcessing.skipped }} ·
           {{ t('dashboard.errors') }}: {{ lastProcessing.errors }}
+        </div>
+
+        <!-- Sync Info: lastSyncAt + Sync Now button -->
+        <div class="mt-4 pt-3 border-t border-border">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2 text-sm">
+              <Icon name="RefreshCw" :size="14" class="text-text-muted" />
+              <span class="text-text-muted">
+                {{ t('dashboard.lastSyncAt') }}:
+                <span class="text-text-secondary">
+                  {{ stats.lastSyncAt ? `${t('dashboard.lastSyncAt')}: há ${relativeTime(stats.lastSyncAt)}` : t('dashboard.neverSynced') }}
+                </span>
+              </span>
+            </div>
+            <button
+              class="px-3 py-1.5 rounded-md bg-accent/10 text-accent hover:bg-accent/20 transition-colors text-sm font-medium flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
+              :disabled="syncing"
+              data-testid="sync-now-btn"
+              @click="startSync"
+            >
+              <span v-if="syncing" class="loading-spinner loading-spinner-sm" />
+              <Icon v-else name="RefreshCw" :size="14" />
+              {{ syncing ? t('dashboard.syncing') : t('dashboard.syncNow') }}
+            </button>
+          </div>
         </div>
       </Card>
     </div>

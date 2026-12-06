@@ -178,7 +178,8 @@ export interface ApiNamespace {
     list: () => Promise<Response>
   }
   dashboard: {
-    summary: () => Promise<Response>
+    summary: () => Promise<Response>,
+    refresh: () => Promise<Response>
   }
   settings: {
     get: () => Promise<Response>
@@ -245,6 +246,7 @@ export const api: ApiNamespace = {
 
   dashboard: {
     summary: () => useApi().get('/api/dashboard/summary'),
+    refresh: () => useApi().post('/api/dashboard/refresh', {}),
   },
 
   settings: {

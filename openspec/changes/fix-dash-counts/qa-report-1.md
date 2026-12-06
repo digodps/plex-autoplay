@@ -1,0 +1,5 @@
+STATUS: FAIL
+
+1. DashboardView.vue:232 — Auto-sync bloqueia a UI (await startSync em onMounted). O DSH-04 exige "Não bloquear a UI: sync roda em background". Ao montar o dashboard com dados desatualizados, o await startSync() bloqueia até o polling completar (até 2s × N iterações), impedindo interação do usuário. Evidência: `onMounted` chama `await startSync()` em linha 232; `startSync()` em linha 181 retorna `Promise<void>` e contém `await pollJob(data.jobId)` em linha 190, que fica rodando até o job completar/falhar.
+
+2. DashboardView.vue:275 — Banner de sincronização nunca aparece durante auto-sync. A condição `v-if="syncing && !isStale()"` oculta o banner quando `isStale()` retorna `true` (exato o cenário de auto-sync). O DSH-04 exige "exibir banner 'Dados desatualizados — sincronizando...'". Durante auto-sync, `isStale()` é sempre `true`, então a condição é falsa e o banner não renderiza. Evidência: linha 275 `v-if="syncing && !isStale()"` e linha 219-224 `isStale()` retorna `true` quando `lastSyncAt` é null ou > 5 min.

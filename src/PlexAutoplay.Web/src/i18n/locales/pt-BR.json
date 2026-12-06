@@ -107,7 +107,15 @@
       "failed": "Falhou",
       "cancelled": "Cancelado",
       "interrupted": "Interrompido"
-    }
+    },
+    "lastSyncAt": "Última sincronização",
+    "neverSynced": "Nunca sincronizado",
+    "syncNow": "Sincronizar agora",
+    "syncing": "Sincronizando...",
+    "syncingBanner": "Sincronizando dados...",
+    "dataOutdated": "Dados desatualizados",
+    "syncError": "Erro na sincronização",
+    "retry": "Tentar novamente"
   },
   "libraries": {
     "title": "Bibliotecas",

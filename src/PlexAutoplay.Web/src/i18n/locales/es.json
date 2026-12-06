@@ -107,7 +107,15 @@
       "failed": "Falló",
       "cancelled": "Cancelado",
       "interrupted": "Interrumpido"
-    }
+    },
+    "lastSyncAt": "Última sincronización",
+    "neverSynced": "Nunca sincronizado",
+    "syncNow": "Sincronizar ahora",
+    "syncing": "Sincronizando...",
+    "syncingBanner": "Sincronizando datos...",
+    "dataOutdated": "Datos desactualizados",
+    "syncError": "Error de sincronización",
+    "retry": "Reintentar"
   },
   "logs": {
     "description": "Ver y filtrar logs del sistema",
