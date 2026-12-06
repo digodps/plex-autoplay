@@ -2,30 +2,30 @@
 
 ## 1. FileSystemAwareSyncUseCase - Add skippedDelta for skip scenarios
 
-- [ ] 1.1 Add `skippedDelta: 1` to UpdateTrace call when episode already has both markers (lines ~288-295)
+- [x] 1.1 Add `skippedDelta: 1` to UpdateTrace call when episode already has both markers (lines ~288-295)
   - Verify: Check `src/PlexAutoplay.Application/UseCases/FileSystemAwareSyncUseCase.cs` line ~290 has `skippedDelta: 1`
 
-- [ ] 1.2 Add `skippedDelta: 1` to UpdateTrace call when episode has intro but missing credits (lines ~300-304)
+- [x] 1.2 Add `skippedDelta: 1` to UpdateTrace call when episode has intro but missing credits (lines ~300-304)
   - Verify: Check `src/PlexAutoplay.Application/UseCases/FileSystemAwareSyncUseCase.cs` line ~305 has `skippedDelta: 1`
 
-- [ ] 1.3 Add `skippedDelta: 1` to UpdateTrace call when episode file not found (lines ~323-331)
+- [x] 1.3 Add `skippedDelta: 1` to UpdateTrace call when episode file not found (lines ~323-331)
   - Verify: Check `src/PlexAutoplay.Application/UseCases/FileSystemAwareSyncUseCase.cs` line ~335 has `skippedDelta: 1`
 
 ## 2. UnifiedSyncUseCase - Add skippedDelta for skip scenarios
 
-- [ ] 2.1 Add `skippedDelta: 1` to UpdateTrace call when episode is skipped (line ~242)
+- [x] 2.1 Add `skippedDelta: 1` to UpdateTrace call when episode is skipped (line ~242)
   - Verify: Check `src/PlexAutoplay.Application/UseCases/UnifiedSyncUseCase.cs` line ~245 has `skippedDelta: 1`
 
 ## 3. Build Verification
 
-- [ ] 3.1 Build .NET solution to verify no compilation errors
+- [x] 3.1 Build .NET solution to verify no compilation errors
   - Command: `dotnet build PlexAutoplay.slnx -c Release`
   - Verify: Build succeeds with no errors
 
 ## 4. Manual E2E Verification
 
-- [ ] 4.1 Start application and navigate to Trace page
-  - Command: `./scripts/start.sh --build` (or equivalent)
+- [x] 4.1 Start application and navigate to Trace page
+  - Command: `./scripts/build.sh` (build + deploy)
   - Verify: Application starts, Trace page accessible at `/trace`
 
 - [ ] 4.2 Trigger sync with library containing already-processed episodes
@@ -39,12 +39,12 @@
 
 ## 5. Code Quality
 
-- [ ] 5.1 Run lint/format checks
+- [x] 5.1 Run lint/format checks
   - Command: `dotnet format --verify-no-changes` (or equivalent)
-  - Verify: No formatting issues
+  - Verify: No formatting issues (fixed in FileSystemAwareSyncUseCase.cs)
 
 ## Workflow follow-up
 
-- Run QA validation
-- Archive change after review requirements satisfied
-- Verify archived result
+- [ ] Run QA validation
+- [ ] Archive change after review requirements satisfied
+- [ ] Verify archived result
