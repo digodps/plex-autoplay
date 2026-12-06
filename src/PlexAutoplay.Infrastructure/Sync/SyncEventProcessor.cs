@@ -29,7 +29,7 @@ public class SyncEventProcessor : ISyncEventProcessor
     private readonly ILogger<SyncEventProcessor> _logger;
     private readonly ISyncEventStore _eventStore;
     private readonly IAppSettingsStore _settings;
-    private readonly FileSystemAwareSyncUseCase _syncUseCase;
+    private readonly ISyncRunner _syncRunner;
     private readonly ISyncRequestFactory _requestFactory;
     private readonly IScanJobRepository _scanJobs;
     private readonly int _maxRetries;
@@ -38,7 +38,7 @@ public class SyncEventProcessor : ISyncEventProcessor
         ILogger<SyncEventProcessor> logger,
         ISyncEventStore eventStore,
         IAppSettingsStore settings,
-        FileSystemAwareSyncUseCase syncUseCase,
+        ISyncRunner syncRunner,
         ISyncRequestFactory requestFactory,
         IScanJobRepository scanJobs,
         IConfiguration config)
@@ -46,7 +46,7 @@ public class SyncEventProcessor : ISyncEventProcessor
         _logger = logger;
         _eventStore = eventStore;
         _settings = settings;
-        _syncUseCase = syncUseCase;
+        _syncRunner = syncRunner;
         _requestFactory = requestFactory;
         _scanJobs = scanJobs;
         _maxRetries = config.GetValue<int>("SyncEventMaxRetries", 3);
@@ -100,7 +100,7 @@ public class SyncEventProcessor : ISyncEventProcessor
                 null => PlexAutoplay.Application.UseCases.FileSystemAwareSyncUseCase.ScanForceMode.Default,
                 _ => PlexAutoplay.Application.UseCases.FileSystemAwareSyncUseCase.ScanForceMode.Default
             };
-            await _syncUseCase.RunAsync(request, mediaRoots, ct, @event.EventId, forceMode);
+            await _syncRunner.RunAsync(request, mediaRoots, ct, @event.EventId, forceMode);
         });
     }
 

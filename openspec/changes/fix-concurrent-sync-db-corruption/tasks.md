@@ -91,16 +91,23 @@
   - Batch collect episodes in `ConcurrentBag<SeriesEpisode>` instead of individual upserts
   - Use `BulkUpsertSeriesEpisodesAsync` after parallel loop (single transaction)
   - Replaced `ISeriesEpisodeRepository` with `IBulkInsertService` in constructor
-- [ ] T19 — Keep backward compatibility: support both direct execution and gateway modes
+- [x] T19 — Keep backward compatibility: support both direct execution and gateway modes
+  - Added `SyncTriggerGateway? _gateway` and `bool _directMode` fields to SynchronizationUseCase
+  - Two constructors: old (direct mode, backward compatible) and new (gateway mode)
 
 ## Phase 8: Refactor SynchronizationUseCase
 
-- [ ] T20 — Refactor `SynchronizationUseCase` to use `SyncTriggerGateway` instead of direct DB writes
-  - Remove direct dependency on `CatalogSyncUseCase` and `EpisodeMarkerSyncUseCase`
-  - Use `SyncTriggerGateway.TriggerAsync()` to push events to Redis
-  - Update constructor to accept `SyncTriggerGateway` instead of sync use cases
-- [ ] T21 — Update `SynchronizationUseCase` constructor to accept `SyncTriggerGateway`
-- [ ] T22 — Keep backward compatibility: support both direct execution and gateway modes
+- [x] T20 — Refactor `SynchronizationUseCase` to use `SyncTriggerGateway` instead of direct DB writes
+  - Split RunAsync into RunDirectModeAsync and RunGatewayModeAsync via _directMode flag
+  - Gateway mode uses _gateway.TriggerAsync(SyncEventType.FullSync, ...) to enqueue events
+  - Direct mode preserves original behavior with _catalogSync and _markerSync
+  - Maintains sequential execution: catalog first, then markers
+- [x] T21 — Update `SynchronizationUseCase` constructor to accept `SyncTriggerGateway`
+  - Added overload accepting SyncTriggerGateway (gateway mode, default)
+  - Old constructor with CatalogSyncUseCase + EpisodeMarkerSyncUseCase retained for backward compatibility
+- [x] T22 — Keep backward compatibility: support both direct execution and gateway modes
+  - `_directMode = true` in old constructor → original behavior (direct DB writes)
+  - `_directMode = false` in new constructor → gateway mode (event queueing via SyncTriggerGateway)
 
 ## Phase 9: Service Registration & Configuration
 
