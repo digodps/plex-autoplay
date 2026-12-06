@@ -66,6 +66,13 @@ public interface IScanJobRepository
     /// <param name="excludeJobId">Job ID para excluir da remoção (o job atual)</param>
     /// <returns>Número de jobs removidos</returns>
     Task<int> RemovePendingJobsBySeriesAsync(string seriesKey, string? excludeJobId = null);
+
+    /// <summary>
+    /// Cancela um job ativo (running ou queued), atualizando o status para "cancelled".
+    /// </summary>
+    /// <param name="jobId">Job ID a cancelar</param>
+    /// <returns>True se o job foi encontrado e cancelado, false caso contrário</returns>
+    Task<bool> CancelAsync(string jobId);
 }
 
 /// <summary>Porta para persistência e recuperação de linhas de log de varredura.</summary>

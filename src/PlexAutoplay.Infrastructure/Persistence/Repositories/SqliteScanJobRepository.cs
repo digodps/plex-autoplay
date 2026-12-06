@@ -367,6 +367,24 @@ public sealed class SqliteScanJobRepository : IScanJobRepository
         return count > 0;
     }
 
+    public async Task<bool> CancelAsync(string jobId)
+    {
+        const string sql = """
+            UPDATE ScanJob
+            SET Status = 'cancelled', UpdatedAt = @UpdatedAt
+            WHERE JobId = @JobId AND Status IN ('running', 'queued')
+            """;
+
+        await using var conn = CreateConnection();
+        await conn.OpenAsync();
+        var rowsAffected = await conn.ExecuteAsync(sql, new
+        {
+            JobId = jobId,
+            UpdatedAt = DateTime.UtcNow.ToString("o")
+        });
+        return rowsAffected > 0;
+    }
+
     private static ScanJob MapJob(dynamic row) => new ScanJob
     {
         JobId = row.JobId,

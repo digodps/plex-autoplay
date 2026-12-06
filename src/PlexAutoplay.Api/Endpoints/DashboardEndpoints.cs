@@ -171,5 +171,27 @@ public static class DashboardEndpoints
                 durationSeconds = job.DurationSeconds
             });
         });
+
+        // Cancela job ativo (running ou queued)
+        app.MapPost("/api/sync/cancel", async ([FromServices] IScanJobRepository scanJobs) =>
+        {
+            var activeJob = await scanJobs.GetActiveOrLatestAsync();
+            if (activeJob == null)
+            {
+                return Results.NotFound(new { error = "Nenhum job ativo para cancelar" });
+            }
+
+            var cancelled = await scanJobs.CancelAsync(activeJob.JobId);
+            if (!cancelled)
+            {
+                return Results.NotFound(new { error = "Job não pode ser cancelado (já finalizado)" });
+            }
+
+            return Results.Ok(new
+            {
+                activeJob.JobId,
+                status = "cancelled"
+            });
+        });
     }
 }
