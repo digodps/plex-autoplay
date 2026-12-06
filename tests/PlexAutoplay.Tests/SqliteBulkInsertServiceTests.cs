@@ -6,16 +6,30 @@ using Microsoft.Data.Sqlite;
 using PlexAutoplay.Domain.Entities;
 using PlexAutoplay.Infrastructure.Persistence;
 
-public class SqliteBulkInsertServiceTests
+/// <summary>
+/// Tests unitários para <see cref="SqliteBulkInsertService"/>.
+/// Usa um banco SQLite em arquivo temporário para garantir que todas as conexões
+/// compartilhem o mesmo banco (sem problemas de "shared in-memory").
+/// </summary>
+public class SqliteBulkInsertServiceTests : IDisposable
 {
-    private static readonly string InMemoryDb = "Data Source=:memory:";
+    private readonly string _dbPath;
+
+    public SqliteBulkInsertServiceTests()
+    {
+        // Cada instância de teste usa seu próprio arquivo — evita conflitos
+        // de paralelismo do xUnit.
+        _dbPath = Path.Combine(Path.GetTempPath(), $"bulk_insert_test_{Guid.NewGuid():N}.db");
+    }
 
     /// <summary>
-    /// Cria um banco SQLite em memória com o schema completo necessário para os testes.
+    /// Inicializa o banco com schema completo e pragmas necessários.
     /// </summary>
     private static void InitializeDatabase(SqliteConnection conn)
     {
         conn.Open();
+
+        conn.Execute("PRAGMA foreign_keys = ON");
 
         conn.Execute("""
             CREATE TABLE IF NOT EXISTS Library (
@@ -85,17 +99,27 @@ public class SqliteBulkInsertServiceTests
             """);
     }
 
-    /// <summary>
-    /// Cria um serviço com um novo banco SQLite em memória.
-    /// </summary>
-    private static SqliteBulkInsertService CreateService()
+    private SqliteBulkInsertService CreateService()
     {
-        // O serviço usa uma conexão separada por método (Data Source=:memory:),
-        // então precisamos inicializar o schema em uma conexão compartilhada.
-        using var initConn = new SqliteConnection(InMemoryDb);
+        // Inicializa o schema no arquivo
+        using var initConn = new SqliteConnection($"Data Source={_dbPath}");
         InitializeDatabase(initConn);
 
-        return new SqliteBulkInsertService(InMemoryDb);
+        return new SqliteBulkInsertService($"Data Source={_dbPath}");
+    }
+
+    private SqliteConnection CreateAdminConnection()
+    {
+        var conn = new SqliteConnection($"Data Source={_dbPath}");
+        conn.Open();
+        conn.Execute("PRAGMA foreign_keys = ON");
+        return conn;
+    }
+
+    public void Dispose()
+    {
+        if (File.Exists(_dbPath))
+            File.Delete(_dbPath);
     }
 
     #region T15b-1: BulkUpsertLibrariesAsync
@@ -117,13 +141,11 @@ public class SqliteBulkInsertServiceTests
         await service.BulkUpsertLibrariesAsync(libraries);
 
         // Assert
-        using var conn = new SqliteConnection(InMemoryDb);
-        InitializeDatabase(conn);
-
-        var count = await conn.QuerySingleAsync<int>("SELECT COUNT(*) FROM Library");
+        using var admin = CreateAdminConnection();
+        var count = await admin.QuerySingleAsync<int>("SELECT COUNT(*) FROM Library");
         count.Should().Be(3);
 
-        var titles = (await conn.QueryAsync<string>(
+        var titles = (await admin.QueryAsync<string>(
             "SELECT Title FROM Library ORDER BY RatingKey")).ToList();
         titles.Should().Equal("Movies", "Music", "TV Shows");
     }
@@ -149,10 +171,8 @@ public class SqliteBulkInsertServiceTests
         await service.BulkUpsertLibrariesAsync(libraries2);
 
         // Assert
-        using var conn = new SqliteConnection(InMemoryDb);
-        InitializeDatabase(conn);
-
-        var row = await conn.QuerySingleAsync<dynamic>(
+        using var admin = CreateAdminConnection();
+        var row = await admin.QuerySingleAsync<dynamic>(
             "SELECT Title, Type, Agent FROM Library WHERE RatingKey = 'lib-upsert-1'");
 
         row.Title.Should().Be("Updated Title");
@@ -180,10 +200,8 @@ public class SqliteBulkInsertServiceTests
         await service.BulkUpsertLibrariesAsync(libraries);
 
         // Assert
-        using var conn = new SqliteConnection(InMemoryDb);
-        InitializeDatabase(conn);
-
-        var count = await conn.QuerySingleAsync<int>("SELECT COUNT(*) FROM Library");
+        using var admin = CreateAdminConnection();
+        var count = await admin.QuerySingleAsync<int>("SELECT COUNT(*) FROM Library");
         count.Should().Be(100);
     }
 
@@ -215,13 +233,11 @@ public class SqliteBulkInsertServiceTests
         await service.BulkUpsertSeriesAsync(series);
 
         // Assert
-        using var conn = new SqliteConnection(InMemoryDb);
-        InitializeDatabase(conn);
-
-        var count = await conn.QuerySingleAsync<int>("SELECT COUNT(*) FROM Series");
+        using var admin = CreateAdminConnection();
+        var count = await admin.QuerySingleAsync<int>("SELECT COUNT(*) FROM Series");
         count.Should().Be(3);
 
-        var titles = (await conn.QueryAsync<string>(
+        var titles = (await admin.QueryAsync<string>(
             "SELECT Title FROM Series ORDER BY RatingKey")).ToList();
         titles.Should().Equal("Better Call Saul", "Breaking Bad", "The Office");
     }
@@ -252,10 +268,8 @@ public class SqliteBulkInsertServiceTests
         await service.BulkUpsertSeriesAsync(series2);
 
         // Assert
-        using var conn = new SqliteConnection(InMemoryDb);
-        InitializeDatabase(conn);
-
-        var row = await conn.QuerySingleAsync<dynamic>(
+        using var admin = CreateAdminConnection();
+        var row = await admin.QuerySingleAsync<dynamic>(
             "SELECT Title, Summary, Thumb, Genre FROM Series WHERE RatingKey = 'ser-us-1'");
 
         row.Title.Should().Be("Updated");
@@ -291,10 +305,8 @@ public class SqliteBulkInsertServiceTests
         await service.BulkUpsertSeriesAsync(series);
 
         // Assert
-        using var conn = new SqliteConnection(InMemoryDb);
-        InitializeDatabase(conn);
-
-        var count = await conn.QuerySingleAsync<int>("SELECT COUNT(*) FROM Series");
+        using var admin = CreateAdminConnection();
+        var count = await admin.QuerySingleAsync<int>("SELECT COUNT(*) FROM Series");
         count.Should().Be(200);
     }
 
@@ -319,13 +331,11 @@ public class SqliteBulkInsertServiceTests
         await service.BulkInsertMarkersAsync(markers);
 
         // Assert
-        using var conn = new SqliteConnection(InMemoryDb);
-        InitializeDatabase(conn);
-
-        var count = await conn.QuerySingleAsync<int>("SELECT COUNT(*) FROM Markers");
+        using var admin = CreateAdminConnection();
+        var count = await admin.QuerySingleAsync<int>("SELECT COUNT(*) FROM Markers");
         count.Should().Be(3);
 
-        var kinds = (await conn.QueryAsync<string>(
+        var kinds = (await admin.QueryAsync<string>(
             "SELECT Kind FROM Markers WHERE RatingKey = 'm-1'")).ToList();
         kinds.First().Should().Be("intro");
     }
@@ -347,20 +357,18 @@ public class SqliteBulkInsertServiceTests
             new() { RatingKey = "m-dup", Kind = "credits", StartMs = 100000, EndMs = 200000 },
         };
 
-        // Act — tenta inserir um marcador com o mesmo RatingKey
+        // Act
         await service.BulkInsertMarkersAsync(markers2);
 
-        // Assert — apenas o primeiro marcador deve existir (INSERT OR IGNORE)
-        using var conn = new SqliteConnection(InMemoryDb);
-        InitializeDatabase(conn);
-
-        var count = await conn.QuerySingleAsync<int>(
+        // Assert — INSERT OR IGNORE não substitui o existente
+        using var admin = CreateAdminConnection();
+        var count = await admin.QuerySingleAsync<int>(
             "SELECT COUNT(*) FROM Markers WHERE RatingKey = 'm-dup'");
         count.Should().Be(1);
 
-        var kind = await conn.QuerySingleAsync<string>(
+        var kind = await admin.QuerySingleAsync<string>(
             "SELECT Kind FROM Markers WHERE RatingKey = 'm-dup'");
-        kind.Should().Be("intro"); // Primeiro inserido, não substituído
+        kind.Should().Be("intro");
     }
 
     [Fact]
@@ -383,10 +391,8 @@ public class SqliteBulkInsertServiceTests
         await service.BulkInsertMarkersAsync(markers);
 
         // Assert
-        using var conn = new SqliteConnection(InMemoryDb);
-        InitializeDatabase(conn);
-
-        var count = await conn.QuerySingleAsync<int>("SELECT COUNT(*) FROM Markers");
+        using var admin = CreateAdminConnection();
+        var count = await admin.QuerySingleAsync<int>("SELECT COUNT(*) FROM Markers");
         count.Should().Be(50);
     }
 
@@ -434,36 +440,17 @@ public class SqliteBulkInsertServiceTests
         // Act
         await service.BulkDeleteByLibraryKeysAsync(new List<string> { "del-lib-1" });
 
-        // Assert — bibliotecas
-        using var conn = new SqliteConnection(InMemoryDb);
-        InitializeDatabase(conn);
+        // Assert
+        using var admin = CreateAdminConnection();
 
-        var libCount = await conn.QuerySingleAsync<int>("SELECT COUNT(*) FROM Library");
-        libCount.Should().Be(1);
-
-        var libTitle = await conn.QuerySingleAsync<string>("SELECT Title FROM Library");
-        libTitle.Should().Be("To Keep");
-
-        // Assert — séries
-        var seriesCount = await conn.QuerySingleAsync<int>("SELECT COUNT(*) FROM Series");
-        seriesCount.Should().Be(1);
-
-        var seriesTitle = await conn.QuerySingleAsync<string>("SELECT Title FROM Series");
-        seriesTitle.Should().Be("Keep Series");
-
-        // Assert — episódios
-        var epCount = await conn.QuerySingleAsync<int>("SELECT COUNT(*) FROM SeriesEpisode");
-        epCount.Should().Be(1);
-
-        var epTitle = await conn.QuerySingleAsync<string>("SELECT Title FROM SeriesEpisode");
-        epTitle.Should().Be("KE1");
-
-        // Assert — marcadores
-        var markerCount = await conn.QuerySingleAsync<int>("SELECT COUNT(*) FROM Markers");
-        markerCount.Should().Be(1);
-
-        var markerKind = await conn.QuerySingleAsync<string>("SELECT Kind FROM Markers");
-        markerKind.Should().Be("intro");
+        (await admin.QuerySingleAsync<int>("SELECT COUNT(*) FROM Library")).Should().Be(1);
+        (await admin.QuerySingleAsync<string>("SELECT Title FROM Library")).Should().Be("To Keep");
+        (await admin.QuerySingleAsync<int>("SELECT COUNT(*) FROM Series")).Should().Be(1);
+        (await admin.QuerySingleAsync<string>("SELECT Title FROM Series")).Should().Be("Keep Series");
+        (await admin.QuerySingleAsync<int>("SELECT COUNT(*) FROM SeriesEpisode")).Should().Be(1);
+        (await admin.QuerySingleAsync<string>("SELECT Title FROM SeriesEpisode")).Should().Be("KE1");
+        (await admin.QuerySingleAsync<int>("SELECT COUNT(*) FROM Markers")).Should().Be(1);
+        (await admin.QuerySingleAsync<string>("SELECT Kind FROM Markers")).Should().Be("intro");
     }
 
     [Fact]
@@ -483,14 +470,9 @@ public class SqliteBulkInsertServiceTests
         await service.BulkDeleteByLibraryKeysAsync(new List<string> { "del-lib-a", "del-lib-b" });
 
         // Assert
-        using var conn = new SqliteConnection(InMemoryDb);
-        InitializeDatabase(conn);
-
-        var count = await conn.QuerySingleAsync<int>("SELECT COUNT(*) FROM Library");
-        count.Should().Be(1);
-
-        var title = await conn.QuerySingleAsync<string>("SELECT Title FROM Library");
-        title.Should().Be("Keep X");
+        using var admin = CreateAdminConnection();
+        (await admin.QuerySingleAsync<int>("SELECT COUNT(*) FROM Library")).Should().Be(1);
+        (await admin.QuerySingleAsync<string>("SELECT Title FROM Library")).Should().Be("Keep X");
     }
 
     #endregion
@@ -501,10 +483,9 @@ public class SqliteBulkInsertServiceTests
     public async Task BulkUpsertLibrariesAsync_ViolatesConstraint_RollsBackEntireBatch()
     {
         // Arrange: injeta um trigger BEFORE INSERT que falha quando Type contém "BAD"
-        using var adminConn = new SqliteConnection(InMemoryDb);
-        InitializeDatabase(adminConn);
+        using var admin = CreateAdminConnection();
 
-        adminConn.Execute("""
+        admin.Execute("""
             CREATE TRIGGER lib_check_bad_type
             BEFORE INSERT ON Library
             WHEN NEW.Type LIKE '%BAD%'
@@ -513,7 +494,7 @@ public class SqliteBulkInsertServiceTests
             END;
             """);
 
-        var service = new SqliteBulkInsertService(InMemoryDb);
+        var service = CreateService();
 
         var libraries = new List<Library>
         {
@@ -525,10 +506,11 @@ public class SqliteBulkInsertServiceTests
         // Act + Assert — a exceção deve ser lançada
         var ex = await Record.ExceptionAsync(() => service.BulkUpsertLibrariesAsync(libraries));
 
-        ex.Should().BeOfType<SqliteException>("porque o trigger RAISE(ABORT) deve lançar SqliteException");
+        ex.Should().BeOfType<SqliteException>(
+            "o trigger RAISE(ABORT) deve lançar SqliteException");
 
-        // Verificar que NENHUMA biblioteca com prefixo "trigger-lib-" foi persistida (rollback total)
-        var countAfter = await adminConn.QuerySingleAsync<int>(
+        // Verificar que NENHUMA biblioteca com prefixo "trigger-lib-" foi persistida
+        var countAfter = await admin.QuerySingleAsync<int>(
             "SELECT COUNT(*) FROM Library WHERE RatingKey LIKE 'trigger-lib-%'");
         countAfter.Should().Be(0, "o rollback deve desfazer todos os inserts do batch");
     }
@@ -537,16 +519,15 @@ public class SqliteBulkInsertServiceTests
     public async Task BulkUpsertSeriesAsync_DuringBulkError_NoSeriesPersisted()
     {
         // Arrange: injeta um trigger que falha para títulos que contenham "BAD"
-        using var adminConn = new SqliteConnection(InMemoryDb);
-        InitializeDatabase(adminConn);
+        using var admin = CreateAdminConnection();
 
         // Adicionar biblioteca referenciada
-        await adminConn.ExecuteAsync("""
+        await admin.ExecuteAsync("""
             INSERT INTO Library (RatingKey, Title, Type, Agent)
             VALUES ('trigger-lib-ser', 'Test Lib', 'show', 'agent')
             """);
 
-        adminConn.Execute("""
+        admin.Execute("""
             CREATE TRIGGER ser_check_bad_title
             BEFORE INSERT INTO Series
             WHEN NEW.Title LIKE '%BAD%'
@@ -555,7 +536,7 @@ public class SqliteBulkInsertServiceTests
             END;
             """);
 
-        var service = new SqliteBulkInsertService(InMemoryDb);
+        var service = CreateService();
 
         var series = new List<Series>
         {
@@ -570,7 +551,7 @@ public class SqliteBulkInsertServiceTests
         ex.Should().BeOfType<SqliteException>();
 
         // Verificar que nenhuma série foi persistida
-        var count = await adminConn.QuerySingleAsync<int>(
+        var count = await admin.QuerySingleAsync<int>(
             "SELECT COUNT(*) FROM Series WHERE RatingKey LIKE 'ser-trigger-%'");
         count.Should().Be(0, "o rollback deve desfazer todos os inserts do batch");
     }
@@ -588,8 +569,6 @@ public class SqliteBulkInsertServiceTests
 
         // Act — não deve lançar exceção
         var ex = await Record.ExceptionAsync(() => service.BulkUpsertLibrariesAsync(emptyList));
-
-        // Assert
         ex.Should().BeNull();
     }
 
@@ -600,10 +579,7 @@ public class SqliteBulkInsertServiceTests
         var service = CreateService();
         var emptyList = new List<Series>();
 
-        // Act
         var ex = await Record.ExceptionAsync(() => service.BulkUpsertSeriesAsync(emptyList));
-
-        // Assert
         ex.Should().BeNull();
     }
 
@@ -614,10 +590,7 @@ public class SqliteBulkInsertServiceTests
         var service = CreateService();
         var emptyList = new List<Marker>();
 
-        // Act
         var ex = await Record.ExceptionAsync(() => service.BulkInsertMarkersAsync(emptyList));
-
-        // Assert
         ex.Should().BeNull();
     }
 
@@ -628,10 +601,7 @@ public class SqliteBulkInsertServiceTests
         var service = CreateService();
         var emptyKeys = new List<string>();
 
-        // Act
         var ex = await Record.ExceptionAsync(() => service.BulkDeleteByLibraryKeysAsync(emptyKeys));
-
-        // Assert
         ex.Should().BeNull();
     }
 
@@ -641,7 +611,6 @@ public class SqliteBulkInsertServiceTests
         // Arrange
         var service = CreateService();
 
-        // Insere uma biblioteca válida
         await service.BulkUpsertLibrariesAsync(new List<Library>
         {
             new() { RatingKey = "keep-lib-empty", Title = "Keep Me", Type = "show", Agent = "agent" },
@@ -650,11 +619,9 @@ public class SqliteBulkInsertServiceTests
         // Act
         await service.BulkUpsertLibrariesAsync(new List<Library>());
 
-        // Assert — a biblioteca anterior ainda existe
-        using var conn = new SqliteConnection(InMemoryDb);
-        InitializeDatabase(conn);
-
-        var count = await conn.QuerySingleAsync<int>(
+        // Assert
+        using var admin = CreateAdminConnection();
+        var count = await admin.QuerySingleAsync<int>(
             "SELECT COUNT(*) FROM Library WHERE RatingKey = 'keep-lib-empty'");
         count.Should().Be(1);
     }
@@ -665,7 +632,6 @@ public class SqliteBulkInsertServiceTests
         // Arrange
         var service = CreateService();
 
-        // Insere bibliotecas
         await service.BulkUpsertLibrariesAsync(new List<Library>
         {
             new() { RatingKey = "keep-lib-notexist", Title = "Still Here", Type = "show", Agent = "agent" },
@@ -674,15 +640,13 @@ public class SqliteBulkInsertServiceTests
         // Tenta deletar chaves que não existem
         await service.BulkDeleteByLibraryKeysAsync(new List<string> { "nonexistent-key-1", "nonexistent-key-2" });
 
-        // Assert — a biblioteca existente ainda está lá
-        using var conn = new SqliteConnection(InMemoryDb);
-        InitializeDatabase(conn);
-
-        var count = await conn.QuerySingleAsync<int>(
+        // Assert
+        using var admin = CreateAdminConnection();
+        var count = await admin.QuerySingleAsync<int>(
             "SELECT COUNT(*) FROM Library WHERE RatingKey = 'keep-lib-notexist'");
         count.Should().Be(1);
 
-        var title = await conn.QuerySingleAsync<string>(
+        var title = await admin.QuerySingleAsync<string>(
             "SELECT Title FROM Library WHERE RatingKey = 'keep-lib-notexist'");
         title.Should().Be("Still Here");
     }
@@ -727,16 +691,14 @@ public class SqliteBulkInsertServiceTests
         await service.BulkDeleteByLibraryKeysAsync(new List<string> { "wf-lib-1" });
 
         // Assert: all related data is gone
-        using var conn = new SqliteConnection(InMemoryDb);
-        InitializeDatabase(conn);
-
-        (await conn.QuerySingleAsync<int>("SELECT COUNT(*) FROM Library WHERE RatingKey = 'wf-lib-1'"))
+        using var admin = CreateAdminConnection();
+        (await admin.QuerySingleAsync<int>("SELECT COUNT(*) FROM Library WHERE RatingKey = 'wf-lib-1'"))
             .Should().Be(0);
-        (await conn.QuerySingleAsync<int>("SELECT COUNT(*) FROM Series WHERE LibraryRatingKey = 'wf-lib-1'"))
+        (await admin.QuerySingleAsync<int>("SELECT COUNT(*) FROM Series WHERE LibraryRatingKey = 'wf-lib-1'"))
             .Should().Be(0);
-        (await conn.QuerySingleAsync<int>("SELECT COUNT(*) FROM SeriesEpisode WHERE SeriesRatingKey = 'wf-ser-1'"))
+        (await admin.QuerySingleAsync<int>("SELECT COUNT(*) FROM SeriesEpisode WHERE SeriesRatingKey = 'wf-ser-1'"))
             .Should().Be(0);
-        (await conn.QuerySingleAsync<int>("SELECT COUNT(*) FROM Markers WHERE RatingKey IN ('wf-ep-1', 'wf-ep-2')"))
+        (await admin.QuerySingleAsync<int>("SELECT COUNT(*) FROM Markers WHERE RatingKey IN ('wf-ep-1', 'wf-ep-2')"))
             .Should().Be(0);
     }
 

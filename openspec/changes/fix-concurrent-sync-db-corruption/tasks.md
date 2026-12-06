@@ -47,12 +47,13 @@
   - FIX (SOLID #1): Extracted from DbSyncWorker — handles retry, processing, failure
   - Retry logic with RetryCount metadata, exponential backoff, max 3 retries
   - Updates job status on permanent failure
-- [ ] T12b — Implement `SyncRequestFactory` in `src/PlexAutoplay.Application/UseCases/SyncRequestFactory.cs`
+- [x] T12b — Implement `SyncRequestFactory` in `src/PlexAutoplay.Application/UseCases/SyncRequestFactory.cs`
   - FIX (SOLID #4): Extracted request construction logic for cohesion
   - Implements ISyncRequestFactory
+  - Also includes `SyncEventTypeExtensions.ToSyncMode()` helper
 - [ ] T13 — Create unit tests for `DbSyncWorker` in `tests/PlexAutoplay.Tests/DbSyncWorkerTests.cs`
 - [ ] T13b — Create unit tests for `SyncEventProcessor` in `tests/PlexAutoplay.Tests/SyncEventProcessorTests.cs`
-- [ ] T13c — Create unit tests for `SyncRequestFactory` in `tests/PlexAutoplay.Tests/SyncRequestFactoryTests.cs`
+- [x] T13c — Create unit tests for `SyncRequestFactory` in `tests/PlexAutoplay.Tests/SyncRequestFactoryTests.cs`
 
 ## Phase 6: Bulk Insert Service
 
