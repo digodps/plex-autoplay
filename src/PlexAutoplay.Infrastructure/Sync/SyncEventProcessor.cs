@@ -92,14 +92,14 @@ public class SyncEventProcessor : ISyncEventProcessor
         // connection is active at a time within the worker
         await SQLiteConnectionGuard.ExecuteWithGuard(async () =>
         {
-            var forceMode = (@event.ScanForce switch
+            var forceMode = @event.ScanForce switch
             {
                 PlexAutoplay.Domain.Events.ScanForceMode.ForceAll => PlexAutoplay.Application.UseCases.FileSystemAwareSyncUseCase.ScanForceMode.ForceAll,
                 PlexAutoplay.Domain.Events.ScanForceMode.DeltaOnly => PlexAutoplay.Application.UseCases.FileSystemAwareSyncUseCase.ScanForceMode.DeltaOnly,
                 PlexAutoplay.Domain.Events.ScanForceMode.PartialOnly => PlexAutoplay.Application.UseCases.FileSystemAwareSyncUseCase.ScanForceMode.PartialOnly,
                 null => PlexAutoplay.Application.UseCases.FileSystemAwareSyncUseCase.ScanForceMode.Default,
                 _ => PlexAutoplay.Application.UseCases.FileSystemAwareSyncUseCase.ScanForceMode.Default
-            }) ?? PlexAutoplay.Application.UseCases.FileSystemAwareSyncUseCase.ScanForceMode.Default;
+            };
             await _syncUseCase.RunAsync(request, mediaRoots, ct, @event.EventId, forceMode);
         });
     }

@@ -327,7 +327,7 @@ public class InMemorySyncEventStoreTests
         actual.LibraryKey.Should().Be("lib-123");
         actual.SeriesKey.Should().Be("series-456");
         actual.EpisodeKey.Should().Be("ep-789");
-        actual.ScanForce.Should().Be(ScanForceMode.Force);
+        actual.ScanForce.Should().Be(ScanForceMode.ForceAll);
         actual.Trigger.Should().Be("file-watcher");
         actual.EnqueuedAt.Should().Be(new DateTime(2025, 1, 15, 10, 30, 0, DateTimeKind.Utc));
         actual.RetryCount.Should().Be(2);
