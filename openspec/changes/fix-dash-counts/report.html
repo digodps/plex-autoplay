@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Relatório EGM OpenSpec — fix-dash-counts</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; padding: 24px; background: #f6f8fa; color: #1f2328; }
+  h1 { font-size: 24px; margin-bottom: 8px; }
+  h2 { font-size: 18px; margin: 24px 0 12px; padding-bottom: 6px; border-bottom: 1px solid #d0d7de; }
+  h3 { font-size: 15px; margin: 16px 0 8px; color: #24292f; }
+  .meta { color: #57606a; font-size: 14px; margin-bottom: 24px; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; background: #fff; border: 1px solid #d0d7de; border-radius: 6px; }
+  th, td { padding: 8px 12px; text-align: left; border-bottom: 1px solid #d0d7de; font-size: 13px; }
+  th { background: #f6f8fa; font-weight: 600; }
+  .status-pass { color: #1a7f37; font-weight: 600; }
+  .status-fail { color: #cf222e; font-weight: 600; }
+  .stat { display: inline-block; background: #e8f4f8; color: #0969da; padding: 4px 12px; border-radius: 12px; font-size: 13px; font-weight: 600; margin: 2px 4px; }
+  details { margin: 8px 0; border: 1px solid #d0d7de; border-radius: 6px; background: #fff; }
+  details summary { padding: 10px 14px; cursor: pointer; font-weight: 600; font-size: 14px; }
+  details[open] summary { border-bottom: 1px solid #d0d7de; }
+  .details-content { padding: 12px 14px; font-size: 13px; line-height: 1.6; }
+  .details-content ul { padding-left: 18px; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 600; }
+  .badge-cr { background: #ffebe9; color: #cf222e; }
+  .badge-w { background: #fff8c5; color: #9a6700; }
+  .badge-ok { background: #dafbe1; color: #1a7f37; }
+  .code { background: #f6f8fa; padding: 2px 6px; border-radius: 3px; font-family: monospace; font-size: 12px; }
+  .tree { font-family: monospace; font-size: 12px; line-height: 1.7; }
+  .tree + .tree .mod::before { content: "M  "; }
+  .tree + .tree .new::before { content: "A  "; color: #1a7f37; }
+  .tree .mod { color: #0969da; }
+  .tree .new { color: #1a7f37; }
+  .add { color: #1a7f37; }
+  .del { color: #cf222e; }
+</style>
+</head>
+<body>
+
+<h1>📋 Relatório — fix-dash-counts</h1>
+<div class="meta">
+  Branch: <code>feature/spec-fix-dash-counts</code> ·
+  PR: <a href="https://github.com/digodps/plex-autoplay/pull/104">#104</a> ·
+  <span class="stat">9 arquivos alterados</span>
+  <span class="stat">+324 −26 linhas</span>
+  <span class="stat">1 iteração de correção</span>
+</div>
+
+<!-- File Tree -->
+<h2>📁 Árvore de Alterações</h2>
+<div class="tree">
+  <span class="new">A   </span> openspec/changes/fix-dash-counts/deficiencias_resolvidas.md <span class="add">+17</span>
+  <span class="new">A   </span> openspec/changes/fix-dash-counts/design.md <span class="add">+67</span>
+  <span class="new">A   </span> openspec/changes/fix-dash-counts/proposal.md <span class="add">+16</span>
+  <span class="new">A   </span> openspec/changes/fix-dash-counts/specs/dashboard-counts.md <span class="add">+63</span>
+  <span class="new">A   </span> openspec/changes/fix-dash-counts/tasks.md <span class="add">+25</span>
+  <span class="new">A   </span> openspec/changes/fix-dash-counts/qa-report-1.md <span class="add">+5</span>
+  <span class="new">A   </span> openspec/changes/fix-dash-counts/qa-report-2.md <span class="add">+22</span>
+  <span class="mod">M   </span> src/PlexAutoplay.Api/Endpoints/DashboardEndpoints.cs <span class="add">+73</span> <span class="del">−2</span>
+  <span class="mod">M   </span> src/PlexAutoplay.Web/src/views/DashboardView.vue <span class="add">+174</span> <span class="del">−15</span>
+  <span class="mod">M   </span> src/PlexAutoplay.Web/src/composables/useApi.ts <span class="add">+2</span> <span class="del">−2</span>
+  <span class="mod">M   </span> src/PlexAutoplay.Web/src/i18n/locales/pt-BR.json <span class="add">+9</span> <span class="del">−1</span>
+  <span class="mod">M   </span> src/PlexAutoplay.Web/src/i18n/locales/en.json <span class="add">+9</span> <span class="del">−1</span>
+  <span class="mod">M   </span> src/PlexAutoplay.Web/src/i18n/locales/es.json <span class="add">+9</span> <span class="del">−1</span>
+</div>
+
+<!-- Phases -->
+<h2>🔄 Fases do Fluxo</h2>
+
+<table>
+  <tr><th>Fase</th><th>Atividade</th><th>Status</th></tr>
+  <tr><td>Pré-Fase</td><td>Seleção de modelos (todos = sessão)</td><td class="status-pass">✅</td></tr>
+  <tr><td>Fase 0</td><td>Worktree isolada <code>feature/spec-fix-dash-counts</code></td><td class="status-pass">✅</td></tr>
+  <tr><td>Fase 1</td><td>Preflight + Goldfish Review (A → S → C)</td><td class="status-pass">✅</td></tr>
+  <tr><td>Fase 2</td><td>Commit artefatos (proposal, specs, design, tasks)</td><td class="status-pass">✅</td></tr>
+  <tr><td>Fase 3</td><td>Implementação por tarefa (Developer)</td><td class="status-pass">✅</td></tr>
+  <tr><td>Fase 4</td><td>QA independente (Reviewer) — Iteração 1</td><td class="status-fail">FAIL → corrigido</td></tr>
+  <tr><td>Fase 5</td><td>Loop de correção (Bugfix)</td><td class="status-pass">✅</td></tr>
+  <tr><td>Fase 4</td><td>QA independente (Reviewer) — Iteração 2</td><td class="status-pass">PASS</td></tr>
+  <tr><td>Fase 6</td><td>Encerramento (commit, push, PR #104)</td><td class="status-pass">✅</td></tr>
+</table>
+
+<!-- Goldfish Reviews -->
+<h2>🐟 Goldfish Review</h2>
+
+<h3>Goldfish A — Arquitetura (5 achados)</h3>
+<table>
+  <tr><th>#</th><th>Severidade</th><th>Achado</th><th>Decisão</th></tr>
+  <tr><td>1</td><td><span class="badge badge-cr">CRITICAL</span></td><td>Auto-sync sem mecanismo de concorrência</td><td><span class="badge badge-ok">Aceito</span></td></tr>
+  <tr><td>2</td><td><span class="badge badge-cr">CRITICAL</span></td><td>Endpoint refresh ambíguo (blocking vs async)</td><td><span class="badge badge-ok">Aceito</span></td></tr>
+  <tr><td>3</td><td><span class="badge badge-w">WARNING</span></td><td>MarkerSyncUseCase sem critério de disparo</td><td><span class="badge badge-ok">Aceito</span></td></tr>
+  <tr><td>4</td><td><span class="badge badge-w">WARNING</span></td><td>lastSyncAt sem atomicidade</td><td><span class="badge badge-ok">Rejeitado</span></td></tr>
+  <tr><td>5</td><td><span class="badge badge-w">WARNING</span></td><td>Sem validação de parâmetros</td><td><span class="badge badge-ok">Aceito</span></td></tr>
+</table>
+
+<h3>Goldfish S — SOLID (5 achados)</h3>
+<table>
+  <tr><th>#</th><th>Achado</th><th>Decisão</th></tr>
+  <tr><td>1</td><td>Violação SRP — endpoint executa use-case</td><td><span class="badge badge-ok">Rejeitado</span> (padrão existente)</td></tr>
+  <tr><td>2</td><td>Violação OCP — acoplamento concreto</td><td><span class="badge badge-ok">Rejeitado</span> (padrão existente)</td></tr>
+  <tr><td>3</td><td>Contrato de API ambíguo</td><td><span class="badge badge-ok">Aceito</span></td></tr>
+  <tr><td>4</td><td>DIP — endpoint conhece use-case</td><td><span class="badge badge-ok">Rejeitado</span> (padrão existente)</td></tr>
+  <tr><td>5</td><td>ISP — polling sem especificação</td><td><span class="badge badge-ok">Aceito</span></td></tr>
+</table>
+
+<h3>Goldfish C — Clean Code (5 achados)</h3>
+<table>
+  <tr><th>#</th><th>Severidade</th><th>Achado</th><th>Decisão</th></tr>
+  <tr><td>1</td><td><span class="badge badge-cr">CRITICAL</span></td><td>202 Accepted sem endpoint de status</td><td><span class="badge badge-ok">Rejeitado</span> (endpoint existe)</td></tr>
+  <tr><td>2</td><td><span class="badge badge-w">WARNING</span></td><td>Limiar "5 minutos" hardcoded</td><td><span class="badge badge-ok">Aceito</span></td></tr>
+  <tr><td>3</td><td><span class="badge badge-w">WARNING</span></td><td>Race condition summary → refresh</td><td><span class="badge badge-ok">Aceito</span></td></tr>
+  <tr><td>4</td><td><span class="badge badge-w">WARNING</span></td><td>Responsabilidade fragmentada</td><td><span class="badge badge-ok">Aceito</span></td></tr>
+  <tr><td>5</td><td><span class="badge badge-cr">CRITICAL</span></td><td>Ausência de error path</td><td><span class="badge badge-ok">Aceito</span></td></tr>
+</table>
+
+<!-- QA Reports -->
+<h2>🧪 Relatórios QA</h2>
+
+<details open>
+  <summary>📄 QA Report #1 — Iteração 1 (FAIL)</summary>
+  <div class="details-content">
+    <p class="status-fail">STATUS: FAIL</p>
+    <ul>
+      <li><strong>DashboadView.vue:232</strong> — Auto-sync bloqueia a UI (<code>await startSync()</code> em onMounted). O DSH-04 exige "Não bloquear a UI".</li>
+      <li><strong>DashboadView.vue:275</strong> — Banner nunca aparece. Condição <code>v-if="syncing &amp;&amp; !isStale()"</code> oculta banner quando dados estão desatualizados (exato o cenário de auto-sync).</li>
+    </ul>
+  </div>
+</details>
+
+<details open>
+  <summary>📄 QA Report #2 — Iteração 2 (PASS)</summary>
+  <div class="details-content">
+    <p class="status-pass">STATUS: PASS</p>
+    <ul>
+      <li>✅ <code>startSync()</code> sem <code>await</code> em onMounted — sync roda em background</li>
+      <li>✅ Banner com <code>v-if="syncing"</code> apenas — aparece corretamente durante auto-sync</li>
+      <li>✅ <code>dotnet build PlexAutoplay.slnx</code> — 0 erros, 0 avisos</li>
+      <li>✅ Frontend build — 1837 modules transformados, 0 erros</li>
+    </ul>
+  </div>
+</details>
+
+<!-- Spec Coverage -->
+<h2>🎯 Cobertura de Specs</h2>
+<table>
+  <tr><th>ID</th><th>Requisito</th><th>Status</th></tr>
+  <tr><td>DSH-01</td><td>Dashboard exibe contagens sincronizadas do banco</td><td class="status-pass">✅ Implementado</td></tr>
+  <tr><td>DSH-02</td><td>Timestamp do último sync no dashboard</td><td class="status-pass">✅ Implementado</td></tr>
+  <tr><td>DSH-03</td><td>Botão "Sync Now" no dashboard</td><td class="status-pass">✅ Implementado</td></tr>
+  <tr><td>DSH-04</td><td>Auto-sync quando dados desatualizados</td><td class="status-pass">✅ Implementado</td></tr>
+</table>
+
+<!-- Tasks -->
+<h2>✅ Tarefas Concluídas</h2>
+<table>
+  <tr><th>#</th><th>Tarefa</th><th>Status</th></tr>
+  <tr><td>1.1</td><td>lastSyncAt no summary</td><td class="status-pass">✅</td></tr>
+  <tr><td>2.1</td><td>POST /dashboard/refresh endpoint</td><td class="status-pass">✅</td></tr>
+  <tr><td>2.2</td><td>jobId no response</td><td class="status-pass">✅</td></tr>
+  <tr><td>3.1</td><td>lastSyncAt display</td><td class="status-pass">✅</td></tr>
+  <tr><td>3.2</td><td>Sync Now button + spinner</td><td class="status-pass">✅</td></tr>
+  <tr><td>4.1</td><td>Auto-sync on stale data</td><td class="status-pass">✅</td></tr>
+  <tr><td>4.2</td><td>Auto-update after sync</td><td class="status-pass">✅</td></tr>
+  <tr><td>5.1</td><td>Build validation</td><td class="status-pass">✅</td></tr>
+</table>
+
+<!-- Next Steps -->
+<h2>🚀 Próximos Passos</h2>
+<ol style="padding-left: 18px; line-height: 2;">
+  <li>Aguardar review e merge do <a href="https://github.com/digodps/plex-autoplay/pull/104">#104</a></li>
+  <li>Rebuild e testar no container: <code>cd infra && docker compose up -d</code></li>
+  <li>Acessar <a href="http://localhost:8080">http://localhost:8080</a> → Dashboard</li>
+  <li>Validar contagens após clicar "Sync Now"</li>
+  <li>Validar auto-sync em primeira execução</li>
+</ol>
+
+</body>
+</html>
