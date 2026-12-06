@@ -22,6 +22,7 @@ const trace = ref<any>(null)
 const traceEntries = ref<any[]>([])
 const loading = ref(false)
 const stopping = ref(false)
+const scanMode = ref('Default')
 let eventSource: EventSource | null = null
 
 // Composables
@@ -114,9 +115,15 @@ function getEpisodeStatusColor(status: string | undefined): string {
 }
 
 async function startSync() {
+  if (scanMode.value === 'ForceAll') {
+    const confirmed = window.confirm(
+      'Modo "Forçar Tudo" ativo: a sincronização vai processar TODOS os episódios, sem pular nenhum. Isso pode levar bastante tempo em bibliotecas grandes. Deseja continuar?'
+    )
+    if (!confirmed) return
+  }
   loading.value = true
   try {
-    const res = await api.markers.sync('All')
+    const res = await api.markers.sync('All', undefined, undefined, undefined, scanMode.value)
     if (res.ok) {
       const data = await res.json()
       jobId.value = data.jobId
@@ -389,6 +396,17 @@ onUnmounted(() => {
       <Icon name="Activity" :size="48" class="mx-auto text-text-muted mb-4 opacity-50" />
       <h3 class="text-lg font-medium text-text-primary mb-1">Nenhum Trace Ativo</h3>
       <p class="text-text-secondary text-sm mb-6">Clique em "Nova Sincronização" para acompanhar o progresso.</p>
+      <div class="mb-4">
+        <label for="scan-mode" class="label">
+          <span class="label-text">{{ t('trace.scanMode.label') }}</span>
+        </label>
+        <select id="scan-mode" v-model="scanMode" class="input input-bordered input-sm">
+          <option value="Default">{{ t('trace.scanMode.default') }}</option>
+          <option value="ForceAll">{{ t('trace.scanMode.force') }}</option>
+          <option value="DeltaOnly">{{ t('trace.scanMode.delta') }}</option>
+          <option value="PartialOnly">{{ t('trace.scanMode.partial') }}</option>
+        </select>
+      </div>
       <button @click="startSync" :disabled="loading" class="btn btn-primary">
         Nova Sincronização
       </button>

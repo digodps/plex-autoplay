@@ -13,7 +13,8 @@ public static class PlexEndpoints
         string Mode = "All",
         string? LibraryKey = null,
         string? SeriesKey = null,
-        string? EpisodeRatingKey = null);
+        string? EpisodeRatingKey = null,
+        string? ScanMode = "Default");
 
     public static void MapPlexEndpoints(this IEndpointRouteBuilder app)
     {
@@ -67,6 +68,15 @@ public static class PlexEndpoints
                 _ => FileSystemAwareSyncUseCase.SyncMode.All
             };
 
+            // Mapear scanMode para ScanForceMode
+            var scanForce = request.ScanMode switch
+            {
+                "ForceAll" => FileSystemAwareSyncUseCase.ScanForceMode.ForceAll,
+                "DeltaOnly" => FileSystemAwareSyncUseCase.ScanForceMode.DeltaOnly,
+                "PartialOnly" => FileSystemAwareSyncUseCase.ScanForceMode.PartialOnly,
+                _ => FileSystemAwareSyncUseCase.ScanForceMode.Default
+            };
+
             // Criar job manual na fila com trace
             var job = new ScanJob
             {
@@ -89,6 +99,8 @@ public static class PlexEndpoints
                 job.CurrentSeriesKey = request.SeriesKey;
                 job.CurrentStep = "catalog:series";
             }
+
+            job.ScanMode = request.ScanMode;
 
             await scanJobs.AddAsync(job);
 

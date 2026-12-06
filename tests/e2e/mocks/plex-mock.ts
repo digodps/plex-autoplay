@@ -18,7 +18,7 @@ export const plexMockHandlers = [
   http.get('*/library/sections', () => {
     return HttpResponse.json({
       MediaContainer: {
-        Directory: plexFixtures.libraries.map((lib) => ({
+        LibrarySection: plexFixtures.libraries.map((lib) => ({
           key: lib.key,
           title: lib.title,
           type: lib.type,

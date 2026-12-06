@@ -68,6 +68,22 @@ public sealed class FileSystemAwareSyncUseCase
         Episode = DeltaEpisode
     }
 
+    /// <summary>
+    /// Controla o comportamento de skip de marcadores durante a sincronização.
+    /// Separação de responsabilidades: SyncMode controla o escopo; ScanForceMode controla o comportamento de skip.
+    /// </summary>
+    public enum ScanForceMode
+    {
+        /// <summary>Pula se tiver intro E créditos (comportamento atual).</summary>
+        Default,
+        /// <summary>Nunca pula — rescan completo em todos os episódios.</summary>
+        ForceAll,
+        /// <summary>Só processa episódios sem nenhum marcador.</summary>
+        DeltaOnly,
+        /// <summary>Só processa episódios com marcadores parciais (intro sem créditos OU créditos sem intro).</summary>
+        PartialOnly
+    }
+
     public record SyncRequest(SyncMode Mode, string? LibraryKey = null, string? SeriesKey = null, string? EpisodeRatingKey = null);
 
     public record ScanSummary(
@@ -87,7 +103,7 @@ public sealed class FileSystemAwareSyncUseCase
         public string NormalizedTitle => NormalizeTitle(Series.Title);
     }
 
-    public async Task<ScanSummary> RunAsync(SyncRequest request, IReadOnlyList<string> mediaRoots, CancellationToken ct = default, string? jobId = null)
+    public async Task<ScanSummary> RunAsync(SyncRequest request, IReadOnlyList<string> mediaRoots, CancellationToken ct = default, string? jobId = null, ScanForceMode scanForce = ScanForceMode.Default)
     {
         var overallStopwatch = System.Diagnostics.Stopwatch.StartNew();
         _logger.LogInformation("[FSA] Iniciando filesystem-aware sync (mode={Mode})", request.Mode);
@@ -300,30 +316,41 @@ public sealed class FileSystemAwareSyncUseCase
                 var hasIntro = existingMarkers.Contains((plexEp.RatingKey, "intro"));
                 var hasCredits = existingMarkers.Contains((plexEp.RatingKey, "credits"));
 
-                if (hasIntro && hasCredits)
+                if (ShouldSkipEpisode(scanForce, hasIntro, hasCredits))
                 {
                     episodesSkipped++;
                     if (!string.IsNullOrEmpty(jobId))
                     {
-                        EnqueueEpisodeTrace(jobId, libraryRatingKey, libraryDict.TryGetValue(libraryRatingKey, out var libSkip) ? libSkip.Title : null,
-                            plexSeries.RatingKey, plexSeries.Title,
-                            plexEp.RatingKey, plexEp.Title,
-                            plexEp.ParentIndex, plexEp.Index,
-                            "skipped", "already has markers");
+                        string skipReason = scanForce switch
+                        {
+                            ScanForceMode.ForceAll => "forced scan skip",
+                            ScanForceMode.DeltaOnly => hasIntro && hasCredits ? "already has markers" : "intro or credits exists",
+                            ScanForceMode.PartialOnly => "partial only mode: not partial",
+                            _ => "already has markers"
+                        };
+
+                        if (skipReason != "forced scan skip" || !hasIntro && !hasCredits)
+                        {
+                            EnqueueEpisodeTrace(jobId, libraryRatingKey, libraryDict.TryGetValue(libraryRatingKey, out var libSkip) ? libSkip.Title : null,
+                                plexSeries.RatingKey, plexSeries.Title,
+                                plexEp.RatingKey, plexEp.Title,
+                                plexEp.ParentIndex, plexEp.Index,
+                                "skipped", skipReason);
+                        }
 
                         // Update trace with skipped delta for real-time counter
                         _scanJobs.UpdateTrace(jobId, "catalog:series", libraryRatingKey, libraryDict.TryGetValue(libraryRatingKey, out var libSkip2) ? libSkip2.Title : null,
                             plexSeries.RatingKey, plexSeries.Title,
                             plexEp.RatingKey, plexEp.Title,
                             plexEp.ParentIndex, plexEp.Index,
-                            "skipped", "already has markers",
+                            "skipped", skipReason,
                             skippedDelta: 1);
                     }
-                    _logger.LogDebug("[FSA] SKIP (marcadores existentes): {EpId}", epId);
+                    _logger.LogDebug("[FSA] SKIP ({Mode}): {EpId}", scanForce, epId);
                     continue;
                 }
 
-                if (hasIntro)
+                if (scanForce == ScanForceMode.Default && hasIntro)
                 {
                     episodesSkipped++;
                     if (!string.IsNullOrEmpty(jobId))
@@ -802,6 +829,26 @@ public sealed class FileSystemAwareSyncUseCase
         var targetKey = request.EpisodeRatingKey.Split('/').Last();
         var currentKey = plexEpisodeRatingKey.Split('/').Last();
         return string.Equals(targetKey, currentKey, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// Determina se um episódio deve ser pulado com base no modo de força de scan e marcadores existentes.
+    /// Sem campo de instância — parâmetro direto, thread-safe sob concorrência.
+    /// </summary>
+    private bool ShouldSkipEpisode(ScanForceMode scanForce, bool hasIntro, bool hasCredits)
+    {
+        return scanForce switch
+        {
+            // Pula só quem tem AMBOS os marcadores (comportamento padrão / atual)
+            ScanForceMode.Default => hasIntro && hasCredits,
+            // Nunca pula — força detecção em todos
+            ScanForceMode.ForceAll => false,
+            // Pula quem tem pelo menos um marcador (só processa sem nenhum)
+            ScanForceMode.DeltaOnly => hasIntro || hasCredits,
+            // Pula quem tem NENHUM ou AMBOS (só processa parcial: intro XOR credits)
+            ScanForceMode.PartialOnly => !(hasIntro ^ hasCredits),
+            _ => hasIntro && hasCredits
+        };
     }
 
     /// <summary>
