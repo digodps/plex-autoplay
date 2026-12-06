@@ -1,68 +1,106 @@
 # Spec: trace scan modes
 
-## Requirements
+## ADDED Requirements
 
-### REQ-1: Scan Mode Dropdown
+### Requirement: The user SHALL be able to select a scan mode before starting a synchronization on the Trace screen.
 
-O usuário deve poder selecionar o modo de scan antes de iniciar uma sincronização na tela Trace.
+- **SHALL** display a dropdown with the label "Modo de scan"
+- **SHALL** offer the options: "Padrão (All)", "Forçar tudo (Force)", "Sem marcadores (Delta)", "Marcadores faltantes (Partial)"
+- **SHALL** default to "Padrão (All)"
 
-- Dado que estou na tela Trace com nenhum sync em execução
-- Quando eu olhar a interface
-- Então devo ver um dropdown com o label "Modo de scan"
-- E as opções: "Padrão (All)", "Forçar tudo (Force)", "Apenas novos (Delta)", "Marcadores faltantes"
-- E o valor default deve ser "Padrão (All)"
+#### Scenario: Dropdown visible in empty state
+- **GIVEN** the user is on the Trace screen
+- **AND** no sync is running
+- **WHEN** the user looks at the interface
+- **THEN** the scan mode dropdown is visible with the label and 4 options
 
-### REQ-2: Default Mode (Default)
+### Requirement: The Default mode SHALL process all episodes, skipping only those with both intro and credits markers.
 
-O modo padrão mantém comportamento atual: processa tudo, pula episódios com ambos os marcadores.
+- **SHALL** skip episodes that have both intro AND credits markers
+- **SHALL** process all other episodes normally
 
-- Dado que o modo selecionado é "Padrão (All)"
-- Quando o sync começa
-- Então todos os episódios são processados
-- Exceto aqueles que já têm intro E créditos marcados (são pulados)
+#### Scenario: Default mode skips completed episodes
+- **GIVEN** the scan mode is "Padrão (All)"
+- **AND** an episode has both intro AND credits markers
+- **WHEN** the sync starts
+- **THEN** the episode is skipped
 
-### REQ-3: Force All Mode
+#### Scenario: Default mode processes incomplete episodes
+- **GIVEN** the scan mode is "Padrão (All)"
+- **AND** an episode has only intro marker (no credits)
+- **WHEN** the sync starts
+- **THEN** the episode is processed
 
-O modo Forçar tudo ignora marcadores existentes e reprocessa todos os episódios.
+### Requirement: The ForceAll mode SHALL ignore existing markers and reprocess all episodes.
 
-- Dado que o modo selecionado é "Forçar tudo (Force)"
-- Quando o sync começa
-- Então TODOS os episódios são processados (detecção de marcadores)
-- Marcadores existentes são ignorados (não causam skip)
+- **SHALL** skip no episodes regardless of existing markers
+- **SHALL** run marker detection for every episode
 
-### REQ-4: Delta Only Mode
+#### Scenario: ForceAll skips no episodes
+- **GIVEN** the scan mode is "Forçar tudo (Force)"
+- **AND** an episode has both intro AND credits markers
+- **WHEN** the sync starts
+- **THEN** the episode is processed again (markers detected anew)
 
-O modo Apenas novos processa apenas episódios sem nenhum marcador.
+### Requirement: The DeltaOnly mode SHALL process only episodes without any markers.
 
-- Dado que o modo selecionado é "Apenas novos (Delta)"
-- Quando o sync começa
-- Então apenas episódios SEM intro E SEM créditos são processados
-- Episódios com intro OU créditos (parcial) são pulados
-- Episódios com ambos são pulados
+- **SHALL** skip episodes that have intro OR credits (partial)
+- **SHALL** skip episodes that have both markers
+- **SHALL** process only episodes without any markers
 
-### REQ-5: Partial Only Mode
+#### Scenario: DeltaOnly processes only unmarked episodes
+- **GIVEN** the scan mode is "Sem marcadores (Delta)"
+- **AND** an episode has no intro AND no credits
+- **WHEN** the sync starts
+- **THEN** the episode is processed
 
-O modo Marcadores faltantes processa apenas episódios com marcadores parciais.
+#### Scenario: DeltaOnly skips episodes with any marker
+- **GIVEN** the scan mode is "Sem marcadores (Delta)"
+- **AND** an episode has only intro marker
+- **WHEN** the sync starts
+- **THEN** the episode is skipped
 
-- Dado que o modo selecionado é "Marcadores faltantes (Partial)"
-- Quando o sync começa
-- Então apenas episódios com intro SEM créditos OU créditos SEM intro são processados
-- Episódios sem nenhum marcador são pulados
-- Episódios com ambos os marcadores são pulados
+### Requirement: The PartialOnly mode SHALL process only episodes with partial markers.
 
-### REQ-6: API Contract
+- **SHALL** skip episodes without any markers
+- **SHALL** skip episodes with both markers
+- **SHALL** process episodes with exactly one marker (intro only OR credits only)
 
-O endpoint `POST /api/sync/run` aceita um campo `ScanMode` no corpo da requisição.
+#### Scenario: PartialOnly processes episodes with one marker
+- **GIVEN** the scan mode is "Marcadores faltantes (Partial)"
+- **AND** an episode has only intro marker (no credits)
+- **WHEN** the sync starts
+- **THEN** the episode is processed
 
-- Dado uma requisição POST para `/api/sync/run`
-- Quando o corpo contém `{"Mode": "All", "ScanMode": "ForceAll"}`
-- Então o sync é executado no modo ForceAll
-- Se `ScanMode` não é fornecido, o comportamento é idêntico a `Default` (backward compatible)
+#### Scenario: PartialOnly skips episodes without markers
+- **GIVEN** the scan mode is "Marcadores faltantes (Partial)"
+- **AND** an episode has no intro AND no credits
+- **WHEN** the sync starts
+- **THEN** the episode is skipped
 
-### REQ-7: Dropdown Disabled During Sync
+### Requirement: The POST /api/sync/run endpoint SHALL accept a ScanMode field in the request body.
 
-O dropdown de modo de scan fica invisível durante a execução de um sync.
+- **SHALL** map valid ScanMode values to the corresponding ScanForceMode enum
+- **SHALL** default to ScanForceMode.Default when ScanMode is missing or invalid
+- **SHALL** be backward compatible: missing ScanMode produces the same behavior as existing clients
 
-- Dado que um sync está em execução
-- Quando eu olhar a interface
-- Então o dropdown "Modo de scan" não deve ser visível
+#### Scenario: ScanMode sent to API
+- **GIVEN** the user selects "Forçar tudo (Force)"
+- **AND** clicks "Nova Sincronização"
+- **WHEN** the sync is initiated
+- **THEN** the API receives `{"Mode": "All", "ScanMode": "ForceAll"}`
+
+#### Scenario: Missing ScanMode defaults to Default
+- **GIVEN** a client sends `{"Mode": "All"}` without ScanMode
+- **WHEN** the sync is initiated
+- **THEN** the sync executes in Default mode (same as existing behavior)
+
+### Requirement: The scan mode dropdown SHALL be hidden during sync execution.
+
+- **SHALL** not be visible when a sync is running
+- **SHALL** only appear in the empty state (no active trace)
+
+#### Scenario: Dropdown hidden when trace active
+- **GIVEN** a sync is in progress
+- **WHEN** the user looks at the interface
+- **THEN** the scan mode dropdown is not rendered
