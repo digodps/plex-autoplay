@@ -100,11 +100,7 @@ public sealed class MarkerDetectionService : IMarkerDetectionService
                 },
                 markers.Select(m => m with { RatingKey = ratingKey, Origin = origin ?? m.Origin }));
 
-            var detectedTypes = new List<string>();
-            if (addedMarkers > 0)
-            {
-                detectedTypes.AddRange(markers.Where(m => true).Select(m => m.Kind).Distinct());
-            }
+            var detectedTypes = markers.Select(m => m.Kind).Distinct().ToList();
 
             var markerType = detectedTypes.Count switch
             {
@@ -128,8 +124,16 @@ public sealed class MarkerDetectionService : IMarkerDetectionService
                 }
             }
 
-            _logger.LogInformation("[EP {RatingKey}] ✅ PROCESSADO COM SUCESSO: {EpisodeId} | Marcadores novos: {Added}/{Total}",
-                ratingKey, episodeId, addedMarkers, markers.Count);
+            if (addedMarkers > 0)
+            {
+                _logger.LogInformation("[EP {RatingKey}] ✅ PROCESSADO COM SUCESSO: {EpisodeId} | Marcadores novos: {Added}/{Total}",
+                    ratingKey, episodeId, addedMarkers, markers.Count);
+            }
+            else
+            {
+                _logger.LogInformation("[EP {RatingKey}] = INALTERADO (marcadores já existentes): {EpisodeId}",
+                    ratingKey, episodeId);
+            }
 
             return MarkerDetectionResult.Detected(
                 markerType,

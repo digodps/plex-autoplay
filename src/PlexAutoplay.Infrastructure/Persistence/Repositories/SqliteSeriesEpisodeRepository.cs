@@ -98,10 +98,12 @@ public class SqliteSeriesEpisodeRepository : ISeriesEpisodeRepository
                         marker, transaction);
                     inserted++;
                 }
-                catch (Microsoft.Data.Sqlite.SqliteException ex) when (ex.SqliteErrorCode == 19)
+                catch (Microsoft.Data.Sqlite.SqliteException ex)
+                    when (ex.SqliteErrorCode == 19 || ex.SqliteErrorCode == 1555)
                 {
-                    // UNIQUE constraint (PRIMARY KEY conflict) — marcador já existe
-                    // Ignora silenciosamente (same-idempotent behavior que AddAsyncWithRetry)
+                    // Constraint violation (19 = SQLITE_CONSTRAINT, 1555 = SQLITE_CONSTRAINT_PRIMARYKEY/UNIQUE)
+                    // — marcador já existe na PRIMARY KEY (RatingKey, Kind). Ignora silenciosamente
+                    // (comportamento idêntico ao AddAsyncWithRetry original).
                 }
             }
 
