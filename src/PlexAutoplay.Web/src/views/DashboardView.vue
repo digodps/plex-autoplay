@@ -53,6 +53,7 @@ const syncing = ref(false)
 const syncError = ref<string | null>(null)
 const syncJobId = ref<string | null>(null)
 let syncPollInterval: ReturnType<typeof setInterval> | null = null
+let syncCancelled = false
 
 async function loadDashboard() {
   loading.value = true
@@ -128,6 +129,11 @@ async function pollJob(jobId: string) {
 
   return new Promise<void>((resolve) => {
     syncPollInterval = setInterval(async () => {
+      if (syncCancelled) {
+        stopPolling()
+        resolve()
+        return
+      }
       try {
         const res = await fetch(url)
         if (!res.ok) {
@@ -169,6 +175,7 @@ async function pollJob(jobId: string) {
 }
 
 function stopPolling() {
+  syncCancelled = true
   if (syncPollInterval) {
     clearInterval(syncPollInterval)
     syncPollInterval = null
@@ -179,6 +186,7 @@ function stopPolling() {
  * Trigger sync (manual or auto).
  */
 async function startSync() {
+  syncCancelled = false
   syncing.value = true
   syncError.value = null
   try {
@@ -201,7 +209,7 @@ async function startSync() {
 }
 
 /**
- * Relative time from now: "há X minutos" or "agora".
+ * Relative time from now: "agora" or "há X minutos".
  */
 function relativeTime(iso: string | null): string {
   if (!iso) return ''
@@ -209,7 +217,7 @@ function relativeTime(iso: string | null): string {
   const then = new Date(iso).getTime()
   const diffMs = now - then
   const diffMin = Math.floor(diffMs / 60000)
-  if (diffMin < 1) return t('dashboard.syncing')
+  if (diffMin < 1) return t('dashboard.justNow')
   return `${diffMin} ${diffMin === 1 ? 'minuto' : 'minutos'}`
 }
 
@@ -399,7 +407,7 @@ async function scanLibraries() {
               <span class="text-text-muted">
                 {{ t('dashboard.lastSyncAt') }}:
                 <span class="text-text-secondary">
-                  {{ stats.lastSyncAt ? `${t('dashboard.lastSyncAt')}: há ${relativeTime(stats.lastSyncAt)}` : t('dashboard.neverSynced') }}
+                  {{ stats.lastSyncAt ? `há ${relativeTime(stats.lastSyncAt)}` : t('dashboard.neverSynced') }}
                 </span>
               </span>
             </div>

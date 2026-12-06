@@ -109,6 +109,7 @@
       "interrupted": "Interrompido"
     },
     "lastSyncAt": "Última sincronização",
+    "justNow": "agora",
     "neverSynced": "Nunca sincronizado",
     "syncNow": "Sincronizar agora",
     "syncing": "Sincronizando...",

@@ -54,14 +54,12 @@ public static class DashboardEndpoints
         app.MapPost("/api/dashboard/refresh", async (
             [FromServices] IScanJobRepository scanJobs,
             [FromServices] IServiceProvider serviceProvider,
+            [FromServices] ILogger logger,
             CancellationToken ct) =>
         {
-            // Remover jobs manuais anteriores para manter apenas o último na fila
-            await scanJobs.RemovePendingManualJobsAsync();
-
             var jobId = Guid.NewGuid().ToString("N");
 
-            // Criar job manual na fila
+            // Criar job manual na fila primeiro (garante que job existe antes de remover outros)
             var job = new ScanJob
             {
                 JobId = jobId,
@@ -72,7 +70,16 @@ public static class DashboardEndpoints
                 UpdatedAt = DateTime.UtcNow
             };
 
-            await scanJobs.AddAsync(job);
+            try
+            {
+                await scanJobs.AddAsync(job);
+                await scanJobs.RemovePendingManualJobsAsync();
+            }
+            catch
+            {
+                // Se AddAsync falhar, o endpoint não retornou 202 ainda — erro propaga
+                throw;
+            }
 
             // Executar sincronização em background (não bloqueia a resposta)
             _ = Task.Run(async () =>
@@ -100,9 +107,11 @@ public static class DashboardEndpoints
                             await scanJobs.UpdateAsync(existingJob);
                         }
                     }
-                    catch
+                    catch (Exception updateEx)
                     {
-                        // Fail-safe: se não conseguir atualizar, apenas ignora
+                        // Log interno: falha ao atualizar status não perde a exception original
+                        logger.LogWarning(updateEx,
+                            "Failed to update job {JobId} to failed status", jobId);
                     }
                 }
             }, ct);
