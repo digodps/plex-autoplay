@@ -322,7 +322,33 @@
         "traceId": "Trace ID",
         "copy": "Copy"
       }
-    }
+    },
+    "step": "Step",
+    "waiting": "Waiting...",
+    "itemsProcessed": "Items Processing / Processed",
+    "filterAll": "All",
+    "clearFilter": "Clear",
+    "ofItems": "of",
+    "noName": "(No name)",
+    "noMatch": "No items match the filter",
+    "processing": "Processing...",
+    "resume": "Resume",
+    "processed": "Processed",
+    "skipped": "Skipped",
+    "errors": "Errors",
+    "noActiveTrace": "No Active Trace",
+    "noActiveTraceDesc": "Click \"New Sync\" to track progress.",
+    "newSync": "New Sync",
+    "stop": "Stop",
+    "stopping": "Stopping...",
+    "confirmForceAll": "Force All mode is active: the sync will process ALL episodes without skipping any. This may take a long time on large libraries. Do you want to continue?",
+    "syncStarted": "Sync started with real-time trace",
+    "syncStartFailed": "Failed to start sync",
+    "syncStartError": "Error starting sync",
+    "syncStopped": "Processing stopped",
+    "noJobToCancel": "No running job to cancel",
+    "stopFailed": "Failed to request stop",
+    "eventType": "Event type"
   },
   "logs": {
     "level": {

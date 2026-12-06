@@ -326,7 +326,33 @@
         "traceId": "Trace ID",
         "copy": "Copiar"
       }
-    }
+    },
+    "step": "Etapa",
+    "waiting": "Aguardando...",
+    "itemsProcessed": "Itens Processando / Processados",
+    "filterAll": "Todos",
+    "clearFilter": "Limpar",
+    "ofItems": "de",
+    "noName": "(Item sem nome)",
+    "noMatch": "Nenhum item corresponde ao filtro",
+    "processing": "Processando...",
+    "resume": "Retomar",
+    "processed": "Processados",
+    "skipped": "Ignorados",
+    "errors": "Erros",
+    "noActiveTrace": "Nenhum Trace Ativo",
+    "noActiveTraceDesc": "Clique em \"Nova Sincronização\" para acompanhar o progresso.",
+    "newSync": "Nova Sincronização",
+    "stop": "Parar",
+    "stopping": "Parando...",
+    "confirmForceAll": "Modo \"Forçar Tudo\" ativo: a sincronização vai processar TODOS os episódios, sem pular nenhum. Isso pode levar bastante tempo em bibliotecas grandes. Deseja continuar?",
+    "syncStarted": "Sincronização iniciada com trace em tempo real",
+    "syncStartFailed": "Falha ao iniciar sincronização",
+    "syncStartError": "Erro ao iniciar sincronização",
+    "syncStopped": "Processamento parado",
+    "noJobToCancel": "Nenhum job em execução para cancelar",
+    "stopFailed": "Falha ao solicitar parada",
+    "eventType": "Tipo de evento"
   },
   "logs": {
     "level": {

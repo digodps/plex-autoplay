@@ -356,6 +356,44 @@
         "traceId": "Trace ID",
         "copy": "Copiar"
       }
+    },
+    "step": "Etapa",
+    "waiting": "Esperando...",
+    "itemsProcessed": "Elementos Procesando / Procesados",
+    "filterAll": "Todos",
+    "clearFilter": "Limpiar",
+    "ofItems": "de",
+    "noName": "(Sin nombre)",
+    "noMatch": "Ningún elemento coincide con el filtro",
+    "processing": "Procesando...",
+    "resume": "Retomar",
+    "processed": "Procesados",
+    "skipped": "Omitidos",
+    "errors": "Errores",
+    "noActiveTrace": "Sin Trace Activo",
+    "noActiveTraceDesc": "Haz clic en \"Nueva Sincronización\" para seguir el progreso.",
+    "newSync": "Nueva Sincronización",
+    "stop": "Detener",
+    "stopping": "Deteniendo...",
+    "confirmForceAll": "El modo \"Forzar Todo\" está activo: la sincronización procesará TODOS los episodios sin omitir ninguno. Esto puede tardar mucho en bibliotecas grandes. ¿Deseas continuar?",
+    "syncStarted": "Sincronización iniciada con trace en tiempo real",
+    "syncStartFailed": "Falló al iniciar sincronización",
+    "syncStartError": "Error al iniciar sincronización",
+    "syncStopped": "Procesamiento detenido",
+    "noJobToCancel": "No hay ningún job en ejecución para cancelar",
+    "stopFailed": "Falló al solicitar parada",
+    "eventType": "Tipo de evento"
+  },
+  "logs": {
+    "level": {
+      "debug": "Depuración",
+      "info": "Info",
+      "warn": "Advertencia",
+      "error": "Error",
+      "fatal": "Fatal"
     }
+  },
+  "pagination": {
+    "page": "Página {current} de {total}"
   }
 }
