@@ -43,9 +43,11 @@ public static class PlexResponseParser
     private static IReadOnlyList<PlexLibraryDto> ParseLibrariesJson(string json)
     {
         var root = JsonSerializer.Deserialize<PlexRoot>(json, Options);
-        // Envelope padrão do Plex aninha Directory em MediaContainer;
-        // alguns proxies/mock devolvem Directory na raiz.
-        var directory = root?.Directory ?? root?.MediaContainer?.Directory;
+        // Envelope padrão do Plex aninha LibrarySection em MediaContainer;
+        // alguns proxies/mock devolvem Directory na raiz ou em MediaContainer.
+        var directory = root?.Directory
+            ?? root?.MediaContainer?.LibrarySection
+            ?? root?.MediaContainer?.Directory;
         if (directory is null)
             return Array.Empty<PlexLibraryDto>();
 
@@ -324,6 +326,8 @@ public static class PlexResponseParser
 
     private sealed class PlexMediaContainer
     {
+        [System.Text.Json.Serialization.JsonPropertyName("LibrarySection")]
+        public List<PlexDirectoryItem>? LibrarySection { get; set; }
         public List<PlexDirectoryItem>? Directory { get; set; }
         public List<PlexMetadataItem>? Metadata { get; set; }
         public int TotalSize { get; set; }
