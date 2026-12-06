@@ -59,6 +59,62 @@ public class SqliteSeriesEpisodeRepository : ISeriesEpisodeRepository
             episode);
     }
 
+    public async Task<int> UpsertEpisodeWithMarkersAsync(SeriesEpisode episode, IEnumerable<Marker> markers)
+    {
+        // Usa uma ÚNICA conexão com transação explícita para evitar FOREIGN KEY failures
+        // causados por WAL snapshot visibility gaps entre UpsertAsync e AddAsync.
+        // Com conexões separadas, o marker insert pode não ver a linha do episode upsert.
+        using var conn = CreateConnection();
+        await conn.OpenAsync();
+        using var transaction = conn.BeginTransaction();
+
+        try
+        {
+            // 1. Upsert episódio
+            await conn.ExecuteAsync(
+                @"INSERT INTO SeriesEpisode (RatingKey, SeriesRatingKey, SeasonNumber, EpisodeNumber, Title, Summary, Thumb, DurationSeconds, Watched, WatchProgress, AddedAt, UpdatedAt)
+                  VALUES (@RatingKey, @SeriesRatingKey, @SeasonNumber, @EpisodeNumber, @Title, @Summary, @Thumb, @DurationSeconds, @Watched, @WatchProgress, @AddedAt, @UpdatedAt)
+                  ON CONFLICT(RatingKey) DO UPDATE SET
+                    SeriesRatingKey = excluded.SeriesRatingKey,
+                    SeasonNumber = excluded.SeasonNumber,
+                    EpisodeNumber = excluded.EpisodeNumber,
+                    Title = excluded.Title,
+                    Summary = excluded.Summary,
+                    Thumb = excluded.Thumb,
+                    DurationSeconds = excluded.DurationSeconds,
+                    Watched = excluded.Watched,
+                    WatchProgress = excluded.WatchProgress,
+                    UpdatedAt = datetime('now')",
+                episode, transaction);
+
+            // 2. Insere marcadores na MESMA transação (visíveis para FK check)
+            int inserted = 0;
+            foreach (var marker in markers)
+            {
+                try
+                {
+                    await conn.ExecuteAsync(
+                        "INSERT INTO Markers (RatingKey, Kind, StartMs, EndMs, Origin) VALUES (@RatingKey, @Kind, @StartMs, @EndMs, @Origin)",
+                        marker, transaction);
+                    inserted++;
+                }
+                catch (Microsoft.Data.Sqlite.SqliteException ex) when (ex.SqliteErrorCode == 19)
+                {
+                    // UNIQUE constraint (PRIMARY KEY conflict) — marcador já existe
+                    // Ignora silenciosamente (same-idempotent behavior que AddAsyncWithRetry)
+                }
+            }
+
+            transaction.Commit();
+            return inserted;
+        }
+        catch
+        {
+            transaction.Rollback();
+            throw;
+        }
+    }
+
     public async Task UpdateWatchProgressAsync(string ratingKey, bool watched, int watchProgress)
     {
         using var conn = CreateConnection();

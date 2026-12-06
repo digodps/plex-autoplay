@@ -42,17 +42,6 @@ public sealed class MarkerDetectionService : IMarkerDetectionService
 
         try
         {
-            // Upsert episode metadata first
-            await _episodeRepository.UpsertAsync(new SeriesEpisode
-            {
-                RatingKey = ratingKey,
-                SeriesRatingKey = seed.SeriesRatingKey,
-                SeasonNumber = seed.SeasonNumber,
-                EpisodeNumber = seed.EpisodeNumber,
-                Title = seed.Title,
-                UpdatedAt = DateTime.UtcNow
-            });
-
             // Fast path: skip detection if we already know this episode has markers
             var skipFast = knownMarkers?.Contains(ratingKey) == true;
             if (skipFast)
@@ -83,22 +72,38 @@ public sealed class MarkerDetectionService : IMarkerDetectionService
 
             if (markers.Count == 0)
             {
+                // Upsert episode metadata (no markers to insert)
+                await _episodeRepository.UpsertAsync(new SeriesEpisode
+                {
+                    RatingKey = ratingKey,
+                    SeriesRatingKey = seed.SeriesRatingKey,
+                    SeasonNumber = seed.SeasonNumber,
+                    EpisodeNumber = seed.EpisodeNumber,
+                    Title = seed.Title,
+                    UpdatedAt = DateTime.UtcNow
+                });
                 return MarkerDetectionResult.Detected("none", null, null, null, null, localPath);
             }
 
-            var addedMarkers = 0;
-            var detectedTypes = new List<string>();
-
-            foreach (var marker in markers)
-            {
-                if (!await _markerRepository.ExistsAsync(ratingKey, marker.Kind))
+            // Upsert episode + insert markers atomically (single connection, single transaction).
+            // This avoids FOREIGN KEY constraint failures caused by WAL snapshot visibility gaps
+            // when UpsertAsync and AddAsync are called from different connections.
+            var addedMarkers = await _episodeRepository.UpsertEpisodeWithMarkersAsync(
+                new SeriesEpisode
                 {
-                    await _markerRepository.AddAsync(marker with { RatingKey = ratingKey, Origin = origin ?? marker.Origin });
-                    addedMarkers++;
-                    detectedTypes.Add(marker.Kind);
-                    _logger.LogInformation("[EP {RatingKey}] ✓ MARCADOR {Kind} ADICIONADO: {EpisodeId} | Início: {StartMs/1000.0:F2}s, Fim: {EndMs/1000.0:F2}s",
-                        ratingKey, marker.Kind.ToUpper(), episodeId, marker.StartMs, marker.EndMs);
-                }
+                    RatingKey = ratingKey,
+                    SeriesRatingKey = seed.SeriesRatingKey,
+                    SeasonNumber = seed.SeasonNumber,
+                    EpisodeNumber = seed.EpisodeNumber,
+                    Title = seed.Title,
+                    UpdatedAt = DateTime.UtcNow
+                },
+                markers.Select(m => m with { RatingKey = ratingKey, Origin = origin ?? m.Origin }));
+
+            var detectedTypes = new List<string>();
+            if (addedMarkers > 0)
+            {
+                detectedTypes.AddRange(markers.Where(m => true).Select(m => m.Kind).Distinct());
             }
 
             var markerType = detectedTypes.Count switch
@@ -123,16 +128,8 @@ public sealed class MarkerDetectionService : IMarkerDetectionService
                 }
             }
 
-            if (addedMarkers > 0)
-            {
-                _logger.LogInformation("[EP {RatingKey}] ✅ PROCESSADO COM SUCESSO: {EpisodeId} | Marcadores novos: {Added}/{Total}",
-                    ratingKey, episodeId, addedMarkers, markers.Count);
-            }
-            else
-            {
-                _logger.LogInformation("[EP {RatingKey}] = INALTERADO (marcadores já existentes): {EpisodeId}",
-                    ratingKey, episodeId);
-            }
+            _logger.LogInformation("[EP {RatingKey}] ✅ PROCESSADO COM SUCESSO: {EpisodeId} | Marcadores novos: {Added}/{Total}",
+                ratingKey, episodeId, addedMarkers, markers.Count);
 
             return MarkerDetectionResult.Detected(
                 markerType,
