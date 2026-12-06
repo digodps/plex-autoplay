@@ -77,7 +77,7 @@
 
 ## Phase 7: Refactor Sync Use Cases with Bulk Insert
 
-- [ ] T16 — Refactor `CatalogSyncUseCase` to use bulk insert
+- [x] T16 — Refactor `CatalogSyncUseCase` to use bulk insert
   - Collect libraries/series/movies in `List<T>` during iteration
   - Delete orphan collections in `List<string>` during iteration
   - Call `IBulkInsertService` methods at end of each collection processing phase

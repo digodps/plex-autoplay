@@ -32,7 +32,6 @@
   <ItemGroup>
     <Compile Remove="RedisSyncEventStoreTests.cs" />
     <Compile Remove="SqliteBulkInsertServiceTests.cs" />
-    <Compile Remove="SyncTriggerGatewayTests.cs" />
   </ItemGroup>
 
 </Project>

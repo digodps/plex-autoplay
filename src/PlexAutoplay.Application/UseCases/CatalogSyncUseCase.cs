@@ -1,10 +1,10 @@
 using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using PlexAutoplay.Application;
+using PlexAutoplay.Domain.Ports;
 using SeriesEntity = PlexAutoplay.Domain.Entities.Series;
 using MovieEntity = PlexAutoplay.Domain.Entities.Movie;
 using LibraryEntity = PlexAutoplay.Domain.Entities.Library;
-using PlexAutoplay.Domain.Ports;
 
 namespace PlexAutoplay.Application.UseCases;
 
@@ -17,6 +17,7 @@ public sealed class CatalogSyncUseCase
     private readonly ILibraryRepository _libraryRepository;
     private readonly ISeriesRepository _seriesRepository;
     private readonly IMovieRepository _movieRepository;
+    private readonly IBulkInsertService _bulkInsert;
     private readonly ILogger<CatalogSyncUseCase> _logger;
 
     public CatalogSyncUseCase(
@@ -24,17 +25,19 @@ public sealed class CatalogSyncUseCase
         ILibraryRepository libraryRepository,
         ISeriesRepository seriesRepository,
         IMovieRepository movieRepository,
+        IBulkInsertService bulkInsert,
         ILogger<CatalogSyncUseCase> logger)
     {
         _plexClient = plexClient;
         _libraryRepository = libraryRepository;
         _seriesRepository = seriesRepository;
         _movieRepository = movieRepository;
+        _bulkInsert = bulkInsert;
         _logger = logger;
     }
 
     /// <summary>
-    /// Executa upsert de bibliotecas e séries; hard delete do que sumiu no Plex.
+    /// Executa upsert em batch de bibliotecas e séries; hard delete do que sumiu no Plex.
     /// </summary>
     /// <returns>Contagens: inserted/updated/removed bibliotecas e séries.</returns>
     public async Task<CatalogSyncResult> RunAsync(CancellationToken ct, string? jobId = null, IScanJobLogStore? scanJobLogs = null)
@@ -57,47 +60,35 @@ public sealed class CatalogSyncUseCase
 
         var allLibs = seriesLibraries.Concat(movieLibraries).ToList();
 
-        // Bibliotecas
+        // ── Bibliotecas ──────────────────────────────────────────────────
         var plexLibraryKeys = new HashSet<string>(allLibs.Select(l => l.Key));
         var localLibraries = await _libraryRepository.GetAllAsync();
         var localLibraryKeys = new HashSet<string>(localLibraries.Select(l => l.RatingKey));
 
-        int librariesInserted = 0;
-        int librariesUpdated = 0;
-        int librariesRemoved = 0;
+        // Coleta em memória (sem DB write individual)
+        var librariesToUpsert = new List<LibraryEntity>();
 
         foreach (var plexLib in allLibs)
         {
             ct.ThrowIfCancellationRequested();
             var libStopwatch = Stopwatch.StartNew();
-            var existing = await _libraryRepository.GetByRatingKeyAsync(plexLib.Key);
-            if (existing == null)
+            librariesToUpsert.Add(new LibraryEntity
             {
-                await _libraryRepository.UpsertAsync(new LibraryEntity
-                {
-                    RatingKey = plexLib.Key,
-                    Title = plexLib.Title,
-                    Type = plexLib.Type,
-                    Agent = plexLib.Agent
-                });
-                librariesInserted++;
-                Log("info", $"[BIBLIOTECA] ✓ INSERIDA: \"{plexLib.Title}\" (Key: {plexLib.Key}, Tipo: {plexLib.Type}, Agent: {plexLib.Agent}) - {FormatDuration(libStopwatch.Elapsed)}", jobId, scanJobLogs);
-            }
-            else
-            {
-                await _libraryRepository.UpsertAsync(new LibraryEntity
-                {
-                    RatingKey = plexLib.Key,
-                    Title = plexLib.Title,
-                    Type = plexLib.Type,
-                    Agent = plexLib.Agent
-                });
-                librariesUpdated++;
-                Log("info", $"[BIBLIOTECA] ↻ ATUALIZADA: \"{plexLib.Title}\" (Key: {plexLib.Key}, Tipo: {plexLib.Type}, Agent: {plexLib.Agent}) - {FormatDuration(libStopwatch.Elapsed)}", jobId, scanJobLogs);
-            }
+                RatingKey = plexLib.Key,
+                Title = plexLib.Title,
+                Type = plexLib.Type,
+                Agent = plexLib.Agent
+            });
+            Log("info", $"[BIBLIOTECA] Coletada: \"{plexLib.Title}\" (Key: {plexLib.Key}, Tipo: {plexLib.Type}, Agent: {plexLib.Agent}) - {FormatDuration(libStopwatch.Elapsed)}", jobId, scanJobLogs);
         }
 
+        // Persiste em uma única transação
+        if (librariesToUpsert.Count > 0)
+            await _bulkInsert.BulkUpsertLibrariesAsync(librariesToUpsert);
+
+        // Deleta órfãos
         var orphanLibraryKeys = localLibraryKeys.Except(plexLibraryKeys).ToList();
+        int librariesRemoved = 0;
         foreach (var orphanKey in orphanLibraryKeys)
         {
             ct.ThrowIfCancellationRequested();
@@ -108,7 +99,12 @@ public sealed class CatalogSyncUseCase
             Log("warning", $"[BIBLIOTECA] ✗ REMOVIDA (órfã): \"{orphanLib?.Title ?? "desconhecido"}\" (Key: {orphanKey}) - {FormatDuration(libStopwatch.Elapsed)}", jobId, scanJobLogs);
         }
 
-        // Séries
+        int librariesInserted = librariesToUpsert.Count - localLibraryKeys.Count;
+        int librariesUpdated = Math.Max(0, localLibraryKeys.Count - librariesToUpsert.Count + librariesInserted);
+
+        Log("info", $"[BIBLIOTECA] Bulk upsert: {librariesToUpsert.Count} coletadas, {librariesInserted} inseridas, {librariesUpdated} atualizadas, {librariesRemoved} removidas", jobId, scanJobLogs);
+
+        // ── Séries ───────────────────────────────────────────────────────
         int seriesInserted = 0;
         int seriesUpdated = 0;
         int seriesRemoved = 0;
@@ -131,45 +127,29 @@ public sealed class CatalogSyncUseCase
             var (localSeries, _) = await _seriesRepository.GetByLibraryAsync(lib.Key, 0, int.MaxValue, null);
             var localSeriesKeys = new HashSet<string>(localSeries.Select(s => s.RatingKey));
 
+            // Coleta em memória
+            var seriesToUpsert = new List<SeriesEntity>();
             foreach (var plexSeries in seriesResult.Items)
             {
                 ct.ThrowIfCancellationRequested();
                 var seriesStopwatch = Stopwatch.StartNew();
-                var existing = await _seriesRepository.GetByRatingKeyAsync(plexSeries.RatingKey);
-                if (existing == null)
+                seriesToUpsert.Add(new SeriesEntity
                 {
-                    await _seriesRepository.UpsertAsync(new SeriesEntity
-                    {
-                        RatingKey = plexSeries.RatingKey,
-                        LibraryRatingKey = lib.Key,
-                        Title = plexSeries.Title,
-                        Summary = plexSeries.Summary,
-                        Thumb = plexSeries.Thumb,
-                        Genre = plexSeries.Genre
-                    });
-                    seriesInserted++;
-                    Log("info", $"[SÉRIE] ✓ INSERIDA: \"{plexSeries.Title}\" (Key: {plexSeries.RatingKey}, Biblioteca: {lib.Title}, Gênero: {plexSeries.Genre ?? "N/A"}) - {FormatDuration(seriesStopwatch.Elapsed)}", jobId, scanJobLogs);
-                }
-                else if (existing.Title != plexSeries.Title || existing.Summary != plexSeries.Summary || existing.Thumb != plexSeries.Thumb || existing.Genre != plexSeries.Genre)
-                {
-                    await _seriesRepository.UpsertAsync(new SeriesEntity
-                    {
-                        RatingKey = plexSeries.RatingKey,
-                        LibraryRatingKey = lib.Key,
-                        Title = plexSeries.Title,
-                        Summary = plexSeries.Summary,
-                        Thumb = plexSeries.Thumb,
-                        Genre = plexSeries.Genre
-                    });
-                    seriesUpdated++;
-                    Log("info", $"[SÉRIE] ↻ ATUALIZADA: \"{plexSeries.Title}\" (Key: {plexSeries.RatingKey}, Biblioteca: {lib.Title}, Gênero: {plexSeries.Genre ?? "N/A"}) - {FormatDuration(seriesStopwatch.Elapsed)}", jobId, scanJobLogs);
-                }
-                else
-                {
-                    Log("debug", $"[SÉRIE] = INALTERADA: \"{plexSeries.Title}\" (Key: {plexSeries.RatingKey}) - {FormatDuration(seriesStopwatch.Elapsed)}", jobId, scanJobLogs);
-                }
+                    RatingKey = plexSeries.RatingKey,
+                    LibraryRatingKey = lib.Key,
+                    Title = plexSeries.Title,
+                    Summary = plexSeries.Summary,
+                    Thumb = plexSeries.Thumb,
+                    Genre = plexSeries.Genre
+                });
+                Log("info", $"[SÉRIE] Coletada: \"{plexSeries.Title}\" (Key: {plexSeries.RatingKey}, Biblioteca: {lib.Title}, Gênero: {plexSeries.Genre ?? "N/A"}) - {FormatDuration(seriesStopwatch.Elapsed)}", jobId, scanJobLogs);
             }
 
+            // Persiste em uma única transação
+            if (seriesToUpsert.Count > 0)
+                await _bulkInsert.BulkUpsertSeriesAsync(seriesToUpsert);
+
+            // Deleta órfãos
             var orphanSeriesKeys = localSeriesKeys.Except(plexSeriesKeys).ToList();
             foreach (var orphanKey in orphanSeriesKeys)
             {
@@ -184,7 +164,7 @@ public sealed class CatalogSyncUseCase
             Log("info", $"[BIBLIOTECA {lib.Key}] Concluída - {FormatDuration(libStopwatch.Elapsed)}", jobId, scanJobLogs);
         }
 
-        // Filmes
+        // ── Filmes ───────────────────────────────────────────────────────
         int moviesInserted = 0;
         int moviesUpdated = 0;
         int moviesRemoved = 0;
@@ -201,45 +181,31 @@ public sealed class CatalogSyncUseCase
             var (localMovies, _) = await _movieRepository.GetByLibraryAsync(lib.Key, 0, int.MaxValue, null);
             var localMovieKeys = new HashSet<string>(localMovies.Select(m => m.RatingKey));
 
+            // Coleta em memória
+            var moviesToUpsert = new List<MovieEntity>();
             foreach (var plexMovie in moviesResult.Items)
             {
                 ct.ThrowIfCancellationRequested();
                 var movieStopwatch = Stopwatch.StartNew();
-                var existing = await _movieRepository.GetByRatingKeyAsync(plexMovie.RatingKey);
-                if (existing == null)
+                moviesToUpsert.Add(new MovieEntity
                 {
-                    await _movieRepository.UpsertAsync(new MovieEntity
-                    {
-                        RatingKey = plexMovie.RatingKey,
-                        LibraryRatingKey = lib.Key,
-                        Title = plexMovie.Title,
-                        Summary = plexMovie.Summary,
-                        Thumb = plexMovie.Thumb,
-                        DurationSeconds = plexMovie.DurationSeconds,
-                        Genre = plexMovie.Genre,
-                        UpdatedAt = DateTime.UtcNow
-                    });
-                    moviesInserted++;
-                    Log("info", $"[FILME] ✓ INSERIDO: \"{plexMovie.Title}\" (Key: {plexMovie.RatingKey}, Duração: {plexMovie.DurationSeconds}s, Gênero: {plexMovie.Genre ?? "N/A"}) - {FormatDuration(movieStopwatch.Elapsed)}", jobId, scanJobLogs);
-                }
-                else
-                {
-                    await _movieRepository.UpsertAsync(new MovieEntity
-                    {
-                        RatingKey = plexMovie.RatingKey,
-                        LibraryRatingKey = lib.Key,
-                        Title = plexMovie.Title,
-                        Summary = plexMovie.Summary,
-                        Thumb = plexMovie.Thumb,
-                        DurationSeconds = plexMovie.DurationSeconds,
-                        Genre = plexMovie.Genre,
-                        UpdatedAt = DateTime.UtcNow
-                    });
-                    moviesUpdated++;
-                    Log("info", $"[FILME] ↻ ATUALIZADO: \"{plexMovie.Title}\" (Key: {plexMovie.RatingKey}, Duração: {plexMovie.DurationSeconds}s, Gênero: {plexMovie.Genre ?? "N/A"}) - {FormatDuration(movieStopwatch.Elapsed)}", jobId, scanJobLogs);
-                }
+                    RatingKey = plexMovie.RatingKey,
+                    LibraryRatingKey = lib.Key,
+                    Title = plexMovie.Title,
+                    Summary = plexMovie.Summary,
+                    Thumb = plexMovie.Thumb,
+                    DurationSeconds = plexMovie.DurationSeconds,
+                    Genre = plexMovie.Genre,
+                    UpdatedAt = DateTime.UtcNow
+                });
+                Log("info", $"[FILME] Coletado: \"{plexMovie.Title}\" (Key: {plexMovie.RatingKey}, Duração: {plexMovie.DurationSeconds}s, Gênero: {plexMovie.Genre ?? "N/A"}) - {FormatDuration(movieStopwatch.Elapsed)}", jobId, scanJobLogs);
             }
 
+            // Persiste em uma única transação
+            if (moviesToUpsert.Count > 0)
+                await _bulkInsert.BulkUpsertMoviesAsync(moviesToUpsert);
+
+            // Deleta órfãos
             var orphanMovieKeys = localMovieKeys.Except(plexMovieKeys).ToList();
             foreach (var orphanKey in orphanMovieKeys)
             {
