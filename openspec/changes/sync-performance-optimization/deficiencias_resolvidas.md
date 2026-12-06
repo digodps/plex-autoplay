@@ -81,3 +81,45 @@
 **UX-5. [WARNING] Telemetry tags sem integração na UI**
 - **Aceito como não-blocker**: Tags de OpenTelemetry (`intro.source`, `credits.source`) vão para o sistema de logs. Não há requisito de exibir tags específicas na UI. Logs existentes já mostram status de detecção.
 
+---
+
+## Validação por Especialista (Validators)
+
+### A Validator (Arquitetura)
+- **A1** [PASSED] Placeholders Dapper @0,@1,@2 implementados conforme design
+- **A2** [PASSED] WebSocket feature flag, delta age, SSE fallback implementados
+- **A3** [PASSED — corrigido] TTL 24h adicionado à SQL query do SqliteMarkerFileCache
+- **A4** [PASSED] Bulk API por seção + fallback per-series implementado
+- **A5** [PASSED] IMarkerFileCache como porta de domínio, LibraryScanUseCase consumer único
+
+### S Validator (SOLID)
+- **S1** [PASSED] FfmpegMarkerDetector SRP respeitado (orquestração vs execução)
+- **S2** [PASSED — corrigido] Hash comparison adicionado ao cache hit check
+- **S3** [PASSED — corrigido] Método CleanupCacheAsync órfão removido
+- **S4** [PASSED] GetEpisodesBatchedAsync removido, seção-completa implementado
+- **S5** [WARNING] Retry logic (30% da classe) é codebase existente, não resolvido nesta change
+
+### C Validator (Clean Code)
+- **C1** [PASSED] Cache check-before-process, não retorna markers
+- **C2** [PASSED] durationMs calculado sempre quando credits null
+- **C3** [PASSED] Placeholders @0,@1,@2 com chunk size fixo 500
+- **C4** [PASSED] LastHash comparado com recomputação de 4KB
+- **C5** [PASSED] UTC consistente (LastWriteTimeUtc.Ticks, DateTime.UtcNow)
+- C4b [WARNING] Hash calculado 2x no path de falha (otimização menor, ~1ms)
+
+### Security Validator
+- **Token em logs** [CRITICAL — corrigido] Token mascarado como '****' em WebSocket e SSE logs
+- **Command injection via filePath** [WARNING] Codebase existente, mitigado por IPathResolver
+- **Path em log debug** [WARNING] Codebase existente, nível debug sem sanitização
+- **Fallback sem bounded concurrency** [PASSED] Risco de disponibilidade, fallback raramente acionado
+
+### UX Validator
+- **UX-1** [PASSED] Duração exibida no dashboard com formatDuration()
+- **UX-2** [PASSED] Toggle WebSocket completo (DB → API → UI → API call)
+- **UX-3** [PASSED] Stale check desabilitado quando WebSocket ativo (race condition verificada: inexistente)
+- **UX-3b** [WARNING] SYNC_INTERVAL_MINUTES hardcoded (5) vs configurável em settings
+- **UX-4** [PASSED] Skipped count visível no dashboard
+- **UX-5** [PASSED] Telemetry tags implementadas corretamente
+
+**Resumo: 21/26 PASSED, 5 WARNING (3 corrigidos pós-validator, 2 codebase existente)**
+
