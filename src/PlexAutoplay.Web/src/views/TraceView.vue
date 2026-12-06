@@ -6,6 +6,9 @@ import { api } from '@/composables/useApi'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/Icon.vue'
 import Card from '@/components/Card.vue'
+import { useTraceOrdering, type EventType } from '@/composables/useTraceOrdering'
+import { useTraceFilters } from '@/composables/useTraceFilters'
+import { useConsoleScroll } from '@/composables/useConsoleScroll'
 
 const authStore = useAuthStore()
 const toast = useToast()
@@ -17,6 +20,30 @@ const traceEntries = ref<any[]>([])
 const loading = ref(false)
 const stopping = ref(false)
 let eventSource: EventSource | null = null
+
+// Composables
+const { statusPriority, orderEntries } = useTraceOrdering()
+const { eventType, setEventType, clearEventType, hasActiveFilters: hasEventTypeFilter } = useTraceFilters()
+const { autoFollowing, scrollTarget, scrollToBottom, handleScroll, resumeAutoFollow } = useConsoleScroll(true)
+const scrollContainerRef = ref<HTMLElement | null>(null)
+
+function toEventType(value: string): '' | EventType {
+  if (value === 'processing' || value === 'detected' || value === 'skipped' || value === 'error') return value as EventType
+  return '' as ''
+}
+
+// Sorted and filtered entries (filter first, then sort)
+const sortedAndFilteredEntries = computed(() => {
+  let entries = traceEntries.value
+  
+  // Filter by eventType if set
+  if (hasEventTypeFilter.value) {
+    entries = entries.filter(entry => entry.status === eventType.value)
+  }
+  
+  // Sort by status priority
+  return orderEntries(entries, 'status')
+})
 
 // Status badges
 function getStatusBadgeClass(status: string): string {
@@ -89,6 +116,11 @@ async function fetchTraceEntries(id: string) {
       const data = await res.json()
       console.log(`[Trace] Entries para job ${id}:`, data.length, 'entradas', data.slice(0, 3))
       traceEntries.value = data
+      
+      // Auto-scroll to bottom when following
+      if (autoFollowing.value) {
+        scrollToBottom()
+      }
     }
   } catch (err) {
     console.error('[Trace] Falha ao buscar entries:', err)
@@ -281,10 +313,36 @@ onUnmounted(() => {
           <Icon name="List" :size="16" />
           Itens Processando / Processados
         </h3>
+
+        <!-- Event Type Filter -->
+        <div class="flex items-center gap-2 mb-2">
+          <select
+            class="input input-bordered input-sm"
+            :value="eventType"
+            @change="setEventType(toEventType(($event.target as HTMLSelectElement).value))"
+          >
+            <option value="">Todos</option>
+            <option value="processing">processing</option>
+            <option value="detected">detected</option>
+            <option value="skipped">skipped</option>
+            <option value="error">error</option>
+          </select>
+          <button v-if="eventType" class="btn btn-ghost btn-xs" @click="clearEventType">
+            ✕ Limpar
+          </button>
+          <span class="text-xs text-text-muted ml-auto">
+            {{ sortedAndFilteredEntries.length }} de {{ traceEntries.length }} itens
+          </span>
+        </div>
         
-        <div class="space-y-2 max-h-[28rem] overflow-y-auto">
+        <div
+          ref="scrollContainerRef"
+          class="space-y-2 max-h-[28rem] overflow-y-auto"
+          :scroll-target="scrollContainerRef"
+          @scroll="handleScroll"
+        >
           <div
-            v-for="(entry, idx) in traceEntries"
+            v-for="(entry, idx) in sortedAndFilteredEntries"
             :key="entry.episodeKey || entry.title || idx + '-' + entry.timestamp"
             class="bg-bg-secondary rounded-lg border border-border p-3 transition-all duration-300"
             :class="idx === 0 ? 'border-accent/50 shadow-sm shadow-accent/5' : ''"
@@ -331,10 +389,16 @@ onUnmounted(() => {
             </div>
           </div>
           
+          <div v-if="sortedAndFilteredEntries.length === 0 && traceEntries.length > 0" class="text-center py-6 text-text-muted text-sm">
+            <p>Nenhum item corresponde ao filtro</p>
+          </div>
           <div v-if="traceEntries.length === 0 && (trace.status === 'running' || trace.status === 'queued')" class="text-center py-6 text-text-muted text-sm">
             <p>Processando...</p>
           </div>
         </div>
+        <button v-if="!autoFollowing" class="btn btn-ghost btn-xs mt-2" @click="resumeAutoFollow">
+          ▶ Retomar
+        </button>
       </div>
 
       <!-- Counters Summary -->

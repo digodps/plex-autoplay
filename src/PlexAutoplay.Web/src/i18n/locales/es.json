@@ -281,6 +281,18 @@
     "filter": {
       "level": "Nivel",
       "allLevels": "Todos",
+      "eventType": "Tipo de evento",
+      "allEventTypes": "Todos",
+      "processing": "processing",
+      "detected": "detectado",
+      "skipped": "omitido",
+      "error": "error",
+      "eventTypeProcessing": "Procesando",
+      "eventTypeDetected": "Detectado",
+      "eventTypeSkipped": "Omitido",
+      "eventTypeError": "Error",
+      "status": "Estado",
+      "allStatus": "Todos",
       "traceId": "Trace ID",
       "traceIdPlaceholder": "Filtrar por Trace ID",
       "text": "Buscar mensaje",
@@ -302,6 +314,10 @@
       "traceId": "Trace ID",
       "spanId": "Span ID",
       "message": "Mensaje"
+    },
+    "autoScroll": {
+      "paused": "Auto-scroll pausado",
+      "resume": "Reanudar"
     },
     "console": {
       "autoFollow": "Auto-scroll",

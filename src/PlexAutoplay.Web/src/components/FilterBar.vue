@@ -102,6 +102,24 @@ function handleChange() {
         </label>
       </div>
 
+      <!-- Event Type filter -->
+      <div class="flex-1 min-w-[150px]">
+        <label class="label">
+          <span class="label-text">{{ t('telemetry.filter.eventType') }}</span>
+          <select
+            class="input input-bordered input-sm w-full"
+            :value="filters.eventType"
+            @change="props.setFilter?.('eventType', ($event.target as HTMLSelectElement).value); handleChange()"
+          >
+            <option value="">{{ t('telemetry.filter.allEventTypes') }}</option>
+            <option value="processing">{{ t('telemetry.filter.processing') }}</option>
+            <option value="detected">{{ t('telemetry.filter.detected') }}</option>
+            <option value="skipped">{{ t('telemetry.filter.skipped') }}</option>
+            <option value="error">{{ t('telemetry.filter.error') }}</option>
+          </select>
+        </label>
+      </div>
+
       <!-- Reset filters button -->
       <div class="flex gap-2">
         <button

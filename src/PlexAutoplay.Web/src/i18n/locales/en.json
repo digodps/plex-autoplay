@@ -247,6 +247,18 @@
     "filter": {
       "level": "Level",
       "allLevels": "All",
+      "eventType": "Event type",
+      "allEventTypes": "All",
+      "processing": "processing",
+      "detected": "detected",
+      "skipped": "skipped",
+      "error": "error",
+      "eventTypeProcessing": "Processing",
+      "eventTypeDetected": "Detected",
+      "eventTypeSkipped": "Skipped",
+      "eventTypeError": "Error",
+      "status": "Status",
+      "allStatus": "All",
       "traceId": "Trace ID",
       "traceIdPlaceholder": "Filter by Trace ID",
       "text": "Search message",
@@ -269,6 +281,10 @@
       "spanId": "Span ID",
       "message": "Message"
     },
+    "autoScroll": {
+      "paused": "Auto-scroll paused",
+      "resume": "Resume"
+    },
     "console": {
       "autoFollow": "Auto-scroll",
       "resume": "Resume"
@@ -285,5 +301,8 @@
       "error": "Error",
       "fatal": "Fatal"
     }
+  },
+  "pagination": {
+    "page": "Page {current} of {total}"
   }
 }

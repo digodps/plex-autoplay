@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<title>Relatório OpenSpec — trace-ordering-autoscroll-status-filter</title>
+<style>
+body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;margin:24px;line-height:1.5;color:#1f2937}
+h1{font-size:22px;margin-bottom:4px} h2{font-size:18px;margin-top:28px;border-bottom:1px solid #e5e7eb;padding-bottom:6px}
+h3{font-size:16px;margin-top:20px}
+.badge{font-size:11px;padding:2px 7px;border-radius:99px;color:#fff;font-weight:600}
+.badge.pass{background:#16a34a}.badge.fail{background:#dc2626}.badge.unk{background:#64748b}
+.summary{display:flex;gap:16px;margin:16px 0;border:1px solid #e5e7eb;border-radius:8px;padding:12px;background:#f9fafb}
+.summary div{flex:1}
+.summary .big{font-size:20px;font-weight:700;color:#111827}
+.tree{font-size:13px;line-height:1.6}
+.details>summary,details>summary{font-weight:600;cursor:pointer;list-style:none}
+details>summary::marker{content:"▸"}
+.file{margin-left:14px;padding:2px 0;border-left:2px solid #e5e7eb}
+.stat{color:#6b7280;font-size:11.5px}
+.tag{font-size:10px;padding:1px 5px;border-radius:3px;color:#fff;margin-left:6px}
+.emptydir{color:#9ca3af;font-style:italic;margin-left:14px}
+code{background:#f3f4f6;padding:1px 4px;border-radius:4px;font-size:0.9em}
+pre{background:#1f2937;color:#e5e7eb;padding:10px;border-radius:6px;overflow:auto}
+a{color:#2563eb;text-decoration:none} a:hover{text-decoration:underline}
+.meta{color:#6b7280;font-size:12.5px;margin-top:8px}
+</style></head>
+<body>
+<h1>Relatório OpenSpec — trace-ordering-autoscroll-status-filter</h1>
+<div class="meta">Worktree: /Users/diegodepauladasilva/Documents/plex-autoplay-trace-ordering-autoscroll-status-filter &nbsp;|&nbsp; Base do diff: 2715c98999f00280bfdc77d169b2777e2d2f34f8 &nbsp;|&nbsp; Relatório: <b>/Users/diegodepauladasilva/Documents/plex-autoplay-trace-ordering-autoscroll-status-filter/openspec/changes/trace-ordering-autoscroll-status-filter/report.html</b></div>
+
+<div class="summary">
+ <div><span class="big">20</span> arquivos alterados</div>
+ <div><span class="big" style="color:#16a34a">+1024</span> linhas adicionadas</div>
+ <div><span class="big" style="color:#dc2626">-149</span> linhas removidas</div>
+ <div><span class="big">1</span> rodada(s) de QA</div>
+ <div><span class="big">0</span> evidência(s)</div>
+</div>
+
+<h2>🌳 Árvore de alterações (adicionado / modificado / removido)</h2>
+<div class="tree"><details class="dir"><summary>openspec/ <span class="stat">+590 -0</span></summary>
+<details class="dir"><summary>changes/ <span class="stat">+590 -0</span></summary>
+<details class="dir"><summary>trace-ordering-autoscroll-status-filter/ <span class="stat">+590 -0</span></summary>
+<div class="file" style="color:#16a34a">✅ <b>.openspec.yaml</b> <span class="stat">+2 -0</span> <span class="tag">A</span></div>
+<div class="file" style="color:#16a34a">✅ <b>deficiencias_resolvidas.md</b> <span class="stat">+82 -0</span> <span class="tag">A</span></div>
+<div class="file" style="color:#16a34a">✅ <b>design.md</b> <span class="stat">+248 -0</span> <span class="tag">A</span></div>
+<div class="file" style="color:#16a34a">✅ <b>proposal.md</b> <span class="stat">+36 -0</span> <span class="tag">A</span></div>
+<div class="file" style="color:#16a34a">✅ <b>qa-report-1.md</b> <span class="stat">+52 -0</span> <span class="tag">A</span></div>
+<div class="file" style="color:#16a34a">✅ <b>tasks.md</b> <span class="stat">+97 -0</span> <span class="tag">A</span></div>
+<details class="dir"><summary>specs/ <span class="stat">+73 -0</span></summary>
+<div class="file" style="color:#16a34a">✅ <b>trace-monitoring.md</b> <span class="stat">+73 -0</span> <span class="tag">A</span></div>
+</details>
+</details>
+</details>
+</details>
+<details class="dir"><summary>src/ <span class="stat">+434 -149</span></summary>
+<details class="dir"><summary>PlexAutoplay.Web/ <span class="stat">+434 -149</span></summary>
+<details class="dir"><summary>src/ <span class="stat">+434 -149</span></summary>
+<details class="dir"><summary>components/ <span class="stat">+200 -136</span></summary>
+<div class="file" style="color:#d97706">🛠️ <b>ConsolePanel.vue</b> <span class="stat">+2 -1</span> <span class="tag">M</span></div>
+<div class="file" style="color:#d97706">🛠️ <b>FilterBar.vue</b> <span class="stat">+18 -0</span> <span class="tag">M</span></div>
+<div class="file" style="color:#d97706">🛠️ <b>TablePanel.vue</b> <span class="stat">+128 -113</span> <span class="tag">M</span></div>
+<div class="file" style="color:#d97706">🛠️ <b>TimelinePanel.vue</b> <span class="stat">+52 -22</span> <span class="tag">M</span></div>
+</details>
+<details class="dir"><summary>composables/ <span class="stat">+95 -8</span></summary>
+<div class="file" style="color:#d97706">🛠️ <b>useConsoleScroll.ts</b> <span class="stat">+16 -6</span> <span class="tag">M</span></div>
+<div class="file" style="color:#d97706">🛠️ <b>useTelemetryFilters.ts</b> <span class="stat">+18 -2</span> <span class="tag">M</span></div>
+<div class="file" style="color:#16a34a">✅ <b>useTraceFilters.ts</b> <span class="stat">+20 -0</span> <span class="tag">A</span></div>
+<div class="file" style="color:#16a34a">✅ <b>useTraceOrdering.ts</b> <span class="stat">+41 -0</span> <span class="tag">A</span></div>
+</details>
+<details class="dir"><summary>i18n/ <span class="stat">+54 -0</span></summary>
+<details class="dir"><summary>locales/ <span class="stat">+54 -0</span></summary>
+<div class="file" style="color:#d97706">🛠️ <b>en.json</b> <span class="stat">+19 -0</span> <span class="tag">M</span></div>
+<div class="file" style="color:#d97706">🛠️ <b>es.json</b> <span class="stat">+16 -0</span> <span class="tag">M</span></div>
+<div class="file" style="color:#d97706">🛠️ <b>pt-BR.json</b> <span class="stat">+19 -0</span> <span class="tag">M</span></div>
+</details>
+</details>
+<details class="dir"><summary>views/ <span class="stat">+85 -5</span></summary>
+<div class="file" style="color:#d97706">🛠️ <b>TelemetryView.vue</b> <span class="stat">+19 -3</span> <span class="tag">M</span></div>
+<div class="file" style="color:#d97706">🛠️ <b>TraceView.vue</b> <span class="stat">+66 -2</span> <span class="tag">M</span></div>
+</details>
+</details>
+</details>
+</details></div>
+<p class="meta">Totais: A=9 M=11 D=0 R=0 &nbsp;•&nbsp; +1024 / -149</p>
+
+<h2>🧪 Relatórios QA e rodadas de correção</h2>
+<details><summary>📋 qa-report-1.md — <span class="badge unk">?</span></summary><p>STATUS: PASS</p>
+<p>1. <strong>openspec/changes/trace-ordering-autoscroll-status-filter/specs/trace-monitoring.md</strong>: Spec found (at delta-specs path, not root specs/). 4 requirements (TRC-01 through TRC-04) fully addressed by implementation.</p>
+<p>2. <strong>useTraceOrdering.ts (line 1)</strong>: ✅ Exports <code>EventType</code> type (<code>&#x27;processing&#x27; | &#x27;detected&#x27; | &#x27;skipped&#x27; | &#x27;error&#x27;</code>).<br>3. <strong>useTraceOrdering.ts (line 3)</strong>: ✅ Exports <code>STATUS_PRIORITY: Record&lt;string, number&gt;</code> with explicit map (error:0, processing:1, running:1, detected:2, skipped:3).<br>4. <strong>useTraceOrdering.ts (line 11)</strong>: ✅ Exports <code>orderEntries</code> for reuso por TablePanel.<br>5. <strong>useTraceOrdering.ts (line 12-18)</strong>: ✅ <code>statusPriority</code> com console.warn para status não mapeados.<br>6. <strong>useTraceFilters.ts (line 1-20)</strong>: ✅ Existe com SRP separation — apenas gerencia eventType, separado do <code>useTelemetryFilters</code>.<br>7. <strong>useTelemetryFilters.ts (line 2)</strong>: ✅ Importa <code>EventType</code> de <code>useTraceOrdering</code>.<br>8. <strong>useTelemetryFilters.ts (line 10)</strong>: ✅ <code>eventType: EventType | &#x27;&#x27;</code> na interface <code>TelemetryFilters</code>.<br>9. <strong>useTelemetryFilters.ts (line 47-53)</strong>: ✅ Debounce de 300ms para eventType.<br>10. <strong>useTelemetryFilters.ts (line 33-35)</strong>: ✅ <code>hasActiveFilters</code> inclui <code>eventType</code>.<br>11. <strong>useConsoleScroll.ts (line 3-9)</strong>: ✅ Exporta <code>UseConsoleScrollReturn</code> interface.<br>12. <strong>useConsoleScroll.ts (line 11)</strong>: ✅ <code>scrollThreshold</code> param (default 50).<br>13. <strong>useConsoleScroll.ts (line 24-28)</strong>: ✅ Debounce de 100ms em <code>handleScroll()</code>.<br>14. <strong>TimelinePanel.vue (line 38-47)</strong>: ✅ Auto-scroll com <code>watch(() =&gt; props.logs.length)</code> + <code>requestAnimationFrame</code>.<br>15. <strong>TimelinePanel.vue (line 59-62)</strong>: ✅ Badge &quot;Auto-scroll pausado&quot; quando <code>autoFollowing</code> é false (usa <code>$t(&#x27;telemetry.autoScroll.paused&#x27;)</code>).<br>16. <strong>TimelinePanel.vue (line 73)</strong>: ✅ Trace ID connector (dashed line) mantido.<br>17. <strong>TraceView.vue (line 25)</strong>: ✅ Importa e usa <code>useTraceOrdering</code> para ordenar <code>traceEntries</code> por status.<br>18. <strong>TraceView.vue (line 26)</strong>: ✅ Importa e usa <code>useTraceFilters</code> para gerenciar <code>eventTypeFilter</code> (SRP).<br>19. <strong>TraceView.vue (line 27)</strong>: ✅ Integra <code>useConsoleScroll(true)</code> para auto-scroll.<br>20. <strong>TraceView.vue (line 36-46)</strong>: ✅ Aplica filtro de eventType + ordenação por status (filtro primeiro, depois ordenação).<br>21. <strong>TraceView.vue (line 333-335)</strong>: ✅ Contador de itens visíveis atualiza (<code>sortedAndFilteredEntries.length</code>).<br>22. <strong>TraceView.vue (line 399-401)</strong>: ✅ Botão &quot;Retomar&quot; quando auto-follow pausado.<br>23. <strong>FilterBar.vue (line 105-121)</strong>: ✅ Dropdown de eventType com opções: Todos, processing, detected, skipped, error.<br>24. <strong>FilterBar.vue (line 25)</strong>: ✅ Emite <code>changed</code> ao alterar filtro.<br>25. <strong>TelemetryView.vue (line 22)</strong>: ✅ Importa <code>useTelemetryFilters</code> e usa para gerenciar eventType.<br>26. <strong>TelemetryView.vue (line 52-61)</strong>: ✅ Aplica filtro de <code>eventType</code> localmente nos <code>logs</code> (via <code>filteredLogs</code>).<br>27. <strong>TelemetryView.vue (line 173-179)</strong>: ✅ Passa props de auto-scroll ao TimelinePanel: <code>autoFollowing</code>, <code>scrollTarget</code>, <code>@scroll</code>, <code>@resume-auto-follow</code>.<br>28. <strong>TelemetryView.vue (line 152-158)</strong>: ✅ Passa <code>filters</code>, <code>hasActiveFilters</code>, <code>setFilter</code> ao FilterBar.<br>29. <strong>TablePanel.vue (line 5)</strong>: ✅ Importa <code>STATUS_PRIORITY</code> de <code>useTraceOrdering</code>.<br>30. <strong>TablePanel.vue (line 22)</strong>: ✅ Sort cycle: <code>&#x27;none&#x27; → &#x27;status&#x27; → &#x27;timestamp&#x27; → &#x27;level&#x27;</code> (click cycle em toggleSort).<br>31. <strong>TablePanel.vue (line 36-49)</strong>: ✅ <code>STATUS_PRIORITY</code> usado para ordenação por status.<br>32. <strong>TablePanel.vue (line 80-87)</strong>: ✅ Coluna Status com ícones: ❌/⏳/✅/⏭.<br>33. <strong>TablePanel.vue (line 127)</strong>: ✅ Coluna &quot;Status&quot; visível no cabeçalho da tabela.<br>34. <strong>TablePanel.vue (line 105-107)</strong>: ✅ Paginação reset ao alterar logs (<code>watch</code> com deep: true).<br>35. <strong>pt-BR.json (line 254-263)</strong>: ✅ Chaves <code>telemetry.filter.eventType</code>, <code>allEventTypes</code>, <code>processing</code>, <code>detected</code>, <code>skipped</code>, <code>error</code>.<br>36. <strong>pt-BR.json (line 288-291)</strong>: ✅ Chaves <code>telemetry.autoScroll.paused</code>, <code>telemetry.autoScroll.resume</code>.<br>37. <strong>en.json (line 250-259)</strong>: ✅ Mesmas chaves em inglês.<br>38. <strong>es.json (line 284-293)</strong>: ✅ Mesmas chaves em espanhol.<br>39. <strong>npm run build</strong>: ✅ PASSED — <code>vue-tsc &amp;&amp; vite build</code> completou com 0 type errors e 0 build errors (1831 modules, 415ms).<br>40. <strong>TelemetryView.vue (line 77-82)</strong>: ✅ SSE reconnect com watch em <code>isConnected</code> respeita eventType filter.</p>
+<h3>Issues Found (non-blocking warnings)</h3>
+<p>1. <strong>TraceView.vue:341</strong> — <code>:scroll-target=&quot;scrollContainerRef&quot;</code> prop in DOM template binding is unused (the div itself is the scroll target set by composable). This is a benign Vue warning: <code>Ignored non-prop binding</code>. Does not affect build or runtime behavior. The scroll container uses <code>ref=&quot;scrollContainerRef&quot;</code> directly.<br>2. <strong>useConsoleScroll.ts:1</strong> — Imports <code>onMounted</code> and <code>onUnmounted</code> but does not use them. No functional impact, only dead code.</p>
+<h3>Summary</h3>
+<p>All 10 tasks (41 subtasks) from tasks.md marked [x] are verified as implemented in the codebase. Build passes with zero TypeScript errors. i18n keys present in all 3 locale files. Architecture follows design spec with proper SRP separation (useTraceFilters for eventType, useTraceOrdering for ordering, useConsoleScroll for scroll). The two warnings above are non-blocking and do not affect functionality.<br></p></details>
+
+
+
+<p class="meta">Próximos passos: revisar árvore e QA acima, então executar <code>/opsx-archive</code> para arquivar a change ou manter a worktree <code>feature/spec-trace-ordering-autoscroll-status-filter</code> para merge.</p>
+</body></html>
