@@ -9,13 +9,18 @@ using PlexAutoplay.Domain.Ports;
 public class InMemorySyncEventStore : ISyncEventStore, IEventStoreHealthCheck
 {
     // DropNewer: preserves newer events (retries) over older originals
-    private readonly Channel<SyncEvent> _channel = Channel.CreateBounded<SyncEvent>(
-        new BoundedChannelOptions(1000)
-        {
-            FullMode = BoundedChannelFullMode.DropNewest,
-            SingleWriter = false,
-            SingleReader = false
-        });
+    private readonly Channel<SyncEvent> _channel;
+
+    public InMemorySyncEventStore(Channel<SyncEvent>? channel = null)
+    {
+        _channel = channel ?? Channel.CreateBounded<SyncEvent>(
+            new BoundedChannelOptions(1000)
+            {
+                FullMode = BoundedChannelFullMode.DropNewest,
+                SingleWriter = false,
+                SingleReader = false
+            });
+    }
 
     public async Task PushAsync(SyncEvent @event, CancellationToken ct = default)
         => await _channel.Writer.WriteAsync(@event, ct);

@@ -13,26 +13,27 @@
 ## Phase 2: In-Memory Fallback
 
 - [x] T04 — Implement `InMemorySyncEventStore` in `src/PlexAutoplay.Infrastructure/Cache/InMemorySyncEventStore.cs`
-- [ ] T05 — Create unit tests for `InMemorySyncEventStore` in `tests/PlexAutoplay.Tests/InMemorySyncEventStoreTests.cs`
+- [x] T05 — Create unit tests for `InMemorySyncEventStore` in `tests/PlexAutoplay.Tests/InMemorySyncEventStoreTests.cs`
 
 ## Phase 3: Redis Implementation
 
-- [ ] T06 — Add `StackExchange.Redis` package reference to `PlexAutoplay.Infrastructure.csproj`
-- [ ] T07 — Implement `RedisSyncEventStore` in `src/PlexAutoplay.Infrastructure/Cache/RedisSyncEventStore.cs`
+- [x] T06 — Add `StackExchange.Redis` package reference to `PlexAutoplay.Infrastructure.csproj`
+- [x] T07 — Implement `RedisSyncEventStore` in `src/PlexAutoplay.Infrastructure/Cache/RedisSyncEventStore.cs`
   - Implements `ISyncEventStore` and `IEventStoreHealthCheck`
   - Enforces `REDIS_QUEUE_MAX_SIZE` on push (evicts oldest if at capacity)
+  - Includes `ValidateEventFields()` for security sanitization
 - [ ] T07b — Implement `DynamicFallbackEventStore` in `src/PlexAutoplay.Infrastructure/Cache/DynamicFallbackEventStore.cs`
   - FIX (Clean Code #4): Wraps Redis + InMemory, checks health on every pop
   - Auto-switches to in-memory if Redis fails at runtime
-- [ ] T08 — Create unit tests for `RedisSyncEventStore` in `tests/PlexAutoplay.Tests/RedisSyncEventStoreTests.cs`
+- [x] T08 — Create unit tests for `RedisSyncEventStore` in `tests/PlexAutoplay.Tests/RedisSyncEventStoreTests.cs`
 - [ ] T08b — Create unit tests for `DynamicFallbackEventStore` in `tests/PlexAutoplay.Tests/DynamicFallbackEventStoreTests.cs`
 
 ## Phase 4: Sync Trigger Gateway
 
-- [ ] T09 — Implement `SyncTriggerGateway` in `src/PlexAutoplay.Application/UseCases/SyncTriggerGateway.cs`
+- [x] T09 — Implement `SyncTriggerGateway` in `src/PlexAutoplay.Application/UseCases/SyncTriggerGateway.cs`
   - FIX: Returns `EnqueueResult` (not fire-and-forget)
   - FIX: Catches push exceptions and returns failure result
-- [ ] T10 — Implement `EnqueueResult` record in `src/PlexAutoplay.Application/UseCases/SyncTriggerGateway.cs`
+- [x] T10 — Implement `EnqueueResult` record in `src/PlexAutoplay.Application/UseCases/EnqueueResult.cs`
 - [ ] T10b — Create unit tests for `SyncTriggerGateway` in `tests/PlexAutoplay.Tests/SyncTriggerGatewayTests.cs`
   - Test success path, failure path, exception handling
 
