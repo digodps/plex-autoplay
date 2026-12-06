@@ -57,6 +57,15 @@ public interface IScanJobRepository
     /// Usa CurrentEpisodeKey ou CurrentLibraryKey para identificação.
     /// </summary>
     Task<bool> HasPendingJobAsync(string triggerType, string identifier);
+
+    /// <summary>
+    /// Remove jobs pendentes (queued) da mesma série (CurrentSeriesKey).
+    /// Usado para dedup de jobs DeltaEpisode da mesma série.
+    /// </summary>
+    /// <param name="seriesKey">RatingKey da série</param>
+    /// <param name="excludeJobId">Job ID para excluir da remoção (o job atual)</param>
+    /// <returns>Número de jobs removidos</returns>
+    Task<int> RemovePendingJobsBySeriesAsync(string seriesKey, string? excludeJobId = null);
 }
 
 /// <summary>Porta para persistência e recuperação de linhas de log de varredura.</summary>

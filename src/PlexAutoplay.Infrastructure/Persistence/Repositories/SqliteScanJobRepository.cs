@@ -337,6 +337,20 @@ public sealed class SqliteScanJobRepository : IScanJobRepository
         return await conn.ExecuteAsync(sql, new { TriggerType = triggerType });
     }
 
+    public async Task<int> RemovePendingJobsBySeriesAsync(string seriesKey, string? excludeJobId = null)
+    {
+        const string sql = """
+            DELETE FROM ScanJob
+            WHERE CurrentSeriesKey = @SeriesKey
+              AND Status = 'queued'
+              AND (@ExcludeJobId IS NULL OR JobId != @ExcludeJobId)
+            """;
+
+        await using var conn = CreateConnection();
+        await conn.OpenAsync();
+        return await conn.ExecuteAsync(sql, new { SeriesKey = seriesKey, ExcludeJobId = excludeJobId });
+    }
+
     public async Task<bool> HasPendingJobAsync(string triggerType, string identifier)
     {
         // Match by trigger + CurrentEpisodeKey or CurrentLibraryKey

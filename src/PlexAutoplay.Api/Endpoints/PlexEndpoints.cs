@@ -62,7 +62,8 @@ public static class PlexEndpoints
             {
                 "Library" when !string.IsNullOrEmpty(request.LibraryKey) => FileSystemAwareSyncUseCase.SyncMode.Library,
                 "Series" when !string.IsNullOrEmpty(request.SeriesKey) => FileSystemAwareSyncUseCase.SyncMode.Series,
-                "Episode" when !string.IsNullOrEmpty(request.EpisodeRatingKey) => FileSystemAwareSyncUseCase.SyncMode.Episode,
+                "Episode" when !string.IsNullOrEmpty(request.EpisodeRatingKey) => FileSystemAwareSyncUseCase.SyncMode.DeltaEpisode,
+                "DeltaEpisode" when !string.IsNullOrEmpty(request.EpisodeRatingKey) => FileSystemAwareSyncUseCase.SyncMode.DeltaEpisode,
                 _ => FileSystemAwareSyncUseCase.SyncMode.All
             };
 

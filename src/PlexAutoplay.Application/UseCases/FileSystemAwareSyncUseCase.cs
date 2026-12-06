@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging;
 using PlexAutoplay.Application;
 using PlexAutoplay.Domain.Entities;
 using PlexAutoplay.Domain.Ports;
+using PlexAutoplay.Domain.ValueObjects;
 using System.Collections.Concurrent;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -60,7 +61,11 @@ public sealed class FileSystemAwareSyncUseCase
         All,
         Library,
         Series,
-        Episode
+        /// <summary>Processa apenas um episódio específico (delta sync).</summary>
+        DeltaEpisode,
+        /// <summary>@deprecated Use DeltaEpisode. Mantido para compatibilidade.</summary>
+        [Obsolete("Use DeltaEpisode. Será removido na v2.0.")]
+        Episode = DeltaEpisode
     }
 
     public record SyncRequest(SyncMode Mode, string? LibraryKey = null, string? SeriesKey = null, string? EpisodeRatingKey = null);
@@ -86,6 +91,13 @@ public sealed class FileSystemAwareSyncUseCase
     {
         var overallStopwatch = System.Diagnostics.Stopwatch.StartNew();
         _logger.LogInformation("[FSA] Iniciando filesystem-aware sync (mode={Mode})", request.Mode);
+
+        // Guard clause: DeltaEpisode requer EpisodeRatingKey
+        if (request.Mode == SyncMode.DeltaEpisode && string.IsNullOrEmpty(request.EpisodeRatingKey))
+        {
+            _logger.LogError("[FSA] DeltaEpisode mode requer EpisodeRatingKey");
+            return new ScanSummary(0, 0, 0, 0, 1, 0, TimeSpan.Zero);
+        }
 
         // Trace: início
         if (!string.IsNullOrEmpty(jobId))
@@ -262,6 +274,12 @@ public sealed class FileSystemAwareSyncUseCase
                 if (plexEp == null)
                 {
                     _logger.LogWarning("[FSA] Episódio não encontrado no Plex: {EpId} (S{Season}E{Episode})", epId, diskEp.SeasonNumber, diskEp.EpisodeNumber);
+                    continue;
+                }
+
+                // Filtro DeltaEpisode: só processa o episódio alvo
+                if (!ShouldProcessEpisode(request, plexEp.RatingKey))
+                {
                     continue;
                 }
 
@@ -741,6 +759,22 @@ public sealed class FileSystemAwareSyncUseCase
 
         normalized = Regex.Replace(normalized, @"[^a-z0-9]+", " ").Trim();
         return normalized;
+    }
+
+    /// <summary>
+    /// Determina se um episódio deve ser processado baseado no modo de sync e EpisodeRatingKey.
+    /// Para DeltaEpisode: só processa se o Plex RatingKey bater com o EpisodeRatingKey do request.
+    /// Para outros modos: sempre processa.
+    /// </summary>
+    private bool ShouldProcessEpisode(SyncRequest request, string plexEpisodeRatingKey)
+    {
+        if (request.Mode != SyncMode.DeltaEpisode || string.IsNullOrEmpty(request.EpisodeRatingKey))
+            return true; // Outros modos: processa todos
+
+        // Comparar apenas o ID numérico (ignora prefixos como "/library/metadata/")
+        var targetKey = request.EpisodeRatingKey.Split('/').Last();
+        var currentKey = plexEpisodeRatingKey.Split('/').Last();
+        return string.Equals(targetKey, currentKey, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>
