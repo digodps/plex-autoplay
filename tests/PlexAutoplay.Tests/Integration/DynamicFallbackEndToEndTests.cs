@@ -175,7 +175,7 @@ public class DynamicFallbackEndToEndTests
             .Returns(Task.FromResult(TimeSpan.Zero));
 
         // Simulate: pop returns null (empty queue)
-        dbMock.Setup(d => d.ListLeftPopAsync(It.IsAny<string>(), It.IsAny<long>(), It.IsAny<CommandFlags>()))
+        dbMock.Setup(d => d.ListLeftPopAsync(It.IsAny<RedisKey>(), It.IsAny<long>(), It.IsAny<CommandFlags>()))
             .ReturnsAsync((StackExchange.Redis.RedisValue[]?)null);
         dbMock.Setup(d => d.ListLengthAsync("sync:events", default)).ReturnsAsync(0L);
 

@@ -130,8 +130,8 @@
 ## Phase 11: Tests & Validation
 
 - [x] T29 — Integration tests: Redis + DbSyncWorker end-to-end in `tests/PlexAutoplay.Tests/Integration/`
-- [ ] T29b — Integration tests: fallback to in-memory when Redis unavailable
-- [ ] T29c — Integration tests: concurrent triggers → single worker processing
-- [ ] T30 — Integration tests: bulk insert atomicity (rollback on partial failure)
-- [ ] T31 — Integration tests: bulk insert performance (1000+ entities in 1 transaction)
+- [x] T29b — Integration tests: fallback to in-memory when Redis unavailable
+- [x] T29c — Integration tests: concurrent triggers → single worker processing
+- [x] T30 — Integration tests: bulk insert atomicity (rollback on partial failure)
+- [x] T31 — Integration tests: bulk insert performance (1000+ entities in 1 transaction)
 - [ ] T32 — Run full test suite and verify all tests pass
