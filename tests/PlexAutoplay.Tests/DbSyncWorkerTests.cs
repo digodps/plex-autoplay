@@ -2,8 +2,6 @@ namespace PlexAutoplay.Tests;
 
 using Microsoft.Extensions.Logging;
 using Moq;
-using PlexAutoplay.Application;
-using PlexAutoplay.Application.UseCases;
 using PlexAutoplay.Domain.Events;
 using PlexAutoplay.Domain.Ports;
 using PlexAutoplay.Infrastructure.Sync;
@@ -31,7 +29,6 @@ public class DbSyncWorkerTests
             RetryCount: 0,
             JobId: null);
 
-        // First PopAsync returns an event so the worker enters ProcessAsync
         eventStoreMock.SetupSequence(x => x.PopAsync(It.IsAny<TimeSpan>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((SyncEvent?)eventToReturn)
             .ReturnsAsync((SyncEvent?)null);
@@ -40,8 +37,6 @@ public class DbSyncWorkerTests
 
         // Act
         var task = worker.StartAsync(cts.Token);
-
-        // Small delay to let the worker begin
         await Task.Delay(100, cts.Token);
 
         // Assert: PopAsync was called (polling loop started)
@@ -64,8 +59,6 @@ public class DbSyncWorkerTests
         var loggerMock = new Mock<ILogger<DbSyncWorker>>();
 
         var cts = new CancellationTokenSource();
-
-        // PopAsync returns null quickly so loop iterates and sees cancellation
         eventStoreMock.Setup(x => x.PopAsync(It.IsAny<TimeSpan>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((SyncEvent?)null);
 
@@ -73,33 +66,21 @@ public class DbSyncWorkerTests
 
         // Act
         var started = worker.StartAsync(cts.Token);
-
-        // Give worker time to start polling
         await Task.Delay(100, cts.Token);
-
-        // Act: Cancel the token — worker should stop
         cts.Cancel();
 
-        // Assert: The worker task completes (or is cancelled)
         try
         {
             await started;
         }
-        catch (OperationCanceledException)
-        {
-            // Expected when the ExecuteAsync loop sees IsCancellationRequested
-        }
+        catch (OperationCanceledException) { }
 
         // Verify: Worker logged start and stop messages
         loggerMock.Verify(x =>
             x.Log(
                 LogLevel.Information,
                 It.IsAny<EventId>(),
-                It.Is<It.IsAnyType>((o, t) =>
-                {
-                    var s = o.ToString();
-                    return s != null && s.Contains("iniciado");
-                }),
+                It.Is<It.IsAnyType>((o, t) => o.ToString()!.Contains("iniciado")),
                 It.IsAny<Exception>(),
                 It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
             Times.Once());
@@ -108,11 +89,7 @@ public class DbSyncWorkerTests
             x.Log(
                 LogLevel.Information,
                 It.IsAny<EventId>(),
-                It.Is<It.IsAnyType>((o, t) =>
-                {
-                    var s = o.ToString();
-                    return s != null && s.Contains("encerrado");
-                }),
+                It.Is<It.IsAnyType>((o, t) => o.ToString()!.Contains("encerrado")),
                 It.IsAny<Exception>(),
                 It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
             Times.Once());
@@ -135,7 +112,6 @@ public class DbSyncWorkerTests
                 callCount++;
                 if (callCount == 1)
                     throw new InvalidOperationException("Simulated DB error");
-                // After the error, return null to exit loop cleanly
                 return Task.FromResult<SyncEvent?>(null);
             });
 
@@ -155,11 +131,7 @@ public class DbSyncWorkerTests
             x.Log(
                 LogLevel.Error,
                 It.IsAny<EventId>(),
-                It.Is<It.IsAnyType>((o, t) =>
-                {
-                    var s = o.ToString();
-                    return s != null && s.Contains("Erro no loop principal do DbSyncWorker");
-                }),
+                It.Is<It.IsAnyType>((o, t) => o.ToString()!.Contains("Erro no loop principal do DbSyncWorker")),
                 It.Is<Exception>(ex => ex is InvalidOperationException),
                 It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
             Times.Once());

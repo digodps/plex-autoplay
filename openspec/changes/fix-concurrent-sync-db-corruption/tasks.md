@@ -122,10 +122,10 @@
 
 ## Phase 10: Docker & Infrastructure
 
-- [ ] T26 — Add Redis service to `docker-compose.ghcr.yml`
-- [ ] T27 — Add `REDIS_CONNECTION_STRING` environment variable to Dockerfile
-- [ ] T28 — Add Redis health check and dependency to Docker Compose
-- [ ] T28b — Add migration version for `SyncedAt` columns on Markers, Movie, SeriesEpisode tables
+- [x] T26 — Add Redis service to `docker-compose.ghcr.yml`
+- [x] T27 — Add `REDIS_CONNECTION_STRING` environment variable to Dockerfile
+- [x] T28 — Add Redis health check and dependency to Docker Compose
+- [x] T28b — Add migration version for `SyncedAt` columns on Markers, Movie, SeriesEpisode tables
 
 ## Phase 11: Tests & Validation
 

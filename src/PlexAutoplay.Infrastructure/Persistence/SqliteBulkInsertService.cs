@@ -30,6 +30,7 @@ public class SqliteBulkInsertService : IBulkInsertService
     {
         await using var conn = new SqliteConnection(_connectionString);
         await conn.OpenAsync();
+        await conn.ExecuteAsync("PRAGMA foreign_keys = ON");
 
         using var tx = conn.BeginTransaction();
         try
@@ -61,6 +62,7 @@ public class SqliteBulkInsertService : IBulkInsertService
     {
         await using var conn = new SqliteConnection(_connectionString);
         await conn.OpenAsync();
+        await conn.ExecuteAsync("PRAGMA foreign_keys = ON");
 
         using var tx = conn.BeginTransaction();
         try
@@ -94,6 +96,7 @@ public class SqliteBulkInsertService : IBulkInsertService
     {
         await using var conn = new SqliteConnection(_connectionString);
         await conn.OpenAsync();
+        await conn.ExecuteAsync("PRAGMA foreign_keys = ON");
 
         using var tx = conn.BeginTransaction();
         try
@@ -129,6 +132,7 @@ public class SqliteBulkInsertService : IBulkInsertService
     {
         await using var conn = new SqliteConnection(_connectionString);
         await conn.OpenAsync();
+        await conn.ExecuteAsync("PRAGMA foreign_keys = ON");
 
         using var tx = conn.BeginTransaction();
         try
@@ -158,6 +162,7 @@ public class SqliteBulkInsertService : IBulkInsertService
 
         await using var conn = new SqliteConnection(_connectionString);
         await conn.OpenAsync();
+        await conn.ExecuteAsync("PRAGMA foreign_keys = ON");
 
         using var tx = conn.BeginTransaction();
         try
@@ -207,6 +212,7 @@ public class SqliteBulkInsertService : IBulkInsertService
 
         await using var conn = new SqliteConnection(_connectionString);
         await conn.OpenAsync();
+        await conn.ExecuteAsync("PRAGMA foreign_keys = ON");
 
         using var tx = conn.BeginTransaction();
         try
@@ -231,6 +237,7 @@ public class SqliteBulkInsertService : IBulkInsertService
     {
         await using var conn = new SqliteConnection(_connectionString);
         await conn.OpenAsync();
+        await conn.ExecuteAsync("PRAGMA foreign_keys = ON");
 
         using var tx = conn.BeginTransaction();
         try

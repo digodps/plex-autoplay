@@ -265,11 +265,7 @@ public class SyncEventProcessorTests
             x => x.Log(
                 LogLevel.Error,
                 It.IsAny<EventId>(),
-                It.Is<It.IsAnyType>((o, t) =>
-                {
-                    var s = o.ToString();
-                    return s != null && s.Contains("Erro ao processar evento");
-                }),
+                It.Is<It.IsAnyType>((o, t) => o.ToString()!.Contains("Erro ao processar evento")),
                 It.IsAny<Exception>(),
                 It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
             Times.Once());
@@ -311,11 +307,7 @@ public class SyncEventProcessorTests
             x => x.Log(
                 LogLevel.Error,
                 It.IsAny<EventId>(),
-                It.Is<It.IsAnyType>((o, t) =>
-                {
-                    var s = o.ToString();
-                    return s != null && s.Contains("falhou após 3 tentativas");
-                }),
+                It.Is<It.IsAnyType>((o, t) => o.ToString()!.Contains("falhou após 3 tentativas")),
                 It.IsAny<Exception>(),
                 It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
             Times.Once());

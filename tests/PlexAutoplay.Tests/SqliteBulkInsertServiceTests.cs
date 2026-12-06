@@ -488,7 +488,9 @@ public class SqliteBulkInsertServiceTests : IDisposable
     [Fact]
     public async Task BulkUpsertLibrariesAsync_ViolatesConstraint_RollsBackEntireBatch()
     {
-        // Arrange: injeta um trigger BEFORE INSERT que falha quando Type contém "BAD"
+        // Arrange: inicializa o schema antes de qualquer outra conexão
+        var service = CreateService();
+
         using var admin = CreateAdminConnection();
 
         admin.Execute("""
@@ -499,8 +501,6 @@ public class SqliteBulkInsertServiceTests : IDisposable
                 SELECT RAISE(ABORT, 'Invalid type');
             END;
             """);
-
-        var service = CreateService();
 
         var libraries = new List<Library>
         {
@@ -538,7 +538,7 @@ public class SqliteBulkInsertServiceTests : IDisposable
 
         admin.Execute("""
             CREATE TRIGGER ser_check_bad_title
-            BEFORE INSERT INTO Series
+            BEFORE INSERT ON Series
             WHEN NEW.Title LIKE '%BAD%'
             BEGIN
                 SELECT RAISE(ABORT, 'Invalid title');
