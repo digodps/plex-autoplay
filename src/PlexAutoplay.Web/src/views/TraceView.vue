@@ -10,7 +10,7 @@ import { useTraceOrdering, type EventType } from '@/composables/useTraceOrdering
 import { useTraceFilters } from '@/composables/useTraceFilters'
 import { useConsoleScroll } from '@/composables/useConsoleScroll'
 import { getStatusBadgeClass } from '@/composables/useStatusBadge'
-import { parseMarkerDetails } from '@/composables/useTraceItemDetail'
+import { parseMarkerDetails, type TraceEntry } from '@/composables/useTraceItemDetail'
 import TraceItemPopup from '@/components/TraceItemPopup.vue'
 
 const authStore = useAuthStore()
@@ -31,7 +31,7 @@ const { autoFollowing, scrollTarget, scrollToBottom, handleScroll, resumeAutoFol
 const scrollContainerRef = ref<HTMLElement | null>(null)
 
 // Popup state
-const selectedTraceItem = ref<any>(null)
+const selectedTraceItem = ref<TraceEntry | null>(null)
 const showTraceItemPopup = ref(false)
 
 function toEventType(value: string): '' | EventType {
