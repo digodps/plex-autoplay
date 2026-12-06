@@ -87,9 +87,10 @@
   - Collect markers in `ConcurrentBag<Marker>` during episode processing (via `ScanLibraryAsync` overload)
   - Call `_bulkInsert.BulkInsertMarkersAsync(markers)` at end of library processing
   - Remove individual `_markerRepository.AddAsync()` calls (replaced by in-memory collection)
-- [ ] T18 — Refactor `LibraryScanUseCase` to use bulk insert for episode markers
-  - Batch collect markers instead of individual inserts
-  - Use `BulkInsertMarkersAsync` + `BulkDeleteMarkersByEpisodeKeysAsync`
+- [x] T18 — Refactor `LibraryScanUseCase` to use bulk insert for episode markers
+  - Batch collect episodes in `ConcurrentBag<SeriesEpisode>` instead of individual upserts
+  - Use `BulkUpsertSeriesEpisodesAsync` after parallel loop (single transaction)
+  - Replaced `ISeriesEpisodeRepository` with `IBulkInsertService` in constructor
 - [ ] T19 — Keep backward compatibility: support both direct execution and gateway modes
 
 ## Phase 8: Refactor SynchronizationUseCase

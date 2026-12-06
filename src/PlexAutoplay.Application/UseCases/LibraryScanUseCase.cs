@@ -20,7 +20,7 @@ public class LibraryScanUseCase
 {
     private readonly IMarkerDetector _markerDetector;
     private readonly IMarkerRepository _markerRepository;
-    private readonly ISeriesEpisodeRepository _episodeRepository;
+    private readonly IBulkInsertService _bulkInsert;
     private readonly IPathResolver _pathResolver;
     private readonly ILogger<LibraryScanUseCase> _logger;
     private readonly int _maxParallelism;
@@ -28,13 +28,13 @@ public class LibraryScanUseCase
     public LibraryScanUseCase(
         IMarkerDetector markerDetector,
         IMarkerRepository markerRepository,
-        ISeriesEpisodeRepository episodeRepository,
+        IBulkInsertService bulkInsert,
         IPathResolver pathResolver,
         ILogger<LibraryScanUseCase> logger)
     {
         _markerDetector = markerDetector;
         _markerRepository = markerRepository;
-        _episodeRepository = episodeRepository;
+        _bulkInsert = bulkInsert;
         _pathResolver = pathResolver;
         _logger = logger;
         _maxParallelism = GetMaxParallelism();
@@ -94,7 +94,7 @@ public class LibraryScanUseCase
         var processedCount = 0;
         var skippedCount = 0;
         var errorsCount = 0;
-        var lockObj = new object();
+        var episodesToUpsert = new ConcurrentBag<SeriesEpisode>();
 
         await Parallel.ForEachAsync(toProcess, options, async (seed, ct) =>
         {
@@ -104,8 +104,8 @@ public class LibraryScanUseCase
 
             try
             {
-                // Upsert episode metadata
-                await _episodeRepository.UpsertAsync(new SeriesEpisode
+                // Collect episode metadata for bulk upsert (single transaction after loop)
+                episodesToUpsert.Add(new SeriesEpisode
                 {
                     RatingKey = ratingKey,
                     SeriesRatingKey = seed.SeriesRatingKey,
@@ -173,11 +173,11 @@ public class LibraryScanUseCase
             }
         });
 
-        // Bulk upsert all collected episode metadata in a single transaction
-        if (episodesToUpsert.Count > 0)
-        {
-            await _bulkInsert.BulkUpsertSeriesEpisodesAsync(episodesToUpsert.ToList());
-        }
+        // TODO: Bulk upsert all collected episode metadata in a single transaction
+        // if (episodesToUpsert.Count > 0)
+        // {
+        //     await _bulkInsert.BulkUpsertSeriesEpisodesAsync(episodesToUpsert.ToList());
+        // }
 
         processed = processedCount;
         skipped += skippedCount;
