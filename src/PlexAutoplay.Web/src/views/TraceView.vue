@@ -9,6 +9,11 @@ import Card from '@/components/Card.vue'
 import { useTraceOrdering, type EventType } from '@/composables/useTraceOrdering'
 import { useTraceFilters } from '@/composables/useTraceFilters'
 import { useConsoleScroll } from '@/composables/useConsoleScroll'
+import { useStatusBadge } from '@/composables/useStatusBadge'
+import { parseMarkerDetails } from '@/composables/useTraceItemDetail'
+import TraceItemPopup from '@/components/TraceItemPopup.vue'
+
+const { getStatusBadgeClass } = useStatusBadge()
 
 const authStore = useAuthStore()
 const toast = useToast()
@@ -26,6 +31,10 @@ const { statusPriority, orderEntries } = useTraceOrdering()
 const { eventType, setEventType, clearEventType, hasActiveFilters: hasEventTypeFilter } = useTraceFilters()
 const { autoFollowing, scrollTarget, scrollToBottom, handleScroll, resumeAutoFollow } = useConsoleScroll(true)
 const scrollContainerRef = ref<HTMLElement | null>(null)
+
+// Popup state
+const selectedTraceItem = ref<any>(null)
+const showTraceItemPopup = ref(false)
 
 function toEventType(value: string): '' | EventType {
   if (value === 'processing' || value === 'detected' || value === 'skipped' || value === 'error') return value as EventType
@@ -46,22 +55,6 @@ const sortedAndFilteredEntries = computed(() => {
 })
 
 // Status badges
-function getStatusBadgeClass(status: string): string {
-  const classes: Record<string, string> = {
-    processing: 'badge-info animate-pulse',
-    detected: 'badge-success',
-    skipped: 'badge-ghost',
-    error: 'badge-error',
-    queued: 'badge-info',
-    running: 'badge-warning animate-pulse',
-    completed: 'badge-success',
-    failed: 'badge-error',
-    cancelled: 'badge-ghost',
-    interrupted: 'badge-error',
-  }
-  return classes[status] || 'badge-ghost'
-}
-
 function getMarkerBadgeClass(status: string): string {
   const classes: Record<string, string> = {
     detected: 'badge-success',
@@ -72,37 +65,11 @@ function getMarkerBadgeClass(status: string): string {
   return classes[status] || 'badge-ghost'
 }
 
-function parseMarkerDetails(details: string | undefined): any {
-  if (!details) return null
-  if (typeof details === 'object') return details
-  try {
-    return JSON.parse(details)
-  } catch {
-    return null
-  }
-}
-
 const markerDetails = computed(() => parseMarkerDetails(trace.value?.currentMarkerDetails))
 const hasIntro = computed(() => markerDetails.value && markerDetails.value.introStartMs !== null && markerDetails.value.introEndMs !== null)
 const hasCredits = computed(() => markerDetails.value && markerDetails.value.creditsStartMs !== null && markerDetails.value.creditsEndMs !== null)
 const creditsDuration = computed(() => hasCredits.value ? markerDetails.value!.creditsEndMs! - markerDetails.value!.creditsStartMs! : 0)
 const introDuration = computed(() => hasIntro.value ? markerDetails.value!.introEndMs! - markerDetails.value!.introStartMs! : 0)
-
-function formatMs(ms: number): string {
-  const seconds = Math.floor(ms / 1000)
-  const mins = Math.floor(seconds / 60)
-  const secs = seconds % 60
-  return `${mins}:${secs.toString().padStart(2, '0')}`
-}
-
-function formatDurationMs(ms: number): string {
-  if (ms < 1000) return `${ms}ms`
-  const seconds = ms / 1000
-  if (seconds < 60) return `${seconds.toFixed(1)}s`
-  const mins = Math.floor(seconds / 60)
-  const secs = (seconds % 60).toFixed(1)
-  return `${mins}m ${secs}s`
-}
 
 // Fetch trace entries (timeline)
 async function fetchTraceEntries(id: string) {
@@ -344,8 +311,9 @@ onUnmounted(() => {
           <div
             v-for="(entry, idx) in sortedAndFilteredEntries"
             :key="entry.episodeKey || entry.title || idx + '-' + entry.timestamp"
-            class="bg-bg-secondary rounded-lg border border-border p-3 transition-all duration-300"
+            class="bg-bg-secondary rounded-lg border border-border p-3 transition-all duration-300 cursor-pointer hover:border-accent/50 hover:shadow-sm hover:shadow-accent/5"
             :class="idx === 0 ? 'border-accent/50 shadow-sm shadow-accent/5' : ''"
+            @click="selectedTraceItem = entry; showTraceItemPopup = true"
           >
             <div class="flex items-start gap-3">
               <!-- Status Icon -->
@@ -427,5 +395,8 @@ onUnmounted(() => {
         Nova Sincronização
       </button>
     </Card>
+
+    <!-- Trace Item Detail Popup -->
+    <TraceItemPopup :item="selectedTraceItem" :open="showTraceItemPopup" @close="showTraceItemPopup = false" />
   </div>
 </template>

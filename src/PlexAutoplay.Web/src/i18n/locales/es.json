@@ -217,7 +217,7 @@
     "changePassword": "Cambiar contraseña",
     "passwordChanged": "Contraseña cambiada exitosamente",
     "wrongCurrentPassword": "Contraseña actual incorrecta"
-    },
+  },
   "common": {
     "loading": "Cargando...",
     "error": "Error",
@@ -333,7 +333,22 @@
       "resume": "Retomar"
     },
     "trace": {
-      "copy": "Copiar Trace ID"
+      "copy": "Copiar Trace ID",
+      "popup": {
+        "episodeDetails": "Detalles del Episodio",
+        "markers": "Marcadores",
+        "noMarkers": "Ningún marcador detectado",
+        "errors": "Detalles del Error",
+        "library": "Biblioteca",
+        "series": "Serie",
+        "episode": "Episodio",
+        "status": "Estado",
+        "relativeTime": "Tiempo relativo",
+        "intro": "Intro",
+        "credits": "Créditos",
+        "traceId": "Trace ID",
+        "copy": "Copiar"
+      }
     }
   }
 }

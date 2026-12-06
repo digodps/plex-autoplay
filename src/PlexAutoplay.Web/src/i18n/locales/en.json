@@ -183,7 +183,7 @@
     "changePassword": "Change Password",
     "passwordChanged": "Password changed successfully",
     "wrongCurrentPassword": "Current password is incorrect"
-    },
+  },
   "common": {
     "loading": "Loading...",
     "error": "Error",
@@ -299,7 +299,22 @@
       "resume": "Resume"
     },
     "trace": {
-      "copy": "Copy Trace ID"
+      "copy": "Copy Trace ID",
+      "popup": {
+        "episodeDetails": "Episode Details",
+        "markers": "Markers",
+        "noMarkers": "No markers detected",
+        "errors": "Error Details",
+        "library": "Library",
+        "series": "Series",
+        "episode": "Episode",
+        "status": "Status",
+        "relativeTime": "Relative time",
+        "intro": "Intro",
+        "credits": "Credits",
+        "traceId": "Trace ID",
+        "copy": "Copy"
+      }
     }
   },
   "logs": {
