@@ -53,8 +53,7 @@ public static class DashboardEndpoints
         // POST /api/dashboard/refresh — dispara sincronização completa (catálogo + marcadores)
         app.MapPost("/api/dashboard/refresh", async (
             [FromServices] IScanJobRepository scanJobs,
-            [FromServices] IServiceProvider serviceProvider,
-            [FromServices] ILogger logger,
+            [FromServices] IServiceScopeFactory scopeFactory,
             CancellationToken ct) =>
         {
             // Verificar se já existe um job refresh pendente ou rodando (evita duplicação)
@@ -64,7 +63,6 @@ public static class DashboardEndpoints
 
             if (existingRefreshJob != null)
             {
-                logger.LogInformation("Refresh já em andamento, reutilizando job {JobId}", existingRefreshJob.JobId);
                 return Results.Accepted($"/api/sync/jobs/{existingRefreshJob.JobId}", new { jobId = existingRefreshJob.JobId, status = existingRefreshJob.Status });
             }
 
@@ -92,12 +90,15 @@ public static class DashboardEndpoints
                 throw;
             }
 
-            // Executar sincronização em background (não bloqueia a resposta)
+            // Executar sincronização em background com scope próprio (evita object disposed)
             _ = Task.Run(async () =>
             {
+                using var scope = scopeFactory.CreateScope();
+                var scopedScanJobs = scope.ServiceProvider.GetRequiredService<IScanJobRepository>();
+
                 try
                 {
-                    var syncUseCase = serviceProvider.GetRequiredService<SynchronizationUseCase>();
+                    var syncUseCase = scope.ServiceProvider.GetRequiredService<SynchronizationUseCase>();
                     await syncUseCase.RunAsync(jobId, ct);
                 }
                 catch (OperationCanceledException)
@@ -109,23 +110,21 @@ public static class DashboardEndpoints
                     // Registrar falha no job
                     try
                     {
-                        var existingJob = await scanJobs.GetByIdAsync(jobId);
+                        var existingJob = await scopedScanJobs.GetByIdAsync(jobId);
                         if (existingJob != null && existingJob.Status != "completed")
                         {
                             existingJob.Status = "failed";
                             existingJob.ErrorMessage = ex.Message;
                             existingJob.UpdatedAt = DateTime.UtcNow;
-                            await scanJobs.UpdateAsync(existingJob);
+                            await scopedScanJobs.UpdateAsync(existingJob);
                         }
                     }
-                    catch (Exception updateEx)
+                    catch
                     {
-                        // Log interno: falha ao atualizar status não perde a exception original
-                        logger.LogWarning(updateEx,
-                            "Failed to update job {JobId} to failed status", jobId);
+                        // Fail-safe: falha ao atualizar status ignora silenciosamente
                     }
                 }
-            }, ct);
+            });
 
             return Results.Accepted($"/api/sync/jobs/{jobId}", new { jobId, status = "queued" });
         });
