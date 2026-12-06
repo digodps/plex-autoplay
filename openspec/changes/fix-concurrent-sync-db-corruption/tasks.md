@@ -39,11 +39,11 @@
 
 ## Phase 5: DbSyncWorker Background Service
 
-- [ ] T11 — Implement `DbSyncWorker` in `src/PlexAutoplay.Infrastructure/Sync/DbSyncWorker.cs`
+- [x] T11 — Implement `DbSyncWorker` in `src/PlexAutoplay.Infrastructure/Sync/DbSyncWorker.cs`
   - SRP: Worker ONLY handles lifecycle/polling, delegates to SyncEventProcessor
   - Constructor depends on ISyncEventProcessor (not IServiceProvider directly)
   - Circuit-breaker with 1s delay on loop errors
-- [ ] T12 — Implement `SyncEventProcessor` in `src/PlexAutoplay.Infrastructure/Sync/SyncEventProcessor.cs`
+- [x] T12 — Implement `SyncEventProcessor` in `src/PlexAutoplay.Infrastructure/Sync/SyncEventProcessor.cs`
   - FIX (SOLID #1): Extracted from DbSyncWorker — handles retry, processing, failure
   - Retry logic with RetryCount metadata, exponential backoff, max 3 retries
   - Updates job status on permanent failure
@@ -56,13 +56,13 @@
 
 ## Phase 6: Bulk Insert Service
 
-- [ ] T14 — Create `IBulkInsertService` interface in `src/PlexAutoplay.Domain/Ports/IBulkInsertService.cs`
+- [x] T14 — Create `IBulkInsertService` interface in `src/PlexAutoplay.Domain/Ports/IBulkInsertService.cs`
   - Methods: `BulkUpsertLibrariesAsync`, `BulkUpsertSeriesAsync`, `BulkUpsertMoviesAsync`,
     `BulkInsertMarkersAsync`, `BulkDeleteByLibraryKeysAsync`, `BulkDeleteMarkersByEpisodeKeysAsync`,
     `BulkUpsertSeriesEpisodesAsync`
   - Each method wraps all operations in a single SQLite transaction
   - Uses `Dapper.Execute()` with IEnumerable for batch parameter expansion
-- [ ] T15 — Implement `SqliteBulkInsertService` in `src/PlexAutoplay.Infrastructure/Persistence/SqliteBulkInsertService.cs`
+- [x] T15 — Implement `SqliteBulkInsertService` in `src/PlexAutoplay.Infrastructure/Persistence/SqliteBulkInsertService.cs`
   - Single `SqliteConnection` per method call (one connection = one DB access)
   - `conn.BeginTransaction()` + `conn.ExecuteAsync(items, tx)` + `tx.Commit()`/`tx.Rollback()`
   - Proper `using var tx = conn.BeginTransaction()` for guaranteed cleanup
