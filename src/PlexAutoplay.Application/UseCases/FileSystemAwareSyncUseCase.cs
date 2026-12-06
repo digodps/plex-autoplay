@@ -418,7 +418,8 @@ public sealed class FileSystemAwareSyncUseCase
                                     plexEp.RatingKey, plexEp.Title,
                                     plexEp.ParentIndex, plexEp.Index,
                                     markerStatus: "detected",
-                                    markerDetails: System.Text.Json.JsonSerializer.Serialize(new {
+                                    markerDetails: System.Text.Json.JsonSerializer.Serialize(new
+                                    {
                                         markerType = marker.Kind,
                                         introStartMs = marker.Kind == "intro" ? (long?)startMs : null,
                                         introEndMs = marker.Kind == "intro" ? (long?)endMs : null,
