@@ -1,6 +1,14 @@
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, onMounted, onUnmounted, type Ref } from 'vue'
 
-export function useConsoleScroll(autoFollow = true) {
+export interface UseConsoleScrollReturn {
+  autoFollowing: Ref<boolean>
+  scrollTarget: Ref<HTMLElement | null>
+  scrollToBottom: () => void
+  handleScroll: () => void
+  resumeAutoFollow: () => void
+}
+
+export function useConsoleScroll(autoFollow = true, scrollThreshold = 50) {
   const autoFollowing = ref(autoFollow)
   const scrollTarget = ref<HTMLElement | null>(null)
 
@@ -12,10 +20,12 @@ export function useConsoleScroll(autoFollow = true) {
   function handleScroll() {
     if (!scrollTarget.value) return
     const el = scrollTarget.value
-    // User scrolled up → pause auto-follow
-    const threshold = 50 // px from bottom
-    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight
-    autoFollowing.value = distanceFromBottom < threshold
+    // Debounce to avoid jitter
+    setTimeout(() => {
+      // User scrolled up → pause auto-follow
+      const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight
+      autoFollowing.value = distanceFromBottom < scrollThreshold
+    }, 100)
   }
 
   function resumeAutoFollow() {

@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { ref, nextTick, onMounted } from 'vue'
+import type { Ref } from 'vue'
 import type { TelemetryLogEntry } from '@/services/api'
 import Icon from '@/components/Icon.vue'
 
 interface Props {
   logs: TelemetryLogEntry[]
   autoFollow: boolean
-  scrollTarget?: HTMLElement | null
+  scrollTarget?: Ref<HTMLElement | null> | HTMLElement | null
 }
 
 const props = defineProps<Props>()

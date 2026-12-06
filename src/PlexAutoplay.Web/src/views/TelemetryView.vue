@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted, watch } from 'vue'
+import { ref, onMounted, onUnmounted, watch, computed } from 'vue'
 import { useTelemetrySse, type TelemetryLogEntry } from '@/composables/useTelemetrySse'
 import { useTelemetryFilters } from '@/composables/useTelemetryFilters'
 import { useConsoleScroll } from '@/composables/useConsoleScroll'
@@ -19,7 +19,7 @@ const toast = useToast()
 
 // Composables
 const { mode, setMode } = useTelemetryMode()
-const { level, traceId, text, from: filterFrom, to: filterTo, filters, resetFilters, hasActiveFilters, setFilter } = useTelemetryFilters()
+const { level, traceId, text, from: filterFrom, to: filterTo, filters, resetFilters, hasActiveFilters, setFilter, eventType } = useTelemetryFilters()
 const { autoFollowing, scrollTarget, scrollToBottom, handleScroll, resumeAutoFollow } = useConsoleScroll(true)
 const { isConnected, isStreaming, connect, disconnect, reconnect } = useTelemetrySse({
   onConnected: () => { toast.success(t('telemetry.sse.connected')) },
@@ -47,6 +47,18 @@ function handleLogEntry(entry: TelemetryLogEntry) {
     scrollToBottom()
   }
 }
+
+// Filtered logs by eventType (local client-side filter)
+const filteredLogs = computed(() => {
+  if (!eventType.value) return logs.value
+  return logs.value.filter(log => {
+    const props = log.properties as Record<string, string> | undefined
+    // Try multiple possible field names for event type
+    return props?.['EventType']?.toLowerCase() === eventType.value ||
+           props?.['eventType']?.toLowerCase() === eventType.value ||
+           props?.['event_type']?.toLowerCase() === eventType.value
+  })
+})
 
 // Clear logs (local only)
 function clearLogs() {
@@ -159,7 +171,11 @@ function onLogClick(entry: TelemetryLogEntry) {
 
     <TimelinePanel
       v-else-if="mode === 'timeline'"
-      :logs="logs"
+      :logs="filteredLogs"
+      :auto-following="autoFollowing"
+      :scroll-target="scrollTarget"
+      @scroll="handleScroll"
+      @resume-auto-follow="resumeAutoFollow"
     />
 
     <TablePanel

@@ -1,4 +1,5 @@
 import { ref, computed, watch } from 'vue'
+import type { EventType } from './useTraceOrdering'
 
 export interface TelemetryFilters {
   level: string
@@ -6,6 +7,7 @@ export interface TelemetryFilters {
   text: string
   from: string
   to: string
+  eventType: EventType | ''
 }
 
 export function useTelemetryFilters(
@@ -17,17 +19,19 @@ export function useTelemetryFilters(
   const text = ref(initialFilters.text ?? '')
   const from = ref(initialFilters.from ?? '')
   const to = ref(initialFilters.to ?? '')
+  const eventType = ref<EventType | ''>(initialFilters.eventType ?? ('' as EventType | ''))
 
   const filters = computed<TelemetryFilters>(() => ({
     level: level.value,
     traceId: traceId.value,
     text: text.value,
     from: from.value,
-    to: to.value
+    to: to.value,
+    eventType: eventType.value
   }))
 
   const hasActiveFilters = computed<boolean>(() =>
-    Boolean(level.value || traceId.value || text.value || from.value || to.value)
+    Boolean(level.value || traceId.value || text.value || from.value || to.value || eventType.value)
   )
 
   // Debounced text search (300ms)
@@ -35,6 +39,15 @@ export function useTelemetryFilters(
   watch(text, (newText) => {
     if (textTimer) clearTimeout(textTimer)
     textTimer = setTimeout(() => {
+      onFiltersChanged?.(filters.value)
+    }, 300)
+  })
+
+  // Debounced eventType filter (300ms)
+  let eventTypeTimer: ReturnType<typeof setTimeout> | null = null
+  watch(eventType, () => {
+    if (eventTypeTimer) clearTimeout(eventTypeTimer)
+    eventTypeTimer = setTimeout(() => {
       onFiltersChanged?.(filters.value)
     }, 300)
   })
@@ -50,6 +63,7 @@ export function useTelemetryFilters(
     text.value = ''
     from.value = ''
     to.value = ''
+    eventType.value = '' as unknown as EventType
     onFiltersChanged?.(filters.value)
   }
 
@@ -61,6 +75,7 @@ export function useTelemetryFilters(
       case 'text': text.value = value; break
       case 'from': from.value = value; break
       case 'to': to.value = value; break
+      case 'eventType': eventType.value = value as EventType; break
     }
     onFiltersChanged?.(filters.value)
   }
@@ -71,6 +86,7 @@ export function useTelemetryFilters(
     text,
     from,
     to,
+    eventType,
     filters,
     hasActiveFilters,
     resetFilters,
