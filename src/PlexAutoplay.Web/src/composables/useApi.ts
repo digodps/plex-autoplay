@@ -183,7 +183,7 @@ export interface ApiNamespace {
   }
   settings: {
     get: () => Promise<Response>
-    update: (data: { plexUrl?: string; plexToken?: string; mediaRoots?: string[]; syncIntervalMinutes?: number }) => Promise<Response>
+    update: (data: { plexUrl?: string; plexToken?: string; mediaRoots?: string[]; syncIntervalMinutes?: number; websocketEnabled?: boolean }) => Promise<Response>
   }
   theme: {
     get: () => Promise<Response>
@@ -258,12 +258,13 @@ export const api: ApiNamespace = {
 
   settings: {
     get: () => useApi().get('/api/settings'),
-    update: (data: { plexUrl?: string; plexToken?: string; mediaRoots?: string[]; syncIntervalMinutes?: number }) =>
+    update: (data: { plexUrl?: string; plexToken?: string; mediaRoots?: string[]; syncIntervalMinutes?: number; websocketEnabled?: boolean }) =>
       useApi().put('/api/settings', {
         plex_url: data.plexUrl,
         plex_token: data.plexToken,
         media_roots: data.mediaRoots,
         sync_interval_minutes: data.syncIntervalMinutes,
+        websocket_enabled: data.websocketEnabled,
       }),
   },
 

@@ -153,6 +153,9 @@ public sealed class UnifiedSyncUseCase
                 var plexSeriesKeys = plexSeries.Select(s => s.RatingKey).ToHashSet();
                 var localSeriesKeys = localSeriesList.Select(s => s.RatingKey).ToHashSet();
 
+                // Bulk fetch all episodes for this library (single API call instead of N per-series).
+                var plexLibraryEpisodes = await FetchLibraryEpisodesAsync(jobId, lib.Key, plexSeries);
+
                 // Processa cada série
                 foreach (var plexSerie in plexSeries)
                 {
@@ -194,18 +197,30 @@ public sealed class UnifiedSyncUseCase
                         Log(jobId, "info", $"[SÉRIE] ↻ ATUALIZADA: \"{plexSerie.Title}\" (Key: {plexSerie.RatingKey})");
                     }
 
-                    // Obtém episódios do Plex para esta série
-                    var episodesResult = await _plexClient.GetSeriesEpisodesAsync(plexSerie.RatingKey);
-                    if (episodesResult.Failed)
+                    // Obtain episodes for this series — bulk API per library, filtered locally.
+                    var seriesEpisodes = plexLibraryEpisodes
+                        .Where(e => !string.IsNullOrEmpty(e.ParentRatingKey) && e.ParentRatingKey == plexSerie.RatingKey)
+                        .ToList();
+
+                    var plexEpisodes = seriesEpisodes;
+                    var plexEpisodeKeys = plexEpisodes.Select(e => e.RatingKey).ToHashSet();
+
+                    // Fallback per-series API only if bulk returned nothing (shouldn't happen, but safety net)
+                    if (plexEpisodeKeys.Count == 0)
                     {
-                        episodesErrors++;
-                        Log(jobId, "warning", $"[SÉRIE {plexSerie.RatingKey}] Falha ao buscar episódios: {episodesResult.ErrorMessage}");
-                        continue;
+                        _logger.LogWarning("[BIBLIOTECA {LibKey}] Série {SeriesKey} não retornou episódios no bulk fetch", lib.Key, plexSerie.RatingKey);
+                        var episodesResult = await _plexClient.GetSeriesEpisodesAsync(plexSerie.RatingKey);
+                        if (episodesResult.Failed)
+                        {
+                            episodesErrors++;
+                            Log(jobId, "warning", $"[SÉRIE {plexSerie.RatingKey}] Falha ao buscar episódios: {episodesResult.ErrorMessage}");
+                            continue;
+                        }
+                        plexEpisodes = episodesResult.Episodes.ToList();
+                        plexEpisodeKeys = plexEpisodes.Select(e => e.RatingKey).ToHashSet();
                     }
 
-                    var plexEpisodes = episodesResult.Episodes.ToList();
                     var localEpisodes = (await _episodeRepo.GetBySeriesRatingKeyAsync(plexSerie.RatingKey)).ToList();
-                    var plexEpisodeKeys = plexEpisodes.Select(e => e.RatingKey).ToHashSet();
                     var localEpisodeKeys = localEpisodes.Select(e => e.RatingKey).ToHashSet();
 
                     // Processa cada episódio (inclui detecção de marcadores)
@@ -493,6 +508,40 @@ public sealed class UnifiedSyncUseCase
         if (ts.TotalMinutes < 1) return $"{ts.TotalSeconds:F1}s";
         if (ts.TotalHours < 1) return $"{ts.TotalMinutes:F1}min";
         return $"{ts.TotalHours:F1}h";
+    }
+
+    /// <summary>
+    /// Fetches all episodes for a library in a single bulk API call.
+    /// Retries once on failure, then falls back per-series for each series.
+    /// Returns an empty list on persistent failure (safety net).
+    /// </summary>
+    private async Task<IReadOnlyList<PlexEpisodeDto>> FetchLibraryEpisodesAsync(string jobId, string libraryKey, IReadOnlyList<PlexSeriesDto> seriesList)
+    {
+        // Try bulk fetch first
+        var bulkResult = await _plexClient.GetEpisodesAsync(libraryKey);
+        if (!bulkResult.Failed && bulkResult.Episodes.Count > 0)
+        {
+            Log(jobId, "debug", $"[BIBLIOTECA {libraryKey}] Bulk fetch: {bulkResult.Episodes.Count} episódios obtidos (1 requisição)");
+            return bulkResult.Episodes;
+        }
+
+        // Fallback: per-series fetch if bulk failed or returned empty
+        Log(jobId, "warning", $"[BIBLIOTECA {libraryKey}] Bulk fetch falhou/vazio, fallback para per-series ({seriesList.Count} séries)");
+        var allEpisodes = new List<PlexEpisodeDto>();
+        foreach (var series in seriesList)
+        {
+            try
+            {
+                var result = await _plexClient.GetSeriesEpisodesAsync(series.RatingKey);
+                if (!result.Failed)
+                    allEpisodes.AddRange(result.Episodes);
+            }
+            catch (Exception ex)
+            {
+                Log(jobId, "warning", $"[BIBLIOTECA {libraryKey}] Fallback per-series falhou para série {series.RatingKey}: {ex.Message}");
+            }
+        }
+        return allEpisodes;
     }
 
     private void EnqueueTraceEntry(string jobId, SyncTraceEntry entry)

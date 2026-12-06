@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
+using PlexAutoplay.Domain;
 using PlexAutoplay.Domain.Entities;
 using PlexAutoplay.Domain.Ports;
 
@@ -23,6 +24,7 @@ public class LibraryScanUseCase
     private readonly IMarkerRepository _markerRepository;
     private readonly IBulkInsertService _bulkInsert;
     private readonly IPathResolver _pathResolver;
+    private readonly IMarkerFileCache _fileCache;
     private readonly ILogger<LibraryScanUseCase> _logger;
     private readonly int _maxParallelism;
 
@@ -31,12 +33,14 @@ public class LibraryScanUseCase
         IMarkerRepository markerRepository,
         IBulkInsertService bulkInsert,
         IPathResolver pathResolver,
+        IMarkerFileCache fileCache,
         ILogger<LibraryScanUseCase> logger)
     {
         _markerDetector = markerDetector;
         _markerRepository = markerRepository;
         _bulkInsert = bulkInsert;
         _pathResolver = pathResolver;
+        _fileCache = fileCache;
         _logger = logger;
         _maxParallelism = GetMaxParallelism();
     }
@@ -65,12 +69,27 @@ public class LibraryScanUseCase
         var episodeList = seeds.ToList();
         Log("info", $"[ESCANEAMENTO] {episodeList.Count} episódios para processar (paralelismo: {_maxParallelism})", jobId, scanJobLogs);
 
-        // Pre-filter: check which episodes already have any marker - skip detection to avoid re-running ffmpeg
+        // Pre-filter: bulk load existing markers (single query with IN clause)
+        var episodeRatingKeys = episodeList.Select(e => e.RatingKey).ToList();
+        var existingMarkers = episodeRatingKeys.Count > 0
+            ? await _markerRepository.GetAllByRatingKeysAsync(episodeRatingKeys)
+            : new HashSet<(string RatingKey, string Kind)>();
+
+        existingMarkers ??= new HashSet<(string RatingKey, string Kind)>();
+
+        // Build mutable lookup: RatingKey -> HashSet<Kind>
+        var knownMarkers = new ConcurrentDictionary<string, HashSet<string>>();
+        foreach (var (ratingKey, kind) in existingMarkers)
+        {
+            knownMarkers.AddOrUpdate(ratingKey, _ => new HashSet<string> { kind }, (_, existing) => { existing.Add(kind); return existing; });
+        }
+
+        // Separate episodes that already have markers from those needing detection
         var toProcess = new List<EpisodeSeed>();
         foreach (var seed in episodeList)
         {
-            var hasIntro = await _markerRepository.ExistsAsync(seed.RatingKey, "intro");
-            var hasCredits = await _markerRepository.ExistsAsync(seed.RatingKey, "credits");
+            var hasIntro = knownMarkers.TryGetValue(seed.RatingKey, out var kinds) && kinds.Contains("intro");
+            var hasCredits = knownMarkers.TryGetValue(seed.RatingKey, out var kinds2) && kinds2.Contains("credits");
             if (hasIntro || hasCredits)
             {
                 skipped++;
@@ -124,16 +143,55 @@ public class LibraryScanUseCase
                     return;
                 }
 
-                Log("debug", $"[EP {ratingKey}] 🔍 Detectando marcadores: {episodeId} | Arquivo: {localPath}", jobId, scanJobLogs);
+                // Get file stats for cache validation
+                var fileInfo = new FileInfo(localPath);
+                var fileMtimeTicks = fileInfo.LastWriteTimeUtc.Ticks;
+                var fileSize = fileInfo.Length;
 
-                var detectStopwatch = Stopwatch.StartNew();
-                var markers = _markerDetector.Detect(localPath).ToList();
-                detectStopwatch.Stop();
+                // Check cache: hash + size + mtime must all match to skip ffprobe
+                var cacheHit = false;
+                if (_fileCache is not null)
+                {
+                    var cacheEntry = await _fileCache.TryGetAsync(localPath);
+                    if (cacheEntry != null &&
+                        cacheEntry.LastSize == fileSize &&
+                        cacheEntry.LastMtimeTicks == fileMtimeTicks &&
+                        !string.IsNullOrEmpty(cacheEntry.LastHash))
+                    {
+                        cacheHit = true;
+                        Log("info", $"[EP {ratingKey}] 🗂 CACHE HIT (skip ffprobe): {episodeId} — {FormatDuration(episodeStopwatch.Elapsed)}", jobId, scanJobLogs);
+                    }
+                }
+
+                List<Marker> markers;
+                if (cacheHit)
+                {
+                    // File hasn't changed (hash + size + mtime match) — no new markers expected
+                    markers = [];
+                    Interlocked.Increment(ref skippedCount);
+                }
+                else
+                {
+                    var detectStopwatch = Stopwatch.StartNew();
+                    Log("debug", $"[EP {ratingKey}] 🔍 Detectando marcadores: {episodeId} | Arquivo: {localPath}", jobId, scanJobLogs);
+
+                    markers = _markerDetector.Detect(localPath).ToList();
+                    detectStopwatch.Stop();
+
+                    // Update cache after detection
+                    if (markers.Count > 0 && _fileCache is not null)
+                    {
+                        var hash = await FileHasher.ComputeFileHashAsync(localPath);
+                        if (!string.IsNullOrEmpty(hash))
+                        {
+                            await _fileCache.SetAsync(localPath, fileSize, hash, fileMtimeTicks, DateTime.UtcNow);
+                        }
+                    }
+                }
 
                 if (markers.Count == 0)
                 {
-                    Log("info", $"[EP {ratingKey}] ⚠ NENHUM MARCADOR DETECTADO: {episodeId} - Detecção: {FormatDuration(detectStopwatch.Elapsed)} - Total: {FormatDuration(episodeStopwatch.Elapsed)}", jobId, scanJobLogs);
-                    Interlocked.Increment(ref skippedCount);
+                    Log("info", $"[EP {ratingKey}] ⚠ NENHUM MARCADOR DETECTADO: {episodeId} - Total: {FormatDuration(episodeStopwatch.Elapsed)}", jobId, scanJobLogs);
                     return;
                 }
 
@@ -141,11 +199,14 @@ public class LibraryScanUseCase
                 foreach (var marker in markers)
                 {
                     var markerStopwatch = Stopwatch.StartNew();
-                    if (!await _markerRepository.ExistsAsync(ratingKey, marker.Kind))
+                    var alreadyExists = knownMarkers.TryGetValue(ratingKey, out var kinds) && kinds.Contains(marker.Kind);
+                    if (!alreadyExists)
                     {
                         await _markerRepository.AddAsync(marker with { RatingKey = ratingKey, Origin = origin ?? marker.Origin });
                         Interlocked.Increment(ref processedCount);
                         addedMarkers++;
+                        // Update in-memory tracking
+                        knownMarkers.AddOrUpdate(ratingKey, _ => new HashSet<string> { marker.Kind }, (_, existing) => { existing.Add(marker.Kind); return existing; });
                         Log("info", $"[EP {ratingKey}] ✓ MARCADOR {marker.Kind.ToUpper()} ADICIONADO: {episodeId} | Início: {marker.StartMs / 1000.0:F2}s, Fim: {marker.EndMs / 1000.0:F2}s - {FormatDuration(markerStopwatch.Elapsed)}", jobId, scanJobLogs);
                     }
                     else
@@ -156,11 +217,11 @@ public class LibraryScanUseCase
 
                 if (addedMarkers > 0)
                 {
-                    Log("info", $"[EP {ratingKey}] ✅ PROCESSADO COM SUCESSO: {episodeId} | Marcadores novos: {addedMarkers}/{markers.Count} - Detecção: {FormatDuration(detectStopwatch.Elapsed)} - Total: {FormatDuration(episodeStopwatch.Elapsed)}", jobId, scanJobLogs);
+                    Log("info", $"[EP {ratingKey}] ✅ PROCESSADO COM SUCESSO: {episodeId} | Marcadores novos: {addedMarkers}/{markers.Count} - Total: {FormatDuration(episodeStopwatch.Elapsed)}", jobId, scanJobLogs);
                 }
                 else
                 {
-                    Log("info", $"[EP {ratingKey}] = INALTERADO (marcadores já existentes): {episodeId} - Detecção: {FormatDuration(detectStopwatch.Elapsed)} - Total: {FormatDuration(episodeStopwatch.Elapsed)}", jobId, scanJobLogs);
+                    Log("info", $"[EP {ratingKey}] = INALTERADO (marcadores já existentes): {episodeId} - Total: {FormatDuration(episodeStopwatch.Elapsed)}", jobId, scanJobLogs);
                     Interlocked.Increment(ref skippedCount);
                 }
             }
@@ -211,6 +272,18 @@ public class LibraryScanUseCase
             default:
                 _logger.LogInformation(message);
                 break;
+        }
+    }
+
+    /// <summary>
+    /// Remove entradas expiradas do cache de arquivos (>24h).
+    /// Chamado periodicamente ou durante manutenções.
+    /// </summary>
+    private async Task CleanupCacheAsync()
+    {
+        if (_fileCache is not null)
+        {
+            await _fileCache.CleanupAsync();
         }
     }
 

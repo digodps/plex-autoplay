@@ -6,6 +6,7 @@ interface LastProcessing {
   processed: number
   skipped: number
   errors: number
+  durationSeconds?: number
   startedAt: string
   finishedAt: string
 }
@@ -27,10 +28,12 @@ async function fetchSyncStatus() {
   }
 }
 
-export function useSyncStatus() {
+export function useSyncStatus(isWebSocketActive = false) {
   onMounted(() => {
     fetchSyncStatus()
-    pollInterval = setInterval(fetchSyncStatus, 5000)
+    // WebSocket active → 15s poll (monitor only); inactive → 5s poll
+    const interval = isWebSocketActive ? 15000 : 5000
+    pollInterval = setInterval(fetchSyncStatus, interval)
   })
 
   onUnmounted(() => {

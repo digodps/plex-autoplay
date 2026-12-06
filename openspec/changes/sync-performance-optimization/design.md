@@ -288,7 +288,143 @@ private static async Task<string> ComputeFileHashAsync(string path)
 }
 ```
 
-## Arquivos a Modificar
+## 6. UX: Exibir Duração do Sync (UX-1 CRITICAL)
+
+**Problema**: Dashboard não mostra duração — usuário não vê ganho de 18min → <5min.
+
+### Backend: DashboardEndpoints.cs
+Adicionar `durationSeconds` ao DTO `lastProcessing`:
+```csharp
+lastProcessing = last is null ? null : new
+{
+    status = last.Status,
+    processed = last.Processed,
+    skipped = last.Skipped,
+    errors = last.Errors,
+    durationSeconds = last.DurationSeconds,  // NOVO
+    startedAt = last.CreatedAt,
+    finishedAt = last.UpdatedAt
+}
+```
+
+### Frontend: DashboardView.vue
+Exibir duração no card de último processamento:
+```vue
+<div v-if="lastProcessing?.durationSeconds" class="text-sm text-text-tertiary">
+  <Icon name="Timer" class="w-4 h-4 inline" />
+  {{ formatDuration(lastProcessing.durationSeconds) }}
+</div>
+```
+
+### Frontend: useSyncStatus.ts
+Adicionar `durationSeconds` ao interface:
+```ts
+interface LastProcessing {
+  status: string
+  processed: number
+  skipped: number
+  errors: number
+  durationSeconds?: number  // NOVO
+  startedAt: string
+  finishedAt: string
+}
+```
+
+### Frontend: DashboardView.vue
+Adicionar função de formatação:
+```ts
+function formatDuration(seconds: number): string {
+  if (seconds < 60) return `${seconds}s`
+  if (seconds < 3600) return `${Math.floor(seconds / 60)}m ${seconds % 60}s`
+  return `${Math.floor(seconds / 3600)}h ${Math.floor((seconds % 3600) / 60)}m`
+}
+```
+
+## 7. UX: Toggle WebSocket na Settings (UX-2 CRITICAL)
+
+**Problema**: WebSocket sync só ativado via `.env`, sem UI. Quebra padrão da app (config na UI).
+
+### Backend: Settings DTO
+Adicionar `websocketEnabled` ao settings:
+```csharp
+public record AppSettingsDto(
+    ...
+    bool WebSocketEnabled { get; init; }  // NOVO
+);
+```
+
+### Backend: Settings Store
+Adicionar propriedade ao entity e persisti-la.
+
+### Frontend: SettingsView.vue
+Adicionar toggle na aba Plex (dentro do card de configuração do Plex):
+```vue
+<div class="flex items-center justify-between mt-4 pt-4 border-t border-border">
+  <div>
+    <label class="text-sm font-medium text-text-secondary">Sincronismo em Tempo Real</label>
+    <p class="text-xs text-text-tertiary mt-0.5">Ativar WebSocket para detecção automática de novos episódios</p>
+  </div>
+  <button
+    @click="settings.websocketEnabled = !settings.websocketEnabled"
+    :class="settings.websocketEnabled ? 'bg-primary' : 'bg-gray-700'"
+    class="relative inline-flex h-6 w-11 items-center rounded-full transition-colors"
+  >
+    <span :class="settings.websocketEnabled ? 'translate-x-6' : 'translate-x-1'" class="inline-block h-4 w-4 transform rounded-full bg-white transition-transform" />
+  </button>
+</div>
+```
+
+### Frontend: useApi.ts
+Adicionar ao settings payload:
+```ts
+await api.settings.update({
+  ...
+  websocketEnabled: settings.websocketEnabled
+})
+```
+
+### Frontend: SettingsView.vue
+Adicionar ao form:
+```ts
+const settings = ref({
+  ...
+  websocketEnabled: false,  // NOVO
+})
+```
+
+## 8. UX: Stale Logic vs WebSocket (UX-3 CRITICAL)
+
+**Problema**: `SYNC_INTERVAL_MINUTES = 5` + auto-sync em mount conflita com modelo event-driven.
+
+### Solução: Verificar status do WebSocket no Dashboard
+```ts
+async function loadSettings() {
+  const response = await api.settings.get()
+  if (response.ok) {
+    const data = await response.json()
+    settings.value.websocketEnabled = data.websocket_enabled ?? false
+  }
+}
+```
+
+### DashboardView.vue: Desabilitar auto-sync se WebSocket ativo
+```ts
+onMounted(async () => {
+  await loadDashboard()
+  await loadSettings()
+  
+  // Se WebSocket sync ativo, não precisa auto-sync (event-driven)
+  if (!settings.value.websocketEnabled) {
+    checkStaleSync() // mantém stale check apenas quando polling
+  }
+  
+  // Poll interval reduzido quando WebSocket ativo (apenas para monitorar)
+  const pollMs = settings.value.websocketEnabled ? 15000 : 5000
+  // ...
+})
+```
+
+## 9. Arquivos a Modificar
 
 | Arquivo | Mudança |
 |---------|---------|
@@ -299,5 +435,13 @@ private static async Task<string> ComputeFileHashAsync(string path)
 | `Infrastructure/Persistence/Repositories/SqliteMarkerFileCache.cs` | Nova implementação SQLite + cleanup |
 | `Application/UseCases/LibraryScanUseCase.cs` | Usar bulk query + file cache + remover ExistsAsync loop |
 | `Application/UseCases/UnifiedSyncUseCase.cs` | Migrar de per-series para por-seção (GetEpisodesAsync) |
+| `Api/Endpoints/DashboardEndpoints.cs` | Adicionar `durationSeconds` ao lastProcessing |
+| `Api/Endpoints/SettingsEndpoints.cs` | Adicionar `websocketEnabled` ao settings DTO |
+| `Application/IAppSettingsStore.cs` | Adicionar `WebSocketEnabled` à interface |
+| `Infrastructure/Persistence/Repositories/SqliteAppSettingsStore.cs` | Adicionar propriedade + persistence |
 | `docker-compose.yml` | Adicionar `USE_WEBSOCKET_SYNC` env var |
 | `Infrastructure/Sync/PlexWebSocketListener.cs` | Adicionar validação de idade (MAX_DELTA_AGE_MINUTES) |
+| `Web/src/views/DashboardView.vue` | Exibir duração + lógica stale vs WebSocket |
+| `Web/src/composables/useSyncStatus.ts` | Adicionar `durationSeconds` |
+| `Web/src/views/SettingsView.vue` | Adicionar toggle WebSocket + payload |
+| `Web/src/composables/useApi.ts` | Adicionar `websocketEnabled` ao settings |

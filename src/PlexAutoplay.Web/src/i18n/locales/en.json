@@ -175,6 +175,8 @@
     "addMediaRoot": "Add folder (e.g., /data/series, /data/movies)",
     "browseFolders": "Browse Folders",
     "syncInterval": "Sync Interval (minutes)",
+    "websocketEnabled": "Real-time Sync",
+    "websocketEnabledHelp": "Enable WebSocket for automatic detection of new episodes",
     "themeMode": "Theme Mode",
     "save": "Save",
     "saved": "Saved!",

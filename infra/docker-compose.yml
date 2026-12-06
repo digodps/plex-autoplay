@@ -17,6 +17,10 @@ services:
       ASPNETCORE_URLS: http://+:80
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080,http://localhost:5173}
       CSP_ALLOWED_CONNECT_HOSTS: ${CSP_ALLOWED_CONNECT_HOSTS:-}
+      # Real-time sync via Plex WebSocket (default: disabled)
+      USE_WEBSOCKET_SYNC: ${USE_WEBSOCKET_SYNC:-false}
+      # Max age for WebSocket delta events (minutes, default: 60)
+      WEBSOCKET_SYNC_MAX_DELTA_AGE_MINUTES: ${WEBSOCKET_SYNC_MAX_DELTA_AGE_MINUTES:-60}
     ports:
       - "${WEB_PORT:-8080}:80"
     volumes:

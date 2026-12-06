@@ -6,7 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <SpaRoot>../PlexAutoplay.Web/</SpaRoot>
     <SpaProxyServerUrl>http://localhost:5173</SpaProxyServerUrl>
-    <SpaProxyLaunchCommand>pnpm run dev</SpaProxyLaunchCommand>
+    <SpaProxyLaunchCommand>npx pnpm run dev</SpaProxyLaunchCommand>
   </PropertyGroup>
 
   <ItemGroup>
@@ -34,13 +34,13 @@
   </ItemGroup>
 
   <Target Name="DebugEnsureNodeEnv" BeforeTargets="Build" Condition=" '$(Configuration)' == 'Debug' And !Exists('$(SpaRoot)node_modules') ">
-    <Exec Command="pnpm --dir $(SpaRoot) install" />
+    <Exec Command="npx pnpm --dir $(SpaRoot) install" />
   </Target>
 
   <!-- Skip when SPA dir absent (ex: dotnet stage do Docker, que builda o frontend em stage separado). -->
   <Target Name="PublishRunWebpack" AfterTargets="ComputeFilesToPublish" Condition="Exists('$(SpaRoot)package.json')">
-    <Exec WorkingDirectory="$(SpaRoot)" Command="pnpm install" />
-    <Exec WorkingDirectory="$(SpaRoot)" Command="pnpm run build" />
+    <Exec WorkingDirectory="$(SpaRoot)" Command="npx pnpm install" />
+    <Exec WorkingDirectory="$(SpaRoot)" Command="npx pnpm run build" />
     <ItemGroup>
       <DistFiles Include="$(SpaRoot)dist\**" />
       <ResolvedFileToPublish Include="@(DistFiles->'%(FullPath)')" Exclude="@(ResolvedFileToPublish)">

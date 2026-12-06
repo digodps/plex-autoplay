@@ -5,7 +5,8 @@ public sealed record UpdateAppSettingsRequest(
     string? PlexUrl,
     string? PlexToken,
     IReadOnlyList<string>? MediaRoots,
-    int? SyncIntervalMinutes);
+    int? SyncIntervalMinutes,
+    bool? WebSocketEnabled = null);
 
 public sealed record UpdateAppSettingsResult(bool Success, IReadOnlyList<string> Errors)
 {
@@ -68,7 +69,8 @@ public sealed class UpdateAppSettingsUseCase
         }
 
         var token = request.PlexToken is null ? current.PlexToken : request.PlexToken.Trim();
-        await _store.SaveAsync(new AppSettingsSnapshot(normalizedUrl, token, mediaRoots, current.AutoPlayEnabled, current.JwtSecret));
+        var webSocketEnabled = request.WebSocketEnabled ?? current.WebSocketEnabled;
+        await _store.SaveAsync(new AppSettingsSnapshot(normalizedUrl, token, mediaRoots, current.AutoPlayEnabled, current.JwtSecret, webSocketEnabled));
 
         return UpdateAppSettingsResult.Ok();
     }

@@ -64,5 +64,20 @@
 
 **Nota**: Nenhuma das otimizações introduz novos vetores de ataque. O file cache opera apenas sobre paths já validados pelo `IPathResolver`.
 
-### Goldfish UX — Design/UX
-- **Sem achados**: Esta change é backend-only. Nenhuma interação com UI é afetada. O trace/timeline UI continua funcionando da mesma forma.
+### Goldfish UX — Design/UX (3 CRITICAL, 2 WARNING)
+
+**UX-1. [CRITICAL] Sem feedback visível para ganho de performance**
+- **Resolvido**: Task 6 — adicionar `durationSeconds` ao `lastProcessing` em `DashboardEndpoints.cs`, exibir no `DashboardView.vue` com `formatDuration()`. O usuário verá "18:50" → "<5:00" visualmente.
+
+**UX-2. [CRITICAL] WebSocket sync sem toggle na UI**
+- **Resolvido**: Task 7 — adicionar `WebSocketEnabled` à `IAppSettingsStore`, persistir no SQLite, expor em `SettingsEndpoints.cs`, adicionar toggle na aba Plex do `SettingsView.vue`. Segue padrão da app (config na UI).
+
+**UX-3. [CRITICAL] Lógica stale conflita com modelo event-driven**
+- **Resolvido**: Task 8 — se `websocketEnabled=true`, desabilitar auto-sync stale check. Poll interval reduzido para 15s (apenas monitorar). Sem dupla execução.
+
+**UX-4. [WARNING] File cache skip silencioso**
+- **Aceito como não-blocker**: O count de `skipped` já aparece no dashboard. Diferenciação cache hit vs "already marked" pode ser adicionada em future iteration. Não é crítico para a primeira release.
+
+**UX-5. [WARNING] Telemetry tags sem integração na UI**
+- **Aceito como não-blocker**: Tags de OpenTelemetry (`intro.source`, `credits.source`) vão para o sistema de logs. Não há requisito de exibir tags específicas na UI. Logs existentes já mostram status de detecção.
+

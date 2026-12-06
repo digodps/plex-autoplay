@@ -46,6 +46,7 @@ const settings = ref({
   mediaRoots: [] as string[],
   syncIntervalMinutes: 60,
   autoPlay: true,
+  websocketEnabled: false,
 })
 
 const mediaRootInput = ref('')
@@ -80,6 +81,7 @@ async function loadSettings() {
         mediaRoots: data.media_roots || [],
         syncIntervalMinutes: data.sync_interval_minutes || 60,
         autoPlay: true,
+        websocketEnabled: data.websocket_enabled ?? false,
       }
     }
   } catch (e) {
@@ -175,6 +177,7 @@ async function saveSettings() {
       plexToken: settings.value.plexToken || undefined,
       mediaRoots: settings.value.mediaRoots,
       syncIntervalMinutes: settings.value.syncIntervalMinutes,
+      websocketEnabled: settings.value.websocketEnabled,
     })
     if (response.ok) {
       toast.success(t('settings.saved'))
@@ -342,6 +345,28 @@ onMounted(() => {
           <div class="border-t border-border-faint pt-6">
             <label class="block text-sm font-medium text-text-secondary mb-1.5">{{ t('settings.syncInterval') }}</label>
             <input v-model.number="settings.syncIntervalMinutes" type="number" class="input w-32" min="5" max="1440" step="5" />
+          </div>
+
+          <div class="border-t border-border-faint pt-6">
+            <div class="flex items-center justify-between">
+              <div>
+                <label class="text-sm font-medium text-text-secondary">{{ t('settings.websocketEnabled') }}</label>
+                <p class="text-xs text-text-muted mt-0.5">{{ t('settings.websocketEnabledHelp') }}</p>
+              </div>
+              <button
+                @click="settings.websocketEnabled = !settings.websocketEnabled"
+                :class="settings.websocketEnabled ? 'bg-primary' : 'bg-gray-700'"
+                class="relative inline-flex h-6 w-11 items-center rounded-full transition-colors"
+                role="switch"
+                :aria-checked="settings.websocketEnabled"
+                data-testid="websocket-enabled-toggle"
+              >
+                <span
+                  :class="settings.websocketEnabled ? 'translate-x-6' : 'translate-x-1'"
+                  class="inline-block h-4 w-4 transform rounded-full bg-white transition-transform"
+                />
+              </button>
+            </div>
           </div>
 
           <div class="border-t border-border-faint pt-6">

@@ -101,6 +101,7 @@
     "processed": "Processados",
     "skipped": "Pulados",
     "errors": "Erros",
+    "duration": "Duração",
     "status": {
       "queued": "Na fila",
       "running": "Executando",
@@ -178,6 +179,8 @@
     "noFolders": "Nenhuma subpasta",
     "hiddenFoldersNote": "Pastas ocultas não são exibidas",
     "syncInterval": "Intervalo de Sincronização (minutos)",
+    "websocketEnabled": "Sincronismo em Tempo Real",
+    "websocketEnabledHelp": "Ativar WebSocket para detecção automática de novos episódios",
     "themeMode": "Modo do Tema",
     "save": "Salvar",
     "saved": "Salvo!",

@@ -32,7 +32,8 @@ public sealed class SqliteAppSettingsStore : IAppSettingsStore
             Get(values, AppSettingKeys.PlexToken, ""),
             mediaRoots,
             GetBool(values, AppSettingKeys.AutoPlayEnabled, defaults.AutoPlayEnabled),
-            Get(values, AppSettingKeys.JwtSecret, defaults.JwtSecret));
+            Get(values, AppSettingKeys.JwtSecret, defaults.JwtSecret),
+            GetBool(values, AppSettingKeys.WebSocketEnabled, defaults.WebSocketEnabled));
     }
 
     private static bool GetBool(IReadOnlyDictionary<string, string> values, string key, bool fallback) =>
@@ -50,7 +51,8 @@ public sealed class SqliteAppSettingsStore : IAppSettingsStore
             [AppSettingKeys.PlexToken] = settings.PlexToken,
             [AppSettingKeys.JwtSecret] = settings.JwtSecret,
             [AppSettingKeys.MediaRoots] = MediaRoots.Serialize(settings.MediaRoots),
-            [AppSettingKeys.AutoPlayEnabled] = settings.AutoPlayEnabled.ToString().ToLowerInvariant()
+            [AppSettingKeys.AutoPlayEnabled] = settings.AutoPlayEnabled.ToString().ToLowerInvariant(),
+            [AppSettingKeys.WebSocketEnabled] = settings.WebSocketEnabled.ToString().ToLowerInvariant()
         };
 
         foreach (var (key, value) in values)
@@ -99,6 +101,7 @@ public static class AppSettingsSeeder
                     AppSettingKeys.JwtSecret => GenerateJwtSecret(),
                     AppSettingKeys.MediaRoots => "",
                     AppSettingKeys.AutoPlayEnabled => AppSettingDefaults.AutoPlayEnabled.ToString().ToLowerInvariant(),
+                    AppSettingKeys.WebSocketEnabled => AppSettingDefaults.WebSocketEnabled.ToString().ToLowerInvariant(),
                     _ => ""
                 };
 

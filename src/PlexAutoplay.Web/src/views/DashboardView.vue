@@ -13,13 +13,21 @@ const router = useRouter()
 const authStore = useAuthStore()
 const toast = useToast()
 const { t } = useI18n()
-const { lastProcessing, refresh: refreshSyncStatus } = useSyncStatus()
+const { lastProcessing, refresh: refreshSyncStatus, isSyncRunning } = useSyncStatus()
 
 const SYNC_INTERVAL_MINUTES = 5
+const websocketEnabled = ref(false)
+let pollInterval: ReturnType<typeof setInterval> | null = null
 
 function formatDateTime(iso: string): string {
   const d = new Date(iso)
   return d.toLocaleString()
+}
+
+function formatDuration(seconds: number): string {
+  if (seconds < 60) return `${seconds}s`
+  if (seconds < 3600) return `${Math.floor(seconds / 60)}m ${seconds % 60}s`
+  return `${Math.floor(seconds / 3600)}h ${Math.floor((seconds % 3600) / 60)}m`
 }
 
 function getStatusBadgeClass(status: string): string {
@@ -232,13 +240,53 @@ function isStale(): boolean {
   return diffMin > SYNC_INTERVAL_MINUTES
 }
 
-onMounted(async () => {
-  await loadDashboard()
+/**
+ * Load websocket-enabled setting from backend.
+ */
+async function loadSettings() {
+  try {
+    const response = await api.settings.get()
+    if (response.ok) {
+      const data = await response.json()
+      websocketEnabled.value = data.websocket_enabled ?? false
+    }
+  } catch {
+    // Ignore errors
+  }
+}
 
-  // Auto-sync if data is stale (run in background, don't block mount)
-  if (isStale()) {
+/**
+ * Start polling with interval based on WebSocket status.
+ */
+function startStatusPolling() {
+  if (pollInterval) clearInterval(pollInterval)
+  const interval = websocketEnabled.value ? 15000 : 5000
+  pollInterval = setInterval(fetchSyncStatus, interval)
+}
+
+async function fetchSyncStatus() {
+  try {
+    const response = await api.dashboard.summary()
+    if (response.ok) {
+      const data = await response.json()
+      lastProcessing.value = data.lastProcessing ?? null
+      isSyncRunning.value = data.lastProcessing?.status === 'running' || data.lastProcessing?.status === 'queued'
+    }
+  } catch {
+    // Ignore errors
+  }
+}
+
+onMounted(async () => {
+  await Promise.all([loadDashboard(), loadSettings()])
+
+  // Auto-sync only when WebSocket is NOT active (event-driven when WebSocket is on)
+  if (!websocketEnabled.value && isStale()) {
     startSync()
   }
+
+  // Start status polling with correct interval for WebSocket state
+  startStatusPolling()
 
   setupEventSource()
 })
@@ -249,6 +297,10 @@ onUnmounted(() => {
     eventSource = null
   }
   stopPolling()
+  if (pollInterval) {
+    clearInterval(pollInterval)
+    pollInterval = null
+  }
 })
 
 async function scanLibraries() {
@@ -397,6 +449,10 @@ async function scanLibraries() {
           {{ t('dashboard.processed') }}: {{ lastProcessing.processed }} ·
           {{ t('dashboard.skipped') }}: {{ lastProcessing.skipped }} ·
           {{ t('dashboard.errors') }}: {{ lastProcessing.errors }}
+        </div>
+        <div v-if="lastProcessing?.durationSeconds" class="text-sm text-text-tertiary mt-1">
+          <Icon name="Timer" :size="14" class="inline mr-1" />
+          {{ formatDuration(lastProcessing.durationSeconds) }}
         </div>
 
         <!-- Sync Info: lastSyncAt + Sync Now button -->

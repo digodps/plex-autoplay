@@ -43,6 +43,7 @@ public static class DashboardEndpoints
                     processed = last.Processed,
                     skipped = last.Skipped,
                     errors = last.Errors,
+                    durationSeconds = last.DurationSeconds,
                     startedAt = last.CreatedAt,
                     finishedAt = last.UpdatedAt
                 },

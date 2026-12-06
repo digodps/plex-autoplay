@@ -225,6 +225,15 @@ public static class DatabaseInitializer
         (47, "ALTER TABLE Markers ADD COLUMN SyncedAt TEXT DEFAULT (datetime('now'))", true),
         (48, "ALTER TABLE Movie ADD COLUMN SyncedAt TEXT NOT NULL DEFAULT (datetime('now'))", true),
         (49, "ALTER TABLE SeriesEpisode ADD COLUMN SyncedAt TEXT NOT NULL DEFAULT (datetime('now'))", true),
+        (50, """
+            CREATE TABLE IF NOT EXISTS MarkerFileCache (
+                FilePath TEXT NOT NULL PRIMARY KEY,
+                LastSize INTEGER NOT NULL,
+                LastHash TEXT NOT NULL,
+                LastMtimeTicks INTEGER NOT NULL,
+                LastDetected TEXT NOT NULL DEFAULT (datetime('now'))
+            )
+            """, false),
     ];
 
     public static async Task InitializeAsync(string connectionString)

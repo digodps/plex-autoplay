@@ -6,6 +6,7 @@ using PlexAutoplay.Domain.Entities;
 using PlexAutoplay.Domain.Ports;
 using System.Collections.Generic;
 using System.Data.Common;
+using System.Text;
 using System.Threading.Tasks;
 
 public class SqliteMarkerRepository : IMarkerRepository
@@ -113,6 +114,40 @@ public class SqliteMarkerRepository : IMarkerRepository
                 "DELETE FROM Markers WHERE RatingKey = @RatingKey",
                 new { RatingKey = episodeRatingKey });
         });
+    }
+
+    public async Task<HashSet<(string RatingKey, string Kind)>> GetAllByRatingKeysAsync(IEnumerable<string> ratingKeys)
+    {
+        using var conn = CreateConnection();
+        var keys = ratingKeys.Distinct().ToList();
+        const int chunkSize = 500;
+        var result = new HashSet<(string RatingKey, string Kind)>();
+
+        for (var i = 0; i < keys.Count; i += chunkSize)
+        {
+            var chunk = keys.Skip(i).Take(chunkSize).ToList();
+            // Dapper expands IEnumerable to named parameters automatically.
+            // Using @key with manual expansion produces @0, @1, @2... —
+            // same prefix preserves query plan cache for chunks of the same size.
+            var cmd = new StringBuilder("SELECT RatingKey, Kind FROM Markers WHERE RatingKey IN (");
+            var args = new Dictionary<string, object?>();
+            for (var j = 0; j < chunk.Count; j++)
+            {
+                if (j > 0) cmd.Append(',');
+                cmd.Append('@');
+                cmd.Append(j); // @0, @1, @2...
+                args[$"@{j}"] = chunk[j];
+            }
+            cmd.Append(") AND Kind IN ('intro', 'credits')");
+
+            var parameters = new DynamicParameters();
+            foreach (var (k, v) in args) parameters.Add(k, v);
+
+            var rows = await conn.QueryAsync<(string RatingKey, string Kind)>(cmd.ToString(), parameters);
+            foreach (var row in rows) result.Add(row);
+        }
+
+        return result;
     }
 
     /// <summary>

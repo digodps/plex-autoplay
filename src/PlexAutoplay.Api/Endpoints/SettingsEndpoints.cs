@@ -27,7 +27,8 @@ public static class SettingsEndpoints
                 request.PlexUrl,
                 request.PlexToken,
                 request.MediaRoots,
-                request.SyncIntervalMinutes));
+                request.SyncIntervalMinutes,
+                request.WebSocketEnabled));
 
             if (!result.Success)
             {
@@ -43,7 +44,8 @@ public static class SettingsEndpoints
         plex_url = settings.PlexUrl,
         plex_token_set = settings.PlexTokenSet,
         media_roots = settings.MediaRoots,
-        autoplay_enabled = settings.AutoPlayEnabled
+        autoplay_enabled = settings.AutoPlayEnabled,
+        websocket_enabled = settings.WebSocketEnabled
     };
 
     public sealed class SettingsRequest
@@ -59,5 +61,8 @@ public static class SettingsEndpoints
 
         [JsonPropertyName("sync_interval_minutes")]
         public int? SyncIntervalMinutes { get; set; }
+
+        [JsonPropertyName("websocket_enabled")]
+        public bool? WebSocketEnabled { get; set; }
     }
 }

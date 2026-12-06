@@ -52,30 +52,51 @@ public class FfmpegMarkerDetector : IMarkerDetector
         var intro = FindChapterMarker(chapters, IntroChapterNames, "intro");
         var credits = FindChapterMarker(chapters, CreditsChapterNames, "credits");
 
-        // Audio analysis is only needed where the container has no usable chapter metadata.
-        var silenceSegments = intro == null || credits == null
+        // Fast path: chapters have both intro AND credits → return immediately.
+        if (intro != null && credits != null)
+        {
+            activity?.SetTag("intro.source", "chapter");
+            activity?.SetTag("credits.source", "chapter");
+            activity?.SetTag("fast.path", "true");
+            return new[] { intro, credits };
+        }
+
+        // CRITICAL FIX: need duration for credits last-15% check even when intro exists via chapters.
+        // Without this, durationMs=0 when intro has a chapter, preventing credits detection.
+        var hasIntro = intro != null;
+        var hasCredits = credits != null;
+
+        // Run silencedetect only if intro OR credits is missing.
+        var silenceSegments = !hasIntro || !hasCredits
             ? RunSilenceDetect(filePath, activity)
             : new List<SilenceSegment>();
-        var durationMs = intro == null || credits == null ? GetDurationMs(filePath, activity) : 0;
 
-        if (intro == null)
+        // CRITICAL FIX: need duration whenever credits is null (for last 15% credits check).
+        var durationMs = !hasCredits ? GetDurationMs(filePath, activity) : 0;
+
+        // Intro: detect from silence if not found in chapters.
+        Marker? introFromSilence = null;
+        if (!hasIntro)
         {
-            intro = DetectIntroFromSilence(filePath, silenceSegments, durationMs, activity);
-            if (intro != null) activity?.SetTag("intro.source", "silence");
+            introFromSilence = DetectIntroFromSilence(filePath, silenceSegments, durationMs, activity);
+            if (introFromSilence != null)
+                activity?.SetTag("intro.source", "silence");
         }
         else
         {
             activity?.SetTag("intro.source", "chapter");
         }
 
-        if (credits == null && durationMs > MinCreditsDurationMs)
+        // Credits: detect from silence if not found in chapters.
+        // Requires duration >= MinCreditsDurationMs to be meaningful.
+        Marker? creditsFromSilence = null;
+        if (!hasCredits && durationMs >= MinCreditsDurationMs)
         {
-            // Credits: last silence inside the final 15% of the file.
             var creditsThreshold = durationMs * 0.85;
             var creditsSegment = silenceSegments.LastOrDefault(s => s.StartMs >= creditsThreshold);
             if (creditsSegment != null)
             {
-                credits = new Marker
+                creditsFromSilence = new Marker
                 {
                     RatingKey = "", // Set by caller
                     Kind = "credits",
@@ -86,11 +107,23 @@ public class FfmpegMarkerDetector : IMarkerDetector
                 activity?.SetTag("credits.source", "silence");
             }
         }
+        else if (!hasCredits)
+        {
+            activity?.SetTag("credits.source", "too_short");
+        }
+        else
+        {
+            activity?.SetTag("credits.source", "chapter");
+        }
 
         if (intro != null) markers.Add(intro);
+        else if (introFromSilence != null) markers.Add(introFromSilence);
+
         if (credits != null) markers.Add(credits);
+        else if (creditsFromSilence != null) markers.Add(creditsFromSilence);
 
         activity?.SetTag("markers.detected", markers.Count);
+        activity?.SetTag("fast.path", markers.Count == 2 && introFromSilence == null && creditsFromSilence == null ? "true" : "false");
         return markers;
     }
 

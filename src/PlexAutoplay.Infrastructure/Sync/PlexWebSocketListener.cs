@@ -2,6 +2,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using PlexAutoplay.Application;
 using PlexAutoplay.Domain.Ports;
+using System.Collections.Concurrent;
 using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
@@ -23,8 +24,11 @@ public class PlexWebSocketListener : BackgroundService
     private ClientWebSocket? _webSocket;
     private volatile bool _isRunning;
     private int _reconnectAttempts;
+    private readonly ConcurrentDictionary<string, DateTime> _lastSeenItems = new();
+    private readonly object _lastSeenLock = new();
     private readonly TimeSpan _debounceWindow;
     private readonly TimeSpan _sseReconnectCheckInterval;
+    private readonly TimeSpan _maxDeltaAge;
     private string? _currentPlexUrl;
     private string? _currentPlexToken;
 
@@ -38,6 +42,13 @@ public class PlexWebSocketListener : BackgroundService
         _scanJobs = scanJobs;
         _debounceWindow = TimeSpan.FromSeconds(5);
         _sseReconnectCheckInterval = TimeSpan.FromSeconds(60);
+
+        // Max age for delta events — events older than this are ignored
+        var maxAgeMinutes = Environment.GetEnvironmentVariable("WEBSOCKET_SYNC_MAX_DELTA_AGE_MINUTES");
+        _maxDeltaAge = int.TryParse(maxAgeMinutes, out var minutes) && minutes > 0
+            ? TimeSpan.FromMinutes(minutes)
+            : TimeSpan.FromMinutes(60); // default 60 min
+
         _debounceManager = new DebounceManager(_debounceWindow, OnDebounceTimeout);
     }
 
@@ -345,8 +356,17 @@ public class PlexWebSocketListener : BackgroundService
                 {
                     // Extract rating key from path like "/library/metadata/217448"
                     var ratingKey = ExtractRatingKey(itemID);
-                    _logger.LogInformation("PlexWebSocketListener: timeline ready — enqueueing delta sync for ratingKey={RatingKey}", ratingKey);
-                    EnqueueDeltaSync(ratingKey, libraryKey, "timeline:ready");
+                    
+                    // Check if event is recent enough to enqueue
+                    if (ShouldEnqueueDeltaAsync(itemID))
+                    {
+                        _logger.LogInformation("PlexWebSocketListener: timeline ready — enqueueing delta sync for ratingKey={RatingKey}", ratingKey);
+                        EnqueueDeltaSync(ratingKey, libraryKey, "timeline:ready");
+                    }
+                    else
+                    {
+                        _logger.LogDebug("PlexWebSocketListener: skipping stale timeline event for itemID={ItemID}", itemID);
+                    }
                 }
             }
             // state=9: item deleted — C2: validar existência antes de processar
@@ -357,10 +377,16 @@ public class PlexWebSocketListener : BackgroundService
                     var ratingKey = ExtractRatingKey(itemID);
                     _logger.LogInformation("PlexWebSocketListener: timeline deleted — checking if item still exists for ratingKey={RatingKey}", ratingKey);
                     // C2: Only enqueue delete if we have a rating key (item exists in our DB)
-                    // If ratingKey is empty or the item was never indexed, skip silently
                     if (!string.IsNullOrEmpty(ratingKey) && ratingKey.Length > 0)
                     {
-                        EnqueueDeltaSync(ratingKey, libraryKey, "timeline:deleted");
+                        if (ShouldEnqueueDeltaAsync(itemID))
+                        {
+                            EnqueueDeltaSync(ratingKey, libraryKey, "timeline:deleted");
+                        }
+                        else
+                        {
+                            _logger.LogDebug("PlexWebSocketListener: skipping stale delete event for itemID={ItemID}", itemID);
+                        }
                     }
                     else
                     {
@@ -422,6 +448,27 @@ public class PlexWebSocketListener : BackgroundService
         // Extract from paths like "/library/metadata/217448" or "/library/metadata/217448/allLeaves"
         var parts = itemPath.Split('/');
         return parts.Length >= 4 ? parts[3] : itemPath;
+    }
+
+    /// <summary>
+    /// Verifica se um delta sync para um item específico deve ser enfileirado.
+    /// Filtra eventos antigos (mais velhos que MAX_DELTA_AGE_MINUTES) para evitar
+    /// processar mudanças já resolvidas pelo polling periódico.
+    /// </summary>
+    public bool ShouldEnqueueDeltaAsync(string itemID)
+    {
+        var now = DateTime.UtcNow;
+        var lastSeen = _lastSeenItems.GetOrAdd(itemID, _ => now);
+
+        // If no previous timestamp or within max age, allow enqueue
+        if (now - lastSeen <= _maxDeltaAge)
+        {
+            _lastSeenItems[itemID] = now;
+            return true;
+        }
+
+        // Event is too stale — skip it
+        return false;
     }
 
     private void EnqueueDeltaSync(string itemRatingKey, string? libraryKey, string eventType)

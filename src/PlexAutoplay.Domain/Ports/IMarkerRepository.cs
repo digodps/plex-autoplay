@@ -30,4 +30,10 @@ public interface IMarkerRepository
     /// Default implementation calls AddAsync; override for retry behavior.
     /// </summary>
     public Task AddAsyncWithRetry(Marker marker) => AddAsync(marker);
+
+    /// <summary>
+    /// Busca todos os pares (RatingKey, Kind) de marcadores para as keys informadas.
+    /// Usa bulk query com chunks para eficiência (evita N queries individuais).
+    /// </summary>
+    Task<HashSet<(string RatingKey, string Kind)>> GetAllByRatingKeysAsync(IEnumerable<string> ratingKeys);
 }

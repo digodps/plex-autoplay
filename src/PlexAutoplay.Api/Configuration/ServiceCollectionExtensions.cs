@@ -160,6 +160,10 @@ public static class ServiceCollectionExtensions
                 introLoudnessThresholdDb: markerConfig.GetValue<double>("IntroLoudnessThresholdDb", -20.0),
                 introLowConfidenceThresholdDb: markerConfig.GetValue<double>("IntroLowConfidenceThresholdDb", -30.0)));
 
+        // Marker file cache — avoids unnecessary ffprobe for unchanged files
+        services.AddSingleton<IMarkerFileCache>(
+            new PlexAutoplay.Infrastructure.Persistence.Repositories.SqliteMarkerFileCache(sqliteConnectionString));
+
         // Scan persistence (SQLite)
         services.AddSingleton<IScanJobRepository>(sp =>
             new SqliteScanJobRepository(sqliteConnectionString));

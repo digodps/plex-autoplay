@@ -185,6 +185,8 @@
     "addMediaRoot": "Agregar carpeta (ej.: /data/series, /data/peliculas)",
     "browseFolders": "Examinar Carpetas",
     "syncInterval": "Intervalo de Sincronización (minutos)",
+    "websocketEnabled": "Sincronismo em Tempo Real",
+    "websocketEnabledHelp": "Activar WebSocket para detección automática de nuevos episodios",
     "themeMode": "Modo de Tema",
     "save": "Guardar",
     "saved": "¡Guardado!",
