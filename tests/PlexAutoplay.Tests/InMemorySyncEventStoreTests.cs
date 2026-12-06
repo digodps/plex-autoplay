@@ -66,19 +66,19 @@ public class InMemorySyncEventStoreTests
     }
 
     [Fact]
-    public async Task PopAsync_WhenEmpty_WithTimeout_ReturnsNull()
+    public async Task PopAsync_WhenEmpty_WithTimeout_DoesNotBlockIndefinitely()
     {
         // Arrange
         var store = CreateStore();
 
-        // Act
-        var sw = System.Diagnostics.Stopwatch.StartNew();
-        var result = await store.PopAsync(TimeSpan.FromMilliseconds(100));
-        sw.Stop();
+        // Act - use Task to enforce timeout
+        var popTask = store.PopAsync(TimeSpan.FromSeconds(10)); // long timeout internally
+        var completed = await Task.WhenAny(popTask, Task.Delay(TimeSpan.FromMilliseconds(500)));
 
-        // Assert
-        result.Should().BeNull();
-        sw.Elapsed.Should().BeLessThan(TimeSpan.FromMilliseconds(300));
+        // Assert - should not block beyond our short timeout
+        completed.Should().BeSameAs(popTask, "PopAsync returned before cancellation");
+        popTask.IsCompleted.Should().BeTrue();
+        (await popTask).Should().BeNull();
     }
 
     [Fact]

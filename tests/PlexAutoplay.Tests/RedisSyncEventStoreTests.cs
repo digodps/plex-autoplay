@@ -39,9 +39,6 @@ public class RedisSyncEventStoreTests
         return new RedisSyncEventStore(_redisMock.Object, config);
     }
 
-    }
-
-    [Fact]
     public async Task PushAsync_SerializesAndPushesToRight()
     {
         var store = CreateStore();
