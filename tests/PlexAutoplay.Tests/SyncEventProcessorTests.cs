@@ -24,13 +24,6 @@ public class SyncEventProcessorTests
             RetryCount: retryCount,
             JobId: jobId);
 
-    private Mock<IConfigurationRoot> CreateConfigMock(int maxRetries)
-    {
-        var configMock = new Mock<IConfigurationRoot>();
-        configMock.Setup(c => c["SyncEventMaxRetries"]).Returns(maxRetries.ToString());
-        return configMock;
-    }
-
     private SyncEventProcessor CreateSut(
         Mock<ISyncEventStore>? eventStore = null,
         Mock<IAppSettingsStore>? settings = null,
@@ -38,8 +31,7 @@ public class SyncEventProcessorTests
         Mock<ISyncRequestFactory>? requestFactory = null,
         Mock<IScanJobRepository>? scanJobs = null,
         int? maxRetries = null,
-        Mock<ILogger<SyncEventProcessor>>? logger = null,
-        Mock<IConfigurationRoot>? config = null)
+        Mock<ILogger<SyncEventProcessor>>? logger = null)
     {
         eventStore ??= new Mock<ISyncEventStore>();
         settings ??= new Mock<IAppSettingsStore>();
@@ -50,9 +42,14 @@ public class SyncEventProcessorTests
             .Returns((SyncEvent e) => new FileSystemAwareSyncUseCase.SyncRequest(
                 e.Type.ToSyncMode(), e.LibraryKey, e.SeriesKey, e.EpisodeKey));
         scanJobs ??= new Mock<IScanJobRepository>();
-        config ??= CreateConfigMock(maxRetries ?? 3);
-
+        maxRetries ??= 3;
         var loggerMock = logger ?? new Mock<ILogger<SyncEventProcessor>>();
+
+        // Setup configuration: GetValue uses GetSection(key).Value internally
+        var sectionMock = new Mock<IConfigurationSection>();
+        sectionMock.Setup(s => s.Value).Returns(maxRetries.Value.ToString());
+        var configMock = new Mock<IConfigurationRoot>();
+        configMock.Setup(c => c.GetSection("SyncEventMaxRetries")).Returns(sectionMock.Object);
 
         return new SyncEventProcessor(
             loggerMock.Object,
@@ -61,13 +58,12 @@ public class SyncEventProcessorTests
             syncRunner.Object,
             requestFactory.Object,
             scanJobs.Object,
-            config.Object);
+            configMock.Object);
     }
 
     [Fact]
     public async Task ProcessAsync_ValidEvent_CallsSyncRunnerRunAsync()
     {
-        // Arrange
         var eventStore = new Mock<ISyncEventStore>();
         var eventToProcess = CreateTestEvent(retryCount: 0);
         var syncRunner = new Mock<ISyncRunner>();
@@ -84,10 +80,8 @@ public class SyncEventProcessorTests
             syncRunner: syncRunner,
             requestFactory: requestFactory);
 
-        // Act
         await sut.ProcessAsync(eventToProcess);
 
-        // Assert: SyncRunner.RunAsync was called
         syncRunner.Verify(
             x => x.RunAsync(
                 It.IsAny<FileSystemAwareSyncUseCase.SyncRequest>(),
@@ -97,14 +91,12 @@ public class SyncEventProcessorTests
                 It.IsAny<FileSystemAwareSyncUseCase.ScanForceMode>()),
             Times.Once());
 
-        // Assert: No push-back occurred (success)
         eventStore.Verify(x => x.PushAsync(It.IsAny<SyncEvent>(), It.IsAny<CancellationToken>()), Times.Never());
     }
 
     [Fact]
     public async Task ProcessAsync_ValidEventWithNullRetryCount_CallsSyncRunnerRunAsync()
     {
-        // Arrange
         var eventStore = new Mock<ISyncEventStore>();
         var eventToProcess = CreateTestEvent(retryCount: null);
         var syncRunner = new Mock<ISyncRunner>();
@@ -121,10 +113,8 @@ public class SyncEventProcessorTests
             syncRunner: syncRunner,
             requestFactory: requestFactory);
 
-        // Act
         await sut.ProcessAsync(eventToProcess);
 
-        // Assert: SyncRunner.RunAsync was called
         syncRunner.Verify(
             x => x.RunAsync(
                 It.IsAny<FileSystemAwareSyncUseCase.SyncRequest>(),
@@ -138,13 +128,16 @@ public class SyncEventProcessorTests
     [Fact]
     public async Task ProcessAsync_RetryCountLessThanMax_PushesBackWithIncrementedRetryCount()
     {
-        // Arrange — maxRetries = 3, current RetryCount = 1 → should push back with 2
         var eventStore = new Mock<ISyncEventStore>();
         var settings = new Mock<IAppSettingsStore>();
         settings.Setup(s => s.GetAsync()).ReturnsAsync(AppSettingsSnapshot.Defaults);
         var syncRunner = new Mock<ISyncRunner>();
-
-        syncRunner.Setup(x => x.RunAsync(It.IsAny<FileSystemAwareSyncUseCase.SyncRequest>(), It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>(), It.IsAny<string?>(), It.IsAny<FileSystemAwareSyncUseCase.ScanForceMode>()))
+        syncRunner.Setup(x => x.RunAsync(
+                It.IsAny<FileSystemAwareSyncUseCase.SyncRequest>(),
+                It.IsAny<IReadOnlyList<string>>(),
+                It.IsAny<CancellationToken>(),
+                It.IsAny<string?>(),
+                It.IsAny<FileSystemAwareSyncUseCase.ScanForceMode>()))
             .ThrowsAsync(new InvalidOperationException("Simulated processing failure"));
 
         var requestFactory = new Mock<ISyncRequestFactory>();
@@ -160,16 +153,11 @@ public class SyncEventProcessorTests
             maxRetries: 3);
 
         var originalEvent = CreateTestEvent(retryCount: 1, jobId: "job-1");
-
-        // Act
         await sut.ProcessAsync(originalEvent);
 
-        // Assert: PushAsync was called with RetryCount incremented
         eventStore.Verify(
             x => x.PushAsync(
-                It.Is<SyncEvent>(e =>
-                    e.EventId == originalEvent.EventId &&
-                    e.RetryCount == 2),
+                It.Is<SyncEvent>(e => e.EventId == originalEvent.EventId && e.RetryCount == 2),
                 It.IsAny<CancellationToken>()),
             Times.Once());
     }
@@ -177,13 +165,16 @@ public class SyncEventProcessorTests
     [Fact]
     public async Task ProcessAsync_RetryCountGteMax_CallsHandlePermanentFailureAsync()
     {
-        // Arrange — maxRetries = 3, current RetryCount = 3 → permanent failure
         var eventStore = new Mock<ISyncEventStore>();
         var settings = new Mock<IAppSettingsStore>();
         settings.Setup(s => s.GetAsync()).ReturnsAsync(AppSettingsSnapshot.Defaults);
         var syncRunner = new Mock<ISyncRunner>();
-
-        syncRunner.Setup(x => x.RunAsync(It.IsAny<FileSystemAwareSyncUseCase.SyncRequest>(), It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>(), It.IsAny<string?>(), It.IsAny<FileSystemAwareSyncUseCase.ScanForceMode>()))
+        syncRunner.Setup(x => x.RunAsync(
+                It.IsAny<FileSystemAwareSyncUseCase.SyncRequest>(),
+                It.IsAny<IReadOnlyList<string>>(),
+                It.IsAny<CancellationToken>(),
+                It.IsAny<string?>(),
+                It.IsAny<FileSystemAwareSyncUseCase.ScanForceMode>()))
             .ThrowsAsync(new InvalidOperationException("Simulated processing failure"));
 
         var requestFactory = new Mock<ISyncRequestFactory>();
@@ -204,36 +195,31 @@ public class SyncEventProcessorTests
             maxRetries: 3);
 
         var originalEvent = CreateTestEvent(retryCount: 3, jobId: "job-1");
-
-        // Act
         await sut.ProcessAsync(originalEvent);
 
-        // Assert: Job status was set to failed
-        scanJobs.Verify(
-            x => x.GetAsync("job-1"),
-            Times.Once());
+        scanJobs.Verify(x => x.GetAsync("job-1"), Times.Once());
         scanJobs.Verify(
             x => x.UpdateAsync(
-                It.Is<ScanJob>(j =>
-                    j.Status == "failed" &&
-                    j.ErrorMessage != null &&
+                It.Is<ScanJob>(j => j.Status == "failed" && j.ErrorMessage != null &&
                     j.ErrorMessage.Contains("Processing failed after 3 retries"))),
             Times.Once());
 
-        // Assert: No push-back (permanent failure = no retry)
         eventStore.Verify(x => x.PushAsync(It.IsAny<SyncEvent>(), It.IsAny<CancellationToken>()), Times.Never());
     }
 
     [Fact]
     public async Task ProcessAsync_Exception_WithRetryCountIncremented_PushesBack()
     {
-        // Arrange — maxRetries = 5, current RetryCount = 0 → push back with 1
         var eventStore = new Mock<ISyncEventStore>();
         var settings = new Mock<IAppSettingsStore>();
         settings.Setup(s => s.GetAsync()).ReturnsAsync(AppSettingsSnapshot.Defaults);
         var syncRunner = new Mock<ISyncRunner>();
-
-        syncRunner.Setup(x => x.RunAsync(It.IsAny<FileSystemAwareSyncUseCase.SyncRequest>(), It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>(), It.IsAny<string?>(), It.IsAny<FileSystemAwareSyncUseCase.ScanForceMode>()))
+        syncRunner.Setup(x => x.RunAsync(
+                It.IsAny<FileSystemAwareSyncUseCase.SyncRequest>(),
+                It.IsAny<IReadOnlyList<string>>(),
+                It.IsAny<CancellationToken>(),
+                It.IsAny<string?>(),
+                It.IsAny<FileSystemAwareSyncUseCase.ScanForceMode>()))
             .ThrowsAsync(new TimeoutException("Simulated timeout"));
 
         var requestFactory = new Mock<ISyncRequestFactory>();
@@ -252,20 +238,14 @@ public class SyncEventProcessorTests
             maxRetries: 5);
 
         var originalEvent = CreateTestEvent(retryCount: 0, jobId: "job-2");
-
-        // Act
         await sut.ProcessAsync(originalEvent);
 
-        // Assert: PushAsync was called with RetryCount incremented from 0 → 1
         eventStore.Verify(
             x => x.PushAsync(
-                It.Is<SyncEvent>(e =>
-                    e.EventId == originalEvent.EventId &&
-                    e.RetryCount == 1),
+                It.Is<SyncEvent>(e => e.EventId == originalEvent.EventId && e.RetryCount == 1),
                 It.IsAny<CancellationToken>()),
             Times.Once());
 
-        // Assert: Error was logged
         logger.Verify(
             x => x.Log(
                 LogLevel.Error,
@@ -279,14 +259,17 @@ public class SyncEventProcessorTests
     [Fact]
     public async Task ProcessAsync_PermanentFailure_LogsError()
     {
-        // Arrange
         var logger = new Mock<ILogger<SyncEventProcessor>>();
         var eventStore = new Mock<ISyncEventStore>();
         var settings = new Mock<IAppSettingsStore>();
         settings.Setup(s => s.GetAsync()).ReturnsAsync(AppSettingsSnapshot.Defaults);
         var syncRunner = new Mock<ISyncRunner>();
-
-        syncRunner.Setup(x => x.RunAsync(It.IsAny<FileSystemAwareSyncUseCase.SyncRequest>(), It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>(), It.IsAny<string?>(), It.IsAny<FileSystemAwareSyncUseCase.ScanForceMode>()))
+        syncRunner.Setup(x => x.RunAsync(
+                It.IsAny<FileSystemAwareSyncUseCase.SyncRequest>(),
+                It.IsAny<IReadOnlyList<string>>(),
+                It.IsAny<CancellationToken>(),
+                It.IsAny<string?>(),
+                It.IsAny<FileSystemAwareSyncUseCase.ScanForceMode>()))
             .ThrowsAsync(new InvalidOperationException("Simulated permanent failure"));
 
         var requestFactory = new Mock<ISyncRequestFactory>();
@@ -303,11 +286,8 @@ public class SyncEventProcessorTests
             maxRetries: 3);
 
         var originalEvent = CreateTestEvent(retryCount: 3, jobId: "job-3");
-
-        // Act
         await sut.ProcessAsync(originalEvent);
 
-        // Assert: Error was logged about permanent failure
         logger.Verify(
             x => x.Log(
                 LogLevel.Error,
@@ -321,13 +301,16 @@ public class SyncEventProcessorTests
     [Fact]
     public async Task ProcessAsync_PermanentFailure_SkipsScanJob_WhenJobIdEmpty()
     {
-        // Arrange
         var eventStore = new Mock<ISyncEventStore>();
         var settings = new Mock<IAppSettingsStore>();
         settings.Setup(s => s.GetAsync()).ReturnsAsync(AppSettingsSnapshot.Defaults);
         var syncRunner = new Mock<ISyncRunner>();
-
-        syncRunner.Setup(x => x.RunAsync(It.IsAny<FileSystemAwareSyncUseCase.SyncRequest>(), It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>(), It.IsAny<string?>(), It.IsAny<FileSystemAwareSyncUseCase.ScanForceMode>()))
+        syncRunner.Setup(x => x.RunAsync(
+                It.IsAny<FileSystemAwareSyncUseCase.SyncRequest>(),
+                It.IsAny<IReadOnlyList<string>>(),
+                It.IsAny<CancellationToken>(),
+                It.IsAny<string?>(),
+                It.IsAny<FileSystemAwareSyncUseCase.ScanForceMode>()))
             .ThrowsAsync(new InvalidOperationException("Simulated failure"));
 
         var requestFactory = new Mock<ISyncRequestFactory>();
@@ -345,13 +328,9 @@ public class SyncEventProcessorTests
             scanJobs: scanJobs,
             maxRetries: 3);
 
-        // JobId is null
         var originalEvent = CreateTestEvent(retryCount: 3, jobId: null);
-
-        // Act
         await sut.ProcessAsync(originalEvent);
 
-        // Assert: No job lookup performed because JobId is null
         scanJobs.Verify(x => x.GetAsync(It.IsAny<string>()), Times.Never());
         scanJobs.Verify(x => x.UpdateAsync(It.IsAny<ScanJob>()), Times.Never());
     }

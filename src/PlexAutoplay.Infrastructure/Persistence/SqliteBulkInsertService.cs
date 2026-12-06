@@ -162,6 +162,22 @@ public class SqliteBulkInsertService : IBulkInsertService
         using var tx = conn.BeginTransaction();
         try
         {
+            // 1) Obtém os RatingKeys dos episódios das bibliotecas sendo removidas
+            var episodeKeys = (await conn.QueryAsync<string>(
+                """
+                SELECT RatingKey FROM SeriesEpisode WHERE SeriesRatingKey IN (
+                    SELECT RatingKey FROM Series WHERE LibraryRatingKey IN @Keys
+                )
+                """, new { Keys = keys })).ToList();
+
+            // 2) Deleta marcadores dos episódios
+            if (episodeKeys.Any())
+            {
+                const string deleteMarkersSql = "DELETE FROM Markers WHERE RatingKey IN @EpisodeKeys;";
+                await conn.ExecuteAsync(deleteMarkersSql, new { EpisodeKeys = episodeKeys }, tx);
+            }
+
+            // 3) Deleta episódios das séries da biblioteca
             const string deleteEpisodes = """
                 DELETE FROM SeriesEpisode WHERE SeriesRatingKey IN (
                     SELECT RatingKey FROM Series WHERE LibraryRatingKey IN @Keys
@@ -169,21 +185,13 @@ public class SqliteBulkInsertService : IBulkInsertService
                 """;
             await conn.ExecuteAsync(deleteEpisodes, new { Keys = keys }, tx);
 
-            // Marcadores: usa subquery para encontrar episódios da biblioteca
-            const string deleteMarkers = """
-                DELETE FROM Markers WHERE RatingKey IN (
-                    SELECT RatingKey FROM SeriesEpisode WHERE SeriesRatingKey IN (
-                        SELECT RatingKey FROM Series WHERE LibraryRatingKey IN @Keys
-                    )
-                )
-                """;
-            await conn.ExecuteAsync(deleteMarkers, new { Keys = keys }, tx);
-
+            // 4) Deleta séries da biblioteca
             const string deleteSeries = """
                 DELETE FROM Series WHERE LibraryRatingKey IN @Keys
                 """;
             await conn.ExecuteAsync(deleteSeries, new { Keys = keys }, tx);
 
+            // 5) Deleta bibliotecas
             const string deleteLibraries = """
                 DELETE FROM Library WHERE RatingKey IN @Keys
                 """;

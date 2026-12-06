@@ -34,8 +34,6 @@
     <Compile Remove="LibraryScanUseCaseTests.cs" />
     <Compile Remove="DynamicFallbackEventStoreTests.cs" />
     <Compile Remove="SyncTriggerGatewayTests.cs" />
-    <Compile Remove="SyncEventProcessorTests.cs" />
-    <Compile Remove="DbSyncWorkerTests.cs" />
   </ItemGroup>
 
 </Project>
