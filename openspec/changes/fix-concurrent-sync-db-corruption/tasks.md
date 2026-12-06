@@ -2,17 +2,17 @@
 
 ## Phase 1: Domain Types & Interfaces
 
-- [ ] T01 — Create `SyncEvent` record in `src/PlexAutoplay.Domain/Events/SyncEvent.cs`
+- [x] T01 — Create `SyncEvent` record in `src/PlexAutoplay.Domain/Events/SyncEvent.cs`
   - Include `JobId` field (string? nullable) for ScanJob PK reference
   - `EventId` = trace/GUID hex; `JobId` = maps to ScanJob table PK
-- [ ] T02 — Create `SyncEventType` enum in `src/PlexAutoplay.Domain/Events/SyncEventType.cs`
-- [ ] T03 — Create `ISyncEventStore` interface in `src/PlexAutoplay.Domain/Ports/ISyncEventStore.cs`
+- [x] T02 — Create `SyncEventType` enum in `src/PlexAutoplay.Domain/Events/SyncEventType.cs`
+- [x] T03 — Create `ISyncEventStore` interface in `src/PlexAutoplay.Domain/Ports/ISyncEventStore.cs`
   - No `TryInitializeAsync` (ISP fix)
   - Separate `IEventStoreHealthCheck` interface
 
 ## Phase 2: In-Memory Fallback
 
-- [ ] T04 — Implement `InMemorySyncEventStore` in `src/PlexAutoplay.Infrastructure/Cache/InMemorySyncEventStore.cs`
+- [x] T04 — Implement `InMemorySyncEventStore` in `src/PlexAutoplay.Infrastructure/Cache/InMemorySyncEventStore.cs`
 - [ ] T05 — Create unit tests for `InMemorySyncEventStore` in `tests/PlexAutoplay.Tests/InMemorySyncEventStoreTests.cs`
 
 ## Phase 3: Redis Implementation
