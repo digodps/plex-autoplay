@@ -8,7 +8,8 @@
     "libraries": "Libraries",
     "trace": "Trace",
     "settings": "Settings",
-    "telemetry": "Telemetry"
+    "telemetry": "Telemetry",
+    "notifications": "Notifications"
   },
   "auth": {
     "login": "Login",
@@ -230,7 +231,12 @@
     "languageChanged": "Language changed",
     "passwordChanged": "Password changed",
     "loginSuccess": "Login successful",
-    "logoutSuccess": "Logged out"
+    "logoutSuccess": "Logged out",
+    "notificationsAllRead": "Todos marcados como lidos",
+    "notificationsCleared": "Todos os avisos removidos",
+    "syncRetryStarted": "Reiniciando sincronização...",
+    "syncRetrySuccess": "Sincronização iniciada",
+    "syncRetryFailed": "Falha ao reiniciar sincronização"
   },
   "telemetry": {
     "description": "View OpenTelemetry logs and traces in real-time",
@@ -298,30 +304,56 @@
       "autoFollow": "Auto-scroll",
       "resume": "Resume"
     },
-    "trace": {
-      "copy": "Copy Trace ID",
-      "scanMode": {
-        "label": "Scan mode",
-        "default": "Default (All)",
-        "force": "Force all (Force)",
-        "delta": "No markers (Delta)",
-        "partial": "Missing markers (Partial)"
-      },
-      "popup": {
-        "episodeDetails": "Episode Details",
-        "markers": "Markers",
-        "noMarkers": "No markers detected",
-        "errors": "Error Details",
-        "library": "Library",
-        "series": "Series",
-        "episode": "Episode",
-        "status": "Status",
-        "relativeTime": "Relative time",
-        "intro": "Intro",
-        "credits": "Credits",
-        "traceId": "Trace ID",
-        "copy": "Copy"
-      }
+    "step": "Step",
+    "waiting": "Waiting...",
+    "itemsProcessed": "Items Processing / Processed",
+    "filterAll": "All",
+    "clearFilter": "Clear",
+    "ofItems": "of",
+    "noName": "(No name)",
+    "noMatch": "No items match the filter",
+    "processing": "Processing...",
+    "resume": "Resume",
+    "processed": "Processed",
+    "skipped": "Skipped",
+    "errors": "Errors",
+    "noActiveTrace": "No Active Trace",
+    "noActiveTraceDesc": "Click \"New Sync\" to track progress.",
+    "newSync": "New Sync",
+    "stop": "Stop",
+    "stopping": "Stopping...",
+    "confirmForceAll": "Force All mode is active: the sync will process ALL episodes without skipping any. This may take a long time on large libraries. Do you want to continue?",
+    "syncStarted": "Sync started with real-time trace",
+    "syncStartFailed": "Failed to start sync",
+    "syncStartError": "Error starting sync",
+    "syncStopped": "Processing stopped",
+    "noJobToCancel": "No running job to cancel",
+    "stopFailed": "Failed to request stop",
+    "eventType": "Event type"
+  },
+  "trace": {
+    "copy": "Copy Trace ID",
+    "scanMode": {
+      "label": "Scan mode",
+      "default": "Default (All)",
+      "force": "Force all (Force)",
+      "delta": "No markers (Delta)",
+      "partial": "Missing markers (Partial)"
+    },
+    "popup": {
+      "episodeDetails": "Episode Details",
+      "markers": "Markers",
+      "noMarkers": "No markers detected",
+      "errors": "Error Details",
+      "library": "Library",
+      "series": "Series",
+      "episode": "Episode",
+      "status": "Status",
+      "relativeTime": "Relative time",
+      "intro": "Intro",
+      "credits": "Credits",
+      "traceId": "Trace ID",
+      "copy": "Copy"
     }
   },
   "logs": {
@@ -335,5 +367,20 @@
   },
   "pagination": {
     "page": "Page {current} of {total}"
+  },
+  "notifications": {
+    "title": "Notifications",
+    "count": "{count} notification | {count} notifications",
+    "empty": "No notifications",
+    "markAllRead": "Mark all as read",
+    "clearAll": "Clear all",
+    "retrySync": "Retry sync",
+    "justNow": "just now",
+    "source": {
+      "sync": "Sync",
+      "telemetry": "Telemetry",
+      "configuration": "Configuration",
+      "system": "System"
+    }
   }
 }

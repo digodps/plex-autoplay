@@ -366,17 +366,10 @@ public sealed class FileSystemAwareSyncUseCase : ISyncRunner
                     _logger.LogDebug("[FSA] SKIP (intro existente): {EpId}", epId);
                 }
 
-                // Persistir metadados do episódio
-                await _episodeRepo.UpsertAsync(new PlexAutoplay.Domain.Entities.SeriesEpisode
-                {
-                    RatingKey = plexEp.RatingKey,
-                    SeriesRatingKey = plexSeries.RatingKey,
-                    SeasonNumber = plexEp.ParentIndex,
-                    EpisodeNumber = plexEp.Index,
-                    Title = plexEp.Title,
-                    Thumb = plexEp.Thumb ?? "",
-                    UpdatedAt = DateTime.UtcNow
-                });
+                // Não persistimos o episódio aqui — será feito atomicamente com os marcadores
+                // dentro do Parallel.ForEachAsync (mesma conexão, mesma transação).
+                // Isso evita FOREIGN KEY constraint failures causados por WAL snapshot
+                // visibility gaps quando UpsertAsync e AddAsync usam conexões diferentes.
 
                 // Resolver caminho local
                 var localPath = _pathResolver.Resolve(mediaRoots, plexEp.FilePath);
@@ -448,9 +441,9 @@ public sealed class FileSystemAwareSyncUseCase : ISyncRunner
                     var markers = _markerDetector.Detect(localPath).ToList();
                     _logger.LogInformation("[FSA] Detectados {Count} marcadores para {EpId}", markers.Count, epId);
 
+                    // Trace marker detected (fire-and-forget)
                     foreach (var marker in markers)
                     {
-                        // Trace marker detected (fire-and-forget)
                         if (!string.IsNullOrEmpty(jobId))
                         {
                             try
@@ -474,73 +467,76 @@ public sealed class FileSystemAwareSyncUseCase : ISyncRunner
                             }
                             catch { }
                         }
+                    }
 
-                        // Inserir marcador (thread-safe):
-                        // 1. lock curto para verificar/adicionar no HashSet (sem I/O)
-                        // 2. SemaphoreSlim para serializar escritas SQLite (evita SQLITE_BUSY)
-                        var isNew = false;
-                        lock (existingMarkers)
+                    // Upsert episode + insert markers atomically (single connection, single transaction).
+                    // This avoids FOREIGN KEY constraint failures caused by WAL snapshot visibility
+                    // gaps when UpsertAsync and AddAsync were called from different connections.
+                    int insertedCount = 0;
+                    await dbWriteSemaphore.WaitAsync(token);
+                    try
+                    {
+                        try
                         {
-                            if (!existingMarkers.Contains((ratingKey, marker.Kind)))
-                            {
-                                isNew = true;
-                                existingMarkers.Add((ratingKey, marker.Kind));
-                            }
-                        }
-
-                        if (isNew)
-                        {
-                            await dbWriteSemaphore.WaitAsync(token);
-                            try
-                            {
-                                // Nota: não re-verificamos Contains aqui porque isNew já foi
-                                // validado com o lock. A única race possível é se outro thread
-                                // inseriu o mesmo marcador no DB entre o lock e o Insert — isso
-                                // gera UNIQUE constraint que é capturada no catch abaixo.
-
-                                try
+                            insertedCount = await _episodeRepo.UpsertEpisodeWithMarkersAsync(
+                                new PlexAutoplay.Domain.Entities.SeriesEpisode
                                 {
-                                    _logger.LogInformation("[FSA] Tentando inserir marcador {Kind} para {EpId} (RatingKey: {RatingKey})",
-                                        marker.Kind, epId, ratingKey);
-                                    await _markerRepo.AddAsyncWithRetry(new Marker
-                                    {
-                                        RatingKey = ratingKey,
-                                        Kind = marker.Kind,
-                                        StartMs = marker.StartMs,
-                                        EndMs = marker.EndMs,
-                                        Origin = "detected"
-                                    });
-                                    Interlocked.Increment(ref markersDetected);
-                                    _logger.LogInformation("[FSA] Marcador {Kind} adicionado: {EpId} | {Start}ms-{End}ms",
-                                        marker.Kind, epId, marker.StartMs, marker.EndMs);
-                                }
-                                catch (Exception ex)
+                                    RatingKey = plexEp.RatingKey,
+                                    SeriesRatingKey = plexSeries.RatingKey,
+                                    SeasonNumber = plexEp.ParentIndex,
+                                    EpisodeNumber = plexEp.Index,
+                                    Title = plexEp.Title,
+                                    Thumb = plexEp.Thumb ?? "",
+                                    UpdatedAt = DateTime.UtcNow
+                                },
+                                markers.Select(m => new Marker
                                 {
-                                    _logger.LogError(ex, "[FSA] Erro ao inserir marcador {Kind} para {EpId}: {Error}",
-                                        marker.Kind, epId, ex.Message);
-                                    // Se já existe no DB (race com outro worker), apenas registra e continua
-                                    if (ex.Message.Contains("UNIQUE") || ex.Message.Contains("constraint") ||
-                                        ex.Message.Contains("BUSY") || ex.Message.Contains("LOCKED") ||
-                                        ex.Message.Contains("I/O"))
-                                    {
-                                        lock (existingMarkers)
-                                        {
-                                            existingMarkers.Add((ratingKey, marker.Kind));
-                                        }
-                                        _logger.LogDebug("[FSA] Marcador {Kind} já existe/ocorreu erro DB (ignora): {EpId}",
-                                            marker.Kind, epId);
-                                    }
-                                    else
-                                    {
-                                        throw; // erro real — propaga para o catch externo
-                                    }
+                                    RatingKey = ratingKey,
+                                    Kind = m.Kind,
+                                    StartMs = m.StartMs,
+                                    EndMs = m.EndMs,
+                                    Origin = "detected"
+                                }));
+
+                            // Update the in-memory HashSet to reflect what was inserted
+                            lock (existingMarkers)
+                            {
+                                foreach (var m in markers)
+                                {
+                                    existingMarkers.Add((ratingKey, m.Kind));
                                 }
                             }
-                            finally
+
+                            Interlocked.Add(ref markersDetected, insertedCount);
+                            _logger.LogInformation("[FSA] Marcadores inseridos atomicamente: {EpId} | {Inserted}/{Total}",
+                                epId, insertedCount, markers.Count);
+                        }
+                        catch (Exception ex)
+                        {
+                            _logger.LogError(ex, "[FSA] Erro ao persistir episódio/marcadores {EpId}: {Error}",
+                                epId, ex.Message);
+                            // Se UNIQUE constraint (race com outro worker), ignora
+                            if (ex.Message.Contains("UNIQUE") || ex.Message.Contains("constraint"))
                             {
-                                dbWriteSemaphore.Release();
+                                lock (existingMarkers)
+                                {
+                                    foreach (var m in markers)
+                                    {
+                                        existingMarkers.Add((ratingKey, m.Kind));
+                                    }
+                                }
+                                _logger.LogDebug("[FSA] Episódio/marcadores já existem (ignora): {EpId}", epId);
+                                insertedCount = 0;
+                            }
+                            else
+                            {
+                                throw; // erro real — propaga para o catch externo
                             }
                         }
+                    }
+                    finally
+                    {
+                        dbWriteSemaphore.Release();
                     }
 
                     Interlocked.Increment(ref episodesProcessed);
@@ -557,8 +553,7 @@ public sealed class FileSystemAwareSyncUseCase : ISyncRunner
                                 plexEp.ParentIndex, plexEp.Index,
                                 markerStatus: "completed", processedDelta: 1);
 
-                            // Estado final na timeline (append-only; antes só o job era atualizado
-                            // e o item ficava "processing" para sempre)
+                            // Estado final na timeline (append-only)
                             var details = System.Text.Json.JsonSerializer.Serialize(new
                             {
                                 introStartMs = markers.FirstOrDefault(m => m.Kind == "intro")?.StartMs,
@@ -623,9 +618,6 @@ public sealed class FileSystemAwareSyncUseCase : ISyncRunner
             EpisodesErrors: episodesErrors,
             MarkersDetected: markersDetected,
             Duration: overallStopwatch.Elapsed);
-
-        _logger.LogInformation("[FSA] DONE: MarkersDetected={MarkersDetected}, EpisodesScanned={EpisodesScanned}, EpisodesProcessed={EpisodesProcessed}",
-            markersDetected, episodesScanned, episodesProcessed);
     }
 
     /// <summary>

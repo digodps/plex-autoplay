@@ -117,7 +117,7 @@ function getEpisodeStatusColor(status: string | undefined): string {
 async function startSync() {
   if (scanMode.value === 'ForceAll') {
     const confirmed = window.confirm(
-      'Modo "Forçar Tudo" ativo: a sincronização vai processar TODOS os episódios, sem pular nenhum. Isso pode levar bastante tempo em bibliotecas grandes. Deseja continuar?'
+      t('telemetry.confirmForceAll')
     )
     if (!confirmed) return
   }
@@ -127,13 +127,13 @@ async function startSync() {
     if (res.ok) {
       const data = await res.json()
       jobId.value = data.jobId
-      toast.success('Sincronização iniciada com trace em tempo real')
+      toast.success(t('telemetry.syncStarted'))
       connectStream(data.jobId)
     } else {
-      toast.error('Falha ao iniciar sincronização')
+      toast.error(t('telemetry.syncStartFailed'))
     }
   } catch (e) {
-    toast.error('Erro ao iniciar sincronização')
+    toast.error(t('telemetry.syncStartError'))
     console.error(e)
   } finally {
     loading.value = false
@@ -145,14 +145,14 @@ async function stopSync() {
   try {
     const res = await api.sync.cancel()
     if (res.ok) {
-      toast.success('Processamento parado')
+      toast.success(t('telemetry.syncStopped'))
       // Volta imediatamente para a tela com o botão "Nova Sincronização"
       resetTraceView()
     } else {
-      toast.error('Nenhum job em execução para cancelar')
+      toast.error(t('telemetry.noJobToCancel'))
     }
   } catch (e) {
-    toast.error('Falha ao solicitar parada')
+    toast.error(t('telemetry.stopFailed'))
     console.error(e)
   } finally {
     stopping.value = false
@@ -246,8 +246,8 @@ onUnmounted(() => {
     <!-- Page Header -->
     <div class="flex items-center justify-between">
       <div>
-        <h1 class="text-2xl font-bold text-text-primary">Trace</h1>
-        <p class="text-text-secondary">Acompanhe a varredura em tempo real</p>
+        <h1 class="text-2xl font-bold text-text-primary">{{ t('nav.trace') }}</h1>
+        <p class="text-text-secondary">{{ t('telemetry.description') }}</p>
       </div>
     </div>
 
@@ -258,7 +258,7 @@ onUnmounted(() => {
         <div>
           <span class="text-xs text-text-muted font-mono">Job ID: {{ trace.jobId }}</span>
           <h2 class="text-lg font-semibold text-text-primary mt-1">
-            Etapa: <span class="text-accent uppercase">{{ trace.currentStep || 'Aguardando...' }}</span>
+            {{ t('telemetry.step') }}: <span class="text-accent uppercase">{{ trace.currentStep || t('telemetry.waiting') }}</span>
           </h2>
         </div>
         <div class="flex items-center gap-3">
@@ -274,7 +274,7 @@ onUnmounted(() => {
             :disabled="stopping"
             class="btn btn-danger text-xs"
           >
-            {{ stopping ? 'Parando...' : 'Parar' }}
+            {{ stopping ? t('telemetry.stopping') : t('telemetry.stop') }}
           </button>
         </div>
       </div>
@@ -283,7 +283,7 @@ onUnmounted(() => {
       <div class="mb-6">
         <h3 class="text-sm font-medium text-text-muted uppercase tracking-wider mb-3 flex items-center gap-2">
           <Icon name="List" :size="16" />
-          Itens Processando / Processados
+          {{ t('telemetry.itemsProcessed') }}
         </h3>
 
         <!-- Event Type Filter -->
@@ -293,17 +293,17 @@ onUnmounted(() => {
             :value="eventType"
             @change="setEventType(toEventType(($event.target as HTMLSelectElement).value))"
           >
-            <option value="">Todos</option>
-            <option value="processing">processing</option>
-            <option value="detected">detected</option>
-            <option value="skipped">skipped</option>
-            <option value="error">error</option>
+            <option value="">{{ t('telemetry.filterAll') }}</option>
+            <option value="processing">{{ t('telemetry.filter.processing') }}</option>
+            <option value="detected">{{ t('telemetry.filter.detected') }}</option>
+            <option value="skipped">{{ t('telemetry.filter.skipped') }}</option>
+            <option value="error">{{ t('telemetry.filter.error') }}</option>
           </select>
           <button v-if="eventType" class="btn btn-ghost btn-xs" @click="clearEventType">
-            ✕ Limpar
+            ✕ {{ t('telemetry.clearFilter') }}
           </button>
           <span class="text-xs text-text-muted ml-auto">
-            {{ sortedAndFilteredEntries.length }} de {{ traceEntries.length }} itens
+            {{ sortedAndFilteredEntries.length }} {{ t('telemetry.ofItems') }} {{ traceEntries.length }}
           </span>
         </div>
         
@@ -346,7 +346,7 @@ onUnmounted(() => {
                     </span>
                     <span class="ml-1.5">·</span>
                   </template>
-                  <span class="text-text-primary">{{ entry.title || entry.subtitle || '(Item sem nome)' }}</span>
+                  <span class="text-text-primary">{{ entry.title || entry.subtitle || t('telemetry.noName') }}</span>
                 </p>
               </div>
               
@@ -363,14 +363,14 @@ onUnmounted(() => {
           </div>
           
           <div v-if="sortedAndFilteredEntries.length === 0 && traceEntries.length > 0" class="text-center py-6 text-text-muted text-sm">
-            <p>Nenhum item corresponde ao filtro</p>
+            <p>{{ t('telemetry.noMatch') }}</p>
           </div>
           <div v-if="traceEntries.length === 0 && (trace.status === 'running' || trace.status === 'queued')" class="text-center py-6 text-text-muted text-sm">
-            <p>Processando...</p>
+            <p>{{ t('telemetry.processing') }}</p>
           </div>
         </div>
         <button v-if="!autoFollowing" class="btn btn-ghost btn-xs mt-2" @click="resumeAutoFollow">
-          ▶ Retomar
+          ▶ {{ t('telemetry.resume') }}
         </button>
       </div>
 
@@ -378,15 +378,15 @@ onUnmounted(() => {
       <div class="grid grid-cols-3 gap-4 pt-4 border-t border-border text-center">
         <div class="p-3 bg-bg-secondary rounded-lg">
           <p class="text-2xl font-bold text-success">{{ trace.processed }}</p>
-          <p class="text-xs text-text-secondary mt-1">Processados</p>
+          <p class="text-xs text-text-secondary mt-1">{{ t('telemetry.processed') }}</p>
         </div>
         <div class="p-3 bg-bg-secondary rounded-lg">
           <p class="text-2xl font-bold text-info">{{ trace.skipped }}</p>
-          <p class="text-xs text-text-secondary mt-1">Ignorados</p>
+          <p class="text-xs text-text-secondary mt-1">{{ t('telemetry.skipped') }}</p>
         </div>
         <div class="p-3 bg-bg-secondary rounded-lg">
           <p class="text-2xl font-bold text-error">{{ trace.errors }}</p>
-          <p class="text-xs text-text-secondary mt-1">Erros</p>
+          <p class="text-xs text-text-secondary mt-1">{{ t('telemetry.errors') }}</p>
         </div>
       </div>
     </Card>
@@ -394,8 +394,8 @@ onUnmounted(() => {
     <!-- Empty State -->
     <Card v-else class="text-center py-12">
       <Icon name="Activity" :size="48" class="mx-auto text-text-muted mb-4 opacity-50" />
-      <h3 class="text-lg font-medium text-text-primary mb-1">Nenhum Trace Ativo</h3>
-      <p class="text-text-secondary text-sm mb-6">Clique em "Nova Sincronização" para acompanhar o progresso.</p>
+      <h3 class="text-lg font-medium text-text-primary mb-1">{{ t('telemetry.noActiveTrace') }}</h3>
+      <p class="text-text-secondary text-sm mb-6">{{ t('telemetry.noActiveTraceDesc') }}</p>
       <div class="mb-4">
         <label for="scan-mode" class="label">
           <span class="label-text">{{ t('trace.scanMode.label') }}</span>
@@ -408,7 +408,7 @@ onUnmounted(() => {
         </select>
       </div>
       <button @click="startSync" :disabled="loading" class="btn btn-primary">
-        Nova Sincronização
+        {{ t('telemetry.newSync') }}
       </button>
     </Card>
 

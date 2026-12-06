@@ -19,6 +19,7 @@ using PlexAutoplay.Infrastructure.Sync;
 using PlexAutoplay.Infrastructure.Security;
 using PlexAutoplay.Infrastructure.Logging;
 using PlexAutoplay.Infrastructure.Media;
+using PlexAutoplay.Infrastructure.Notifications;
 using StackExchange.Redis;
 
 namespace PlexAutoplay.Api.Configuration;
@@ -178,6 +179,7 @@ public static class ServiceCollectionExtensions
 
         // Filesystem-aware sync use case (filesystem-first synchronization)
         services.AddTransient<FileSystemAwareSyncUseCase>();
+        services.AddTransient<ISyncRunner, FileSystemAwareSyncUseCase>();
 
         // Library location resolver (MediaRoot → Plex library mapping)
         services.AddSingleton<LibraryLocationResolver>();
@@ -262,7 +264,6 @@ public static class ServiceCollectionExtensions
                 sp.GetRequiredService<ISyncEventStore>(),
                 new InMemorySyncEventStore(),
                 sp.GetRequiredService<IEventStoreHealthCheck>()));
-        services.AddScoped<IBulkInsertService, SqliteBulkInsertService>();
         services.AddSingleton<ISyncRequestFactory, SyncRequestFactory>();
         services.AddSingleton<SyncTriggerGateway>();
 
@@ -271,5 +272,8 @@ public static class ServiceCollectionExtensions
 
         // Background service for refresh token cleanup
         services.AddHostedService<RefreshTokenCleanupBackgroundService>();
+
+        // Notification/Alert store (in-memory, volatile)
+        services.AddSingleton<INotificationStore, InMemoryNotificationStore>();
     }
 }
