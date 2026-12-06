@@ -57,9 +57,22 @@ public static class DashboardEndpoints
             [FromServices] ILogger logger,
             CancellationToken ct) =>
         {
+            // Verificar se já existe um job refresh pendente ou rodando (evita duplicação)
+            var allJobs = await scanJobs.GetAllAsync();
+            var existingRefreshJob = allJobs
+                .FirstOrDefault(j => j.Trigger == "refresh" && (j.Status == "queued" || j.Status == "running"));
+
+            if (existingRefreshJob != null)
+            {
+                logger.LogInformation("Refresh já em andamento, reutilizando job {JobId}", existingRefreshJob.JobId);
+                return Results.Accepted($"/api/sync/jobs/{existingRefreshJob.JobId}", new { jobId = existingRefreshJob.JobId, status = existingRefreshJob.Status });
+            }
+
+            // Limpar jobs manuais antigos antes de criar novo
+            await scanJobs.RemovePendingManualJobsAsync();
+
             var jobId = Guid.NewGuid().ToString("N");
 
-            // Criar job manual na fila primeiro (garante que job existe antes de remover outros)
             var job = new ScanJob
             {
                 JobId = jobId,
@@ -73,11 +86,9 @@ public static class DashboardEndpoints
             try
             {
                 await scanJobs.AddAsync(job);
-                await scanJobs.RemovePendingManualJobsAsync();
             }
             catch
             {
-                // Se AddAsync falhar, o endpoint não retornou 202 ainda — erro propaga
                 throw;
             }
 
