@@ -9,11 +9,9 @@ import Card from '@/components/Card.vue'
 import { useTraceOrdering, type EventType } from '@/composables/useTraceOrdering'
 import { useTraceFilters } from '@/composables/useTraceFilters'
 import { useConsoleScroll } from '@/composables/useConsoleScroll'
-import { useStatusBadge } from '@/composables/useStatusBadge'
+import { getStatusBadgeClass } from '@/composables/useStatusBadge'
 import { parseMarkerDetails } from '@/composables/useTraceItemDetail'
 import TraceItemPopup from '@/components/TraceItemPopup.vue'
-
-const { getStatusBadgeClass } = useStatusBadge()
 
 const authStore = useAuthStore()
 const toast = useToast()
