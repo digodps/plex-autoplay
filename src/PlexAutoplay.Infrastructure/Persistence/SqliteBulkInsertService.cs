@@ -30,7 +30,6 @@ public class SqliteBulkInsertService : IBulkInsertService
     {
         await using var conn = new SqliteConnection(_connectionString);
         await conn.OpenAsync();
-        await conn.ExecuteAsync("PRAGMA foreign_keys = ON");
 
         using var tx = conn.BeginTransaction();
         try
@@ -62,7 +61,6 @@ public class SqliteBulkInsertService : IBulkInsertService
     {
         await using var conn = new SqliteConnection(_connectionString);
         await conn.OpenAsync();
-        await conn.ExecuteAsync("PRAGMA foreign_keys = ON");
 
         using var tx = conn.BeginTransaction();
         try
@@ -96,7 +94,6 @@ public class SqliteBulkInsertService : IBulkInsertService
     {
         await using var conn = new SqliteConnection(_connectionString);
         await conn.OpenAsync();
-        await conn.ExecuteAsync("PRAGMA foreign_keys = ON");
 
         using var tx = conn.BeginTransaction();
         try
@@ -132,7 +129,6 @@ public class SqliteBulkInsertService : IBulkInsertService
     {
         await using var conn = new SqliteConnection(_connectionString);
         await conn.OpenAsync();
-        await conn.ExecuteAsync("PRAGMA foreign_keys = ON");
 
         using var tx = conn.BeginTransaction();
         try
@@ -162,7 +158,6 @@ public class SqliteBulkInsertService : IBulkInsertService
 
         await using var conn = new SqliteConnection(_connectionString);
         await conn.OpenAsync();
-        await conn.ExecuteAsync("PRAGMA foreign_keys = ON");
 
         using var tx = conn.BeginTransaction();
         try
@@ -174,6 +169,7 @@ public class SqliteBulkInsertService : IBulkInsertService
                 """;
             await conn.ExecuteAsync(deleteEpisodes, new { Keys = keys }, tx);
 
+            // Marcadores: usa subquery para encontrar episódios da biblioteca
             const string deleteMarkers = """
                 DELETE FROM Markers WHERE RatingKey IN (
                     SELECT RatingKey FROM SeriesEpisode WHERE SeriesRatingKey IN (
@@ -212,7 +208,6 @@ public class SqliteBulkInsertService : IBulkInsertService
 
         await using var conn = new SqliteConnection(_connectionString);
         await conn.OpenAsync();
-        await conn.ExecuteAsync("PRAGMA foreign_keys = ON");
 
         using var tx = conn.BeginTransaction();
         try
@@ -237,7 +232,6 @@ public class SqliteBulkInsertService : IBulkInsertService
     {
         await using var conn = new SqliteConnection(_connectionString);
         await conn.OpenAsync();
-        await conn.ExecuteAsync("PRAGMA foreign_keys = ON");
 
         using var tx = conn.BeginTransaction();
         try

@@ -119,7 +119,9 @@ public class DbSyncWorkerTests
 
         // Act
         var task = worker.StartAsync(cts.Token);
-        await Task.Delay(500, cts.Token);
+        // Wait long enough for: first PopAsync (5s timeout, but exception on 1st call)
+        // -> catch -> Task.Delay(1s) -> second PopAsync
+        await Task.Delay(2000, cts.Token);
         cts.Cancel();
         await task;
 

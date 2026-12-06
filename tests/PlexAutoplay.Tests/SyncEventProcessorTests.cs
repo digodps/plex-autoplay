@@ -1,7 +1,7 @@
 namespace PlexAutoplay.Tests;
 
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 using Moq;
 using PlexAutoplay.Application;
 using PlexAutoplay.Application.UseCases;
@@ -24,6 +24,13 @@ public class SyncEventProcessorTests
             RetryCount: retryCount,
             JobId: jobId);
 
+    private Mock<IConfigurationRoot> CreateConfigMock(int maxRetries)
+    {
+        var configMock = new Mock<IConfigurationRoot>();
+        configMock.Setup(c => c["SyncEventMaxRetries"]).Returns(maxRetries.ToString());
+        return configMock;
+    }
+
     private SyncEventProcessor CreateSut(
         Mock<ISyncEventStore>? eventStore = null,
         Mock<IAppSettingsStore>? settings = null,
@@ -31,7 +38,8 @@ public class SyncEventProcessorTests
         Mock<ISyncRequestFactory>? requestFactory = null,
         Mock<IScanJobRepository>? scanJobs = null,
         int? maxRetries = null,
-        Mock<ILogger<SyncEventProcessor>>? logger = null)
+        Mock<ILogger<SyncEventProcessor>>? logger = null,
+        Mock<IConfigurationRoot>? config = null)
     {
         eventStore ??= new Mock<ISyncEventStore>();
         settings ??= new Mock<IAppSettingsStore>();
@@ -42,10 +50,7 @@ public class SyncEventProcessorTests
             .Returns((SyncEvent e) => new FileSystemAwareSyncUseCase.SyncRequest(
                 e.Type.ToSyncMode(), e.LibraryKey, e.SeriesKey, e.EpisodeKey));
         scanJobs ??= new Mock<IScanJobRepository>();
-
-        var configMock = new Mock<IConfiguration>();
-        configMock.Setup(c => c.GetValue<int>("SyncEventMaxRetries", It.IsAny<int>()))
-            .Returns(maxRetries ?? 3);
+        config ??= CreateConfigMock(maxRetries ?? 3);
 
         var loggerMock = logger ?? new Mock<ILogger<SyncEventProcessor>>();
 
@@ -56,7 +61,7 @@ public class SyncEventProcessorTests
             syncRunner.Object,
             requestFactory.Object,
             scanJobs.Object,
-            configMock.Object);
+            config.Object);
     }
 
     [Fact]

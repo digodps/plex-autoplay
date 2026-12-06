@@ -52,8 +52,8 @@
   - FIX (SOLID #4): Extracted request construction logic for cohesion
   - Implements ISyncRequestFactory
   - Also includes `SyncEventTypeExtensions.ToSyncMode()` helper
-- [ ] T13 — Create unit tests for `DbSyncWorker` in `tests/PlexAutoplay.Tests/DbSyncWorkerTests.cs`
-- [ ] T13b — Create unit tests for `SyncEventProcessor` in `tests/PlexAutoplay.Tests/SyncEventProcessorTests.cs`
+- [x] T13 — Create unit tests for `DbSyncWorker` in `tests/PlexAutoplay.Tests/DbSyncWorkerTests.cs`
+- [x] T13b — Create unit tests for `SyncEventProcessor` in `tests/PlexAutoplay.Tests/SyncEventProcessorTests.cs`
 - [x] T13c — Create unit tests for `SyncRequestFactory` in `tests/PlexAutoplay.Tests/SyncRequestFactoryTests.cs`
 
 ## Phase 6: Bulk Insert Service
@@ -69,7 +69,7 @@
   - `conn.BeginTransaction()` + `conn.ExecuteAsync(items, tx)` + `tx.Commit()`/`tx.Rollback()`
   - Proper `using var tx = conn.BeginTransaction()` for guaranteed cleanup
   - Transaction rollback on any exception (atomicity guarantee)
-- [ ] T15b — Create unit tests for `SqliteBulkInsertService` in `tests/PlexAutoplay.Tests/SqliteBulkInsertServiceTests.cs`
+- [x] T15b — Create unit tests for `SqliteBulkInsertService` in `tests/PlexAutoplay.Tests/SqliteBulkInsertServiceTests.cs`
   - Test bulk upsert of 100+ entities in single transaction
   - Test rollback on partial failure
   - Test empty collection edge case
@@ -129,7 +129,7 @@
 
 ## Phase 11: Tests & Validation
 
-- [ ] T29 — Integration tests: Redis + DbSyncWorker end-to-end in `tests/PlexAutoplay.Tests/Integration/`
+- [x] T29 — Integration tests: Redis + DbSyncWorker end-to-end in `tests/PlexAutoplay.Tests/Integration/`
 - [ ] T29b — Integration tests: fallback to in-memory when Redis unavailable
 - [ ] T29c — Integration tests: concurrent triggers → single worker processing
 - [ ] T30 — Integration tests: bulk insert atomicity (rollback on partial failure)
