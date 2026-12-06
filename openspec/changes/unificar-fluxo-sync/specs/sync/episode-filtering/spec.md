@@ -1,29 +1,35 @@
 # Spec: Episode Filtering in Sync
 
-## S-01: EpisodeRatingKey Filtration
+## ADDED Requirements
 
-When the sync is executed with `SyncMode.DeltaEpisode` and an `EpisodeRatingKey` is provided:
+### Requirement: S-01: EpisodeRatingKey Filtration
 
-- **Given** a series with multiple episodes on disk
-- **And** a sync request with `mode=DeltaEpisode` and `episodeRatingKey=S01E05`
-- **When** the sync iterates over all episodes found on disk
-- **Then** only the episode whose Plex RatingKey matches `episodeRatingKey` is processed
-- **And** all other episodes are skipped without running FFprobe
-- **And** markers are detected only for the target episode
+The system SHALL filter episodes when `SyncMode.DeltaEpisode` is used with an `EpisodeRatingKey`, processing only the matching episode.
 
-## S-02: DeltaEpisode Mode Rename
+#### Scenario: DeltaEpisode filters by EpisodeRatingKey
+- **GIVEN** a series with episodes S01E01 through S01E10
+- **AND** a sync request with mode=DeltaEpisode, episodeRatingKey="12345" (matching S01E05)
+- **WHEN** the sync runs
+- **THEN** only S01E05 SHALL be processed by FFprobe
+- **AND** episodes S01E01-S01E04, S01E06-S01E10 SHALL be skipped
 
-- **Given** the old `SyncMode.Episode` enum value exists
-- **When** the code is updated
-- **Then** `SyncMode.Episode` is renamed to `SyncMode.DeltaEpisode`
-- **And** all references to `SyncMode.Episode` are removed
-- **And** the build compiles without errors
+### Requirement: S-02: DeltaEpisode Mode Rename
 
-## S-03: Job Deduplication for DeltaEpisode
+The system SHALL rename `SyncMode.Episode` to `SyncMode.DeltaEpisode` with backward compatibility.
 
-- **Given** a pending job in the queue with `SyncMode.DeltaEpisode`
-- **And** another pending job in the queue for the same series
-- **When** the first job starts executing
-- **Then** the second job is removed from the queue
-- **And** jobs from different sources (watcher, websocket, manual) are deduped
-- **And** jobs for different series are NOT affected
+#### Scenario: SyncMode.DeltaEpisode used in code
+- **GIVEN** the enum SyncMode has value DeltaEpisode
+- **AND** Episode is marked [Obsolete] with alias to DeltaEpisode
+- **WHEN** code references SyncMode.DeltaEpisode
+- **THEN** it SHALL compile successfully
+
+### Requirement: S-03: Job Deduplication for DeltaEpisode
+
+The system SHALL deduplicate pending DeltaEpisode jobs for the same series.
+
+#### Scenario: DeltaEpisode jobs deduped by series
+- **GIVEN** a pending websocket job for series "123" (mode=DeltaEpisode)
+- **AND** a pending watcher job for the same series "123" (mode=DeltaEpisode)
+- **WHEN** the first job starts executing
+- **THEN** the second job SHALL be removed from the queue
+- **AND** jobs for series "456" SHALL remain unaffected
