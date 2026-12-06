@@ -22,12 +22,12 @@
   - Implements `ISyncEventStore` and `IEventStoreHealthCheck`
   - Enforces `REDIS_QUEUE_MAX_SIZE` on push (evicts oldest if at capacity)
   - Includes `ValidateEventFields()` for security sanitization
-- [ ] T07b — Implement `DynamicFallbackEventStore` in `src/PlexAutoplay.Infrastructure/Cache/DynamicFallbackEventStore.cs`
+- [x] T07b — Implement `DynamicFallbackEventStore` in `src/PlexAutoplay.Infrastructure/Cache/DynamicFallbackEventStore.cs`
   - FIX (Clean Code #4): Wraps Redis + InMemory, checks health on every pop
   - Auto-switches to in-memory if Redis fails at runtime
 - [x] T08 — Create unit tests for `RedisSyncEventStore` in `tests/PlexAutoplay.Tests/RedisSyncEventStoreTests.cs`
   - 17 tests: push/pop/count, eviction, health check, field validation, config
-- [ ] T08b — Create unit tests for `DynamicFallbackEventStore` in `tests/PlexAutoplay.Tests/DynamicFallbackEventStoreTests.cs`
+- [x] T08b — Create unit tests for `DynamicFallbackEventStore` in `tests/PlexAutoplay.Tests/DynamicFallbackEventStoreTests.cs`
 
 ## Phase 4: Sync Trigger Gateway
 

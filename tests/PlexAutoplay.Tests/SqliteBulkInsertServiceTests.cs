@@ -172,7 +172,7 @@ public class SqliteBulkInsertServiceTests : IDisposable
 
         // Assert
         using var admin = CreateAdminConnection();
-        var row = await admin.QuerySingleAsync<dynamic>(
+        var row = await admin.QuerySingleAsync<(string Title, string Type, string Agent)>(
             "SELECT Title, Type, Agent FROM Library WHERE RatingKey = 'lib-upsert-1'");
 
         row.Title.Should().Be("Updated Title");
@@ -270,7 +270,7 @@ public class SqliteBulkInsertServiceTests : IDisposable
 
         // Assert
         using var admin = CreateAdminConnection();
-        var row = await admin.QuerySingleAsync<dynamic>(
+        var row = await admin.QuerySingleAsync<(string Title, string Summary, string Thumb, string Genre)>(
             "SELECT Title, Summary, Thumb, Genre FROM Series WHERE RatingKey = 'ser-us-1'");
 
         row.Title.Should().Be("Updated");
@@ -342,34 +342,38 @@ public class SqliteBulkInsertServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task BulkInsertMarkersAsync_DuplicateRatingKey_SkipsWithInsertOrIgnore()
+    public async Task BulkInsertMarkersAsync_DuplicateRatingKeyAndKind_SkipsWithInsertOrIgnore()
     {
         // Arrange
         var service = CreateService();
 
+        // A PRIMARY KEY de Markers é (RatingKey, Kind).
+        // Mesmo RatingKey + MESMO Kind = conflito -> INSERT OR IGNORE ignora
         var markers1 = new List<Marker>
         {
             new() { RatingKey = "m-dup", Kind = "intro", StartMs = 10000, EndMs = 45000 },
         };
         await service.BulkInsertMarkersAsync(markers1);
 
+        // Mesmas chaves = conflito de PK -> IGNORE
         var markers2 = new List<Marker>
         {
-            new() { RatingKey = "m-dup", Kind = "credits", StartMs = 100000, EndMs = 200000 },
+            new() { RatingKey = "m-dup", Kind = "intro", StartMs = 99999, EndMs = 99999 },
         };
 
         // Act
         await service.BulkInsertMarkersAsync(markers2);
 
-        // Assert — INSERT OR IGNORE não substitui o existente
+        // Assert — apenas 1 linha com este RatingKey+Kind
         using var admin = CreateAdminConnection();
         var count = await admin.QuerySingleAsync<int>(
-            "SELECT COUNT(*) FROM Markers WHERE RatingKey = 'm-dup'");
+            "SELECT COUNT(*) FROM Markers WHERE RatingKey = 'm-dup' AND Kind = 'intro'");
         count.Should().Be(1);
 
-        var kind = await admin.QuerySingleAsync<string>(
-            "SELECT Kind FROM Markers WHERE RatingKey = 'm-dup'");
-        kind.Should().Be("intro");
+        // Os valores originais devem ser mantidos (não substituídos)
+        var startMs = await admin.QuerySingleAsync<long>(
+            "SELECT StartMs FROM Markers WHERE RatingKey = 'm-dup' AND Kind = 'intro'");
+        startMs.Should().Be(10000); // Valor original, não 99999
     }
 
     [Fact]
