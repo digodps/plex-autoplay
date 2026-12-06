@@ -30,12 +30,15 @@ public class RedisSyncEventStoreTests
         _redisMock.Setup(r => r.GetEndPoints()).Returns(new EndPoint[] { new DnsEndPoint("localhost", 6379) });
         _redisMock.Setup(r => r.GetServer(It.IsAny<EndPoint>())).Returns(_serverMock.Object);
     }
-
     private RedisSyncEventStore CreateStore(int maxQueueSize = 5000)
     {
-        _configMock.Setup(c => c.GetValue("RedisQueueMaxSize", 5000)).Returns(maxQueueSize);
-        var config = _configMock.Object;
+        var dict = new Dictionary<string, string> { ["RedisQueueMaxSize"] = maxQueueSize.ToString() };
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(dict)
+            .Build();
         return new RedisSyncEventStore(_redisMock.Object, config);
+    }
+
     }
 
     [Fact]
