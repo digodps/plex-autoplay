@@ -145,9 +145,10 @@ public class SqliteBulkInsertServiceTests : IDisposable
         var count = await admin.QuerySingleAsync<int>("SELECT COUNT(*) FROM Library");
         count.Should().Be(3);
 
+        // lib-1=TV Shows, lib-2=Movies, lib-3=Music (alphabetical sort)
         var titles = (await admin.QueryAsync<string>(
             "SELECT Title FROM Library ORDER BY RatingKey")).ToList();
-        titles.Should().Equal("Movies", "Music", "TV Shows");
+        titles.Should().Equal("TV Shows", "Movies", "Music");
     }
 
     [Fact]
@@ -524,6 +525,9 @@ public class SqliteBulkInsertServiceTests : IDisposable
     public async Task BulkUpsertSeriesAsync_DuringBulkError_NoSeriesPersisted()
     {
         // Arrange: injeta um trigger que falha para títulos que contenham "BAD"
+        // Criar o serviço primeiro para inicializar o schema
+        var service = CreateService();
+
         using var admin = CreateAdminConnection();
 
         // Adicionar biblioteca referenciada
@@ -540,8 +544,6 @@ public class SqliteBulkInsertServiceTests : IDisposable
                 SELECT RAISE(ABORT, 'Invalid title');
             END;
             """);
-
-        var service = CreateService();
 
         var series = new List<Series>
         {

@@ -9,14 +9,14 @@ using PlexAutoplay.Domain.Ports;
 /// </summary>
 internal sealed class DynamicFallbackEventStore : ISyncEventStore
 {
-    private readonly RedisSyncEventStore _redis;
-    private readonly InMemorySyncEventStore _inMemory;
+    private readonly ISyncEventStore _redis;
+    private readonly ISyncEventStore _inMemory;
     private readonly IEventStoreHealthCheck _healthCheck;
     private bool _usingRedis = true;
 
     public DynamicFallbackEventStore(
-        RedisSyncEventStore redis,
-        InMemorySyncEventStore inMemory,
+        ISyncEventStore redis,
+        ISyncEventStore inMemory,
         IEventStoreHealthCheck healthCheck)
     {
         _redis = redis;

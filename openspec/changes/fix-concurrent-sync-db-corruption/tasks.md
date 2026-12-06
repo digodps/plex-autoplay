@@ -35,7 +35,7 @@
   - FIX: Returns `EnqueueResult` (not fire-and-forget)
   - FIX: Catches push exceptions and returns failure result
 - [x] T10 — Implement `EnqueueResult` record in `src/PlexAutoplay.Application/UseCases/EnqueueResult.cs`
-- [ ] T10b — Create unit tests for `SyncTriggerGateway` in `tests/PlexAutoplay.Tests/SyncTriggerGatewayTests.cs`
+- [x] T10b — Create unit tests for `SyncTriggerGateway` in `tests/PlexAutoplay.Tests/SyncTriggerGatewayTests.cs`
   - Test success path, failure path, exception handling
 
 ## Phase 5: DbSyncWorker Background Service
