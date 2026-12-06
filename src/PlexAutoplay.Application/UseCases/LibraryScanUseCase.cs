@@ -153,13 +153,18 @@ public class LibraryScanUseCase
                 if (_fileCache is not null)
                 {
                     var cacheEntry = await _fileCache.TryGetAsync(localPath);
-                    if (cacheEntry != null &&
+                    if (cacheEntry is not null &&
                         cacheEntry.LastSize == fileSize &&
                         cacheEntry.LastMtimeTicks == fileMtimeTicks &&
                         !string.IsNullOrEmpty(cacheEntry.LastHash))
                     {
-                        cacheHit = true;
-                        Log("info", $"[EP {ratingKey}] 🗂 CACHE HIT (skip ffprobe): {episodeId} — {FormatDuration(episodeStopwatch.Elapsed)}", jobId, scanJobLogs);
+                        // Recompute hash of first 4KB to verify integrity
+                        var currentHash = await FileHasher.ComputeFileHashAsync(localPath);
+                        if (currentHash != null && currentHash.Equals(cacheEntry.LastHash, StringComparison.Ordinal))
+                        {
+                            cacheHit = true;
+                            Log("info", $"[EP {ratingKey}] 🗂 CACHE HIT (skip ffprobe): {episodeId} — {FormatDuration(episodeStopwatch.Elapsed)}", jobId, scanJobLogs);
+                        }
                     }
                 }
 
@@ -272,18 +277,6 @@ public class LibraryScanUseCase
             default:
                 _logger.LogInformation(message);
                 break;
-        }
-    }
-
-    /// <summary>
-    /// Remove entradas expiradas do cache de arquivos (>24h).
-    /// Chamado periodicamente ou durante manutenções.
-    /// </summary>
-    private async Task CleanupCacheAsync()
-    {
-        if (_fileCache is not null)
-        {
-            await _fileCache.CleanupAsync();
         }
     }
 

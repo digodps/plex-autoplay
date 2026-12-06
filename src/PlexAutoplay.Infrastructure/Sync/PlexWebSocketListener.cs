@@ -165,7 +165,8 @@ public class PlexWebSocketListener : BackgroundService
                 _webSocket = ws;
             }
 
-            _logger.LogInformation("PlexWebSocketListener: connected to {Url}", url);
+            var maskedUrl = url.Replace(_currentPlexToken, "****");
+            _logger.LogInformation("PlexWebSocketListener: connected to {MaskedUrl}", maskedUrl);
             return true;
         }
         catch (Exception ex)
@@ -245,7 +246,8 @@ public class PlexWebSocketListener : BackgroundService
             using var stream = await response.Content.ReadAsStreamAsync(ct);
             using var reader = new StreamReader(stream, Encoding.UTF8);
 
-            _logger.LogInformation("PlexWebSocketListener: SSE fallback connected to {Url}", url);
+            var maskedUrl = url.Replace(_currentPlexToken, "****");
+            _logger.LogInformation("PlexWebSocketListener: SSE fallback connected to {MaskedUrl}", maskedUrl);
             var currentEvent = string.Empty;
             var sb = new StringBuilder();
 

@@ -26,7 +26,7 @@ public class SqliteMarkerFileCache : IMarkerFileCache
         using var conn = CreateConnection();
         var row = await conn.QueryFirstOrDefaultAsync<CacheRow>(
             "SELECT FilePath, LastSize, LastHash, LastMtimeTicks, LastDetected " +
-            "FROM MarkerFileCache WHERE FilePath = @FilePath",
+            "FROM MarkerFileCache WHERE FilePath = @FilePath AND LastDetected > datetime('now', '-24 hours')",
             new { FilePath = filePath });
 
         if (row == null)
