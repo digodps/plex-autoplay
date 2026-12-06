@@ -134,4 +134,4 @@
 - [x] T29c — Integration tests: concurrent triggers → single worker processing
 - [x] T30 — Integration tests: bulk insert atomicity (rollback on partial failure)
 - [x] T31 — Integration tests: bulk insert performance (1000+ entities in 1 transaction)
-- [ ] T32 — Run full test suite and verify all tests pass
+- [x] T32 — Run full test suite and verify all tests pass
