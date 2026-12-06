@@ -178,6 +178,7 @@ public static class ServiceCollectionExtensions
 
         // Filesystem-aware sync use case (filesystem-first synchronization)
         services.AddTransient<FileSystemAwareSyncUseCase>();
+        services.AddTransient<ISyncRunner, FileSystemAwareSyncUseCase>();
 
         // Library location resolver (MediaRoot → Plex library mapping)
         services.AddSingleton<LibraryLocationResolver>();
@@ -262,7 +263,6 @@ public static class ServiceCollectionExtensions
                 sp.GetRequiredService<ISyncEventStore>(),
                 new InMemorySyncEventStore(),
                 sp.GetRequiredService<IEventStoreHealthCheck>()));
-        services.AddScoped<IBulkInsertService, SqliteBulkInsertService>();
         services.AddSingleton<ISyncRequestFactory, SyncRequestFactory>();
         services.AddSingleton<SyncTriggerGateway>();
 
