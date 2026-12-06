@@ -213,6 +213,13 @@ export interface ApiNamespace {
     update: (ratingKey: string, kind: string, data: { StartMs: number; EndMs: number }) => Promise<Response>
     delete: (ratingKey: string, kind: string) => Promise<Response>
   }
+  notifications: {
+    list: () => Promise<Response>
+    markAsRead: (data: { ids: string[] }) => Promise<Response>
+    markAllAsRead: () => Promise<Response>
+    delete: (id: string) => Promise<Response>
+    clearAll: () => Promise<Response>
+  }
 }
 
 export const api: ApiNamespace = {
@@ -306,5 +313,17 @@ export const api: ApiNamespace = {
     update: (ratingKey: string, kind: string, data: { StartMs: number; EndMs: number }) =>
       useApi().put(`/api/markers/${ratingKey}/${kind}`, data),
     delete: (ratingKey: string, kind: string) => useApi().delete(`/api/markers/${kind}/${ratingKey}`),
+  },
+
+  notifications: {
+    list: () => useApi().get('/api/notifications'),
+    markAsRead: (data: { ids: string[] }) =>
+      useApi().post('/api/notifications/read', data),
+    markAllAsRead: () =>
+      useApi().post('/api/notifications/read-all', {}),
+    delete: (id: string) =>
+      useApi().delete(`/api/notifications/${id}`),
+    clearAll: () =>
+      useApi().delete('/api/notifications'),
   },
 }

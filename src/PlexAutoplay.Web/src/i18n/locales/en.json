@@ -8,7 +8,8 @@
     "libraries": "Libraries",
     "trace": "Trace",
     "settings": "Settings",
-    "telemetry": "Telemetry"
+    "telemetry": "Telemetry",
+    "notifications": "Notifications"
   },
   "auth": {
     "login": "Login",
@@ -230,7 +231,12 @@
     "languageChanged": "Language changed",
     "passwordChanged": "Password changed",
     "loginSuccess": "Login successful",
-    "logoutSuccess": "Logged out"
+    "logoutSuccess": "Logged out",
+    "notificationsAllRead": "Todos marcados como lidos",
+    "notificationsCleared": "Todos os avisos removidos",
+    "syncRetryStarted": "Reiniciando sincronização...",
+    "syncRetrySuccess": "Sincronização iniciada",
+    "syncRetryFailed": "Falha ao reiniciar sincronização"
   },
   "telemetry": {
     "description": "View OpenTelemetry logs and traces in real-time",
@@ -361,5 +367,20 @@
   },
   "pagination": {
     "page": "Page {current} of {total}"
+  },
+  "notifications": {
+    "title": "Notifications",
+    "count": "{count} notification | {count} notifications",
+    "empty": "No notifications",
+    "markAllRead": "Mark all as read",
+    "clearAll": "Clear all",
+    "retrySync": "Retry sync",
+    "justNow": "just now",
+    "source": {
+      "sync": "Sync",
+      "telemetry": "Telemetry",
+      "configuration": "Configuration",
+      "system": "System"
+    }
   }
 }

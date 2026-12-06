@@ -5,6 +5,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useThemeStore } from '@/stores/theme'
 import { useLocaleStore } from '@/stores/locale'
 import { useI18n } from 'vue-i18n'
+import { api } from '@/composables/useApi'
 import Icon from './Icon.vue'
 import ThemeSelect from './ThemeSelect.vue'
 import LocaleSelect from './LocaleSelect.vue'
@@ -18,14 +19,37 @@ const { t } = useI18n()
 
 const mobileMenuOpen = ref(false)
 const scrolled = ref(false)
+const unreadNotifications = ref(0)
 
-const navSections = [
+async function checkNotifications() {
+  try {
+    const res = await api.notifications?.list()
+    if (res?.ok) {
+      const data = await res.json()
+      unreadNotifications.value = data.notifications?.filter((n: any) => !n.read).length || 0
+    }
+  } catch { /* ignore */ }
+}
+
+interface NavSection {
+  path: string
+  label: string
+  icon: string
+  badge?: string
+}
+
+const navSections: NavSection[] = [
   { path: '/', label: 'nav.dashboard', icon: 'LayoutDashboard' },
   { path: '/libraries', label: 'nav.libraries', icon: 'Database' },
   { path: '/trace', label: 'nav.trace', icon: 'Activity' },
   { path: '/telemetry', label: 'nav.telemetry', icon: 'FileText' },
   { path: '/settings', label: 'nav.settings', icon: 'Settings' },
-] as const
+  { path: '/notifications', label: 'nav.notifications', icon: 'Bell', badge: 'unreadNotifications' },
+]
+
+function getBadgeCount(field: string): number {
+  return field === 'unreadNotifications' ? unreadNotifications.value : 0
+}
 
 const isActive = (path: string) => {
   if (path === '/') return route.path === '/'
@@ -36,8 +60,9 @@ function handleScroll() {
   scrolled.value = window.scrollY > 8
 }
 
-onMounted(() => {
+onMounted(async () => {
   window.addEventListener('scroll', handleScroll)
+  await checkNotifications()
 })
 
 onUnmounted(() => {
@@ -87,6 +112,12 @@ async function logout() {
             >
               <Icon :name="section.icon" :size="18" />
               <span>{{ t(section.label) }}</span>
+              <span
+                v-if="section.badge && getBadgeCount(section.badge) > 0"
+                class="badge badge-error text-xs min-w-[18px] h-[18px] flex items-center justify-center px-1"
+              >
+                {{ getBadgeCount(section.badge) }}
+              </span>
             </router-link>
           </template>
         </nav>
@@ -139,6 +170,12 @@ async function logout() {
             >
               <Icon :name="section.icon" :size="22" />
               <span>{{ t(section.label) }}</span>
+              <span
+                v-if="section.badge && getBadgeCount(section.badge) > 0"
+                class="badge badge-error text-xs min-w-[18px] h-[18px] flex items-center justify-center px-1 ml-auto"
+              >
+                {{ getBadgeCount(section.badge) }}
+              </span>
             </router-link>
           </template>
 

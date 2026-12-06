@@ -8,7 +8,9 @@
     "libraries": "Bibliotecas",
     "trace": "Trace",
     "logs": "Logs",
-    "settings": "Configurações"
+    "settings": "Configurações",
+    "telemetry": "Telemetría",
+    "notifications": "Avisos"
   },
   "auth": {
     "login": "Iniciar sesión",
@@ -119,38 +121,13 @@
     "retry": "Reintentar"
   },
   "logs": {
-    "description": "Ver y filtrar logs del sistema",
-    "filter": {
-      "jobId": "ID del Job",
-      "jobIdPlaceholder": "Filtrar por ID del Job",
-      "level": "Nivel",
-      "allLevels": "Todos los Niveles",
-      "text": "Mensaje contiene",
-      "textPlaceholder": "Buscar en el mensaje...",
-      "from": "Desde",
-      "to": "Hasta",
-      "search": "Buscar",
-      "clear": "Limpiar"
-    },
-    "columns": {
-      "timestamp": "Fecha/Hora",
-      "level": "Nivel",
-      "jobId": "Job ID",
-      "jobStatus": "Estado del Job",
-      "message": "Mensaje"
-    },
     "level": {
       "debug": "Depuración",
       "info": "Info",
       "warn": "Advertencia",
-      "skip": "Salto",
       "error": "Error",
       "fatal": "Fatal"
-    },
-    "pagination": {
-      "page": "Página {current} de {total}"
-    },
-    "noLogs": "No se encontraron logs"
+    }
   },
   "libraries": {
     "title": "Bibliotecas",
@@ -264,7 +241,12 @@
     "languageChanged": "Idioma cambiado",
     "passwordChanged": "Contraseña cambiada",
     "loginSuccess": "Inicio de sesión exitoso",
-    "logoutSuccess": "Sesión cerrada"
+    "logoutSuccess": "Sesión cerrada",
+    "notificationsAllRead": "Todos marcados como lidos",
+    "notificationsCleared": "Todos os avisos removidos",
+    "syncRetryStarted": "Reiniciando sincronização...",
+    "syncRetrySuccess": "Sincronização iniciada",
+    "syncRetryFailed": "Falha ao reiniciar sincronização"
   },
   "telemetry": {
     "description": "Visualiza logs y traces del OpenTelemetry en tiempo real",
@@ -384,16 +366,22 @@
       "copy": "Copiar"
     }
   },
-  "logs": {
-    "level": {
-      "debug": "Depuración",
-      "info": "Info",
-      "warn": "Advertencia",
-      "error": "Error",
-      "fatal": "Fatal"
-    }
-  },
   "pagination": {
     "page": "Página {current} de {total}"
+  },
+  "notifications": {
+    "title": "Avisos",
+    "count": "{count} aviso | {count} avisos",
+    "empty": "Sin avisos",
+    "markAllRead": "Marcar todos como leídos",
+    "clearAll": "Limpiar todos",
+    "retrySync": "Reiniciar sincronización",
+    "justNow": "ahora",
+    "source": {
+      "sync": "Sincronización",
+      "telemetry": "Telemetría",
+      "configuration": "Configuración",
+      "system": "Sistema"
+    }
   }
 }

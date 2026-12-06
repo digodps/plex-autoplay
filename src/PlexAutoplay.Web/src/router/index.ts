@@ -73,6 +73,12 @@ const router = createRouter({
           meta: { title: 'nav.telemetry' },
         },
         {
+          path: 'notifications',
+          name: 'notifications',
+          component: () => import('@/views/NotificationsView.vue'),
+          meta: { title: 'nav.notifications' },
+        },
+        {
           path: 'logs',
           redirect: { name: 'telemetry' },
         },

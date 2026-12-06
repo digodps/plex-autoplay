@@ -10,6 +10,7 @@ using PlexAutoplay.Infrastructure.Cache;
 using PlexAutoplay.Infrastructure.Persistence;
 using PlexAutoplay.Infrastructure.Persistence.Repositories;
 using PlexAutoplay.Infrastructure.Telemetry;
+using PlexAutoplay.Infrastructure.Notifications;
 using Serilog;
 using StackExchange.Redis;
 
@@ -179,6 +180,7 @@ app.MapFileSystemEndpoints();
 app.MapPlexIdentityEndpoint();
 app.MapTraceEndpoints();
 app.MapTelemetryEndpoints();
+app.MapNotificationsEndpoints();
 
 // Health check
 app.MapGet("/health", () => Results.Ok(new { status = "healthy", timestamp = DateTime.UtcNow }))

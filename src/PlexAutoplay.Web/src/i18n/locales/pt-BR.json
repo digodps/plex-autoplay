@@ -8,7 +8,8 @@
     "libraries": "Bibliotecas",
     "trace": "Trace",
     "settings": "Configurações",
-    "telemetry": "Telemetria"
+    "telemetry": "Telemetria",
+    "notifications": "Avisos"
   },
   "auth": {
     "login": "Entrar",
@@ -234,7 +235,12 @@
     "languageChanged": "Idioma alterado",
     "passwordChanged": "Senha alterada",
     "loginSuccess": "Login realizado",
-    "logoutSuccess": "Logout realizado"
+    "logoutSuccess": "Logout realizado",
+    "notificationsAllRead": "Todos marcados como lidos",
+    "notificationsCleared": "Todos os avisos removidos",
+    "syncRetryStarted": "Reiniciando sincronização...",
+    "syncRetrySuccess": "Sincronização iniciada",
+    "syncRetryFailed": "Falha ao reiniciar sincronização"
   },
   "telemetry": {
     "description": "Visualize logs e traces do OpenTelemetry em tempo real",
@@ -365,5 +371,20 @@
   },
   "pagination": {
     "page": "Página {current} de {total}"
+  },
+  "notifications": {
+    "title": "Avisos",
+    "count": "{count} aviso | {count} avisos",
+    "empty": "Nenhum aviso",
+    "markAllRead": "Marcar todos como lidos",
+    "clearAll": "Limpar todos",
+    "retrySync": "Reiniciar sincronização",
+    "justNow": "agora",
+    "source": {
+      "sync": "Sincronização",
+      "telemetry": "Telemetria",
+      "configuration": "Configuração",
+      "system": "Sistema"
+    }
   }
 }
