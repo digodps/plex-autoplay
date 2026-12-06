@@ -64,8 +64,8 @@ watch(() => props.open, (val) => {
         <div class="fixed inset-0 bg-black/40" />
         <div class="relative bg-bg-primary rounded-xl shadow-2xl w-full max-w-xl mx-4 overflow-hidden">
           <!-- Header -->
-          <div class="flex items-center justify-between p-4 border-b border-border">
-            <h2 class="text-lg font-semibold text-text-primary truncate">
+          <div class="flex items-center justify-between p-4 border-b border-border gap-2">
+            <h2 class="text-lg font-semibold text-text-primary truncate min-w-0">
               {{ item.title || item.subtitle || t('trace.popup.episodeDetails') }}
             </h2>
             <button class="btn btn-ghost btn-sm btn-square" @click="close" aria-label="Fechar">
