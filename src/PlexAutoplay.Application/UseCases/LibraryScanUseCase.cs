@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.IO;
 using System.Threading.Tasks;
@@ -173,11 +174,11 @@ public class LibraryScanUseCase
             }
         });
 
-        // TODO: Bulk upsert all collected episode metadata in a single transaction
-        // if (episodesToUpsert.Count > 0)
-        // {
-        //     await _bulkInsert.BulkUpsertSeriesEpisodesAsync(episodesToUpsert.ToList());
-        // }
+        // Bulk upsert all collected episode metadata in a single transaction
+        if (episodesToUpsert.Count > 0)
+        {
+            await _bulkInsert.BulkUpsertSeriesEpisodesAsync(episodesToUpsert.ToList());
+        }
 
         processed = processedCount;
         skipped += skippedCount;

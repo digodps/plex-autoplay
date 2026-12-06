@@ -83,10 +83,10 @@
   - Call `IBulkInsertService` methods at end of each collection processing phase
   - Remove individual `_libraryRepository.UpsertAsync()` calls
 - [x] T17 — Refactor `EpisodeMarkerSyncUseCase` to use bulk insert
-  - Add `IBulkInsertService` dependency in constructor
-  - Collect markers in `ConcurrentBag<Marker>` during episode processing (via `ScanLibraryAsync` overload)
-  - Call `_bulkInsert.BulkInsertMarkersAsync(markers)` at end of library processing
-  - Remove individual `_markerRepository.AddAsync()` calls (replaced by in-memory collection)
+  - Remove `_bulkInsert` dependency (bulk insert responsibility moved to LibraryScanUseCase)
+  - Collect markers in `ConcurrentBag<Marker>` during episode processing (passed to `ScanLibraryAsync` overload)
+  - Keep `ScanLibraryAsync` call intact — bulk insert of markers happens inside `LibraryScanUseCase` (T18)
+  - Removed post-loop bulk insert call from `EpisodeMarkerSyncUseCase`
 - [x] T18 — Refactor `LibraryScanUseCase` to use bulk insert for episode markers
   - Batch collect episodes in `ConcurrentBag<SeriesEpisode>` instead of individual upserts
   - Use `BulkUpsertSeriesEpisodesAsync` after parallel loop (single transaction)
@@ -104,14 +104,14 @@
 
 ## Phase 9: Service Registration & Configuration
 
-- [ ] T23 — Update `ServiceCollectionExtensions` in `src/PlexAutoplay.Api/Configuration/ServiceCollectionExtensions.cs`
+- [x] T23 — Update `ServiceCollectionExtensions` in `src/PlexAutoplay.Api/Configuration/ServiceCollectionExtensions.cs`
   - Register `DynamicFallbackEventStore` (not raw Redis/InMemory directly)
   - Register `SyncOptions` with config binding
   - Register `IEventStoreHealthCheck` separately
   - Register `IBulkInsertService` as scoped (new connection per scope)
-- [ ] T24 — Add Redis connection string configuration in `src/PlexAutoplay.Api/Configuration/RedisOptions.cs`
-- [ ] T25 — Update `Program.cs` to conditionally register Redis or InMemory store
-- [ ] T25b — Add `SyncOptions` configuration section (max retries, pop timeout, processing timeout)
+- [x] T24 — Add Redis connection string configuration in `src/PlexAutoplay.Api/Configuration/RedisOptions.cs`
+- [x] T25 — Update `Program.cs` to conditionally register Redis or InMemory store
+- [x] T25b — Add `SyncOptions` configuration section (max retries, pop timeout, processing timeout)
 
 ## Phase 10: Docker & Infrastructure
 

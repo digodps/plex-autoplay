@@ -151,6 +151,25 @@ public sealed class SynchronizationUseCase
             return $"{ts.TotalMinutes:F1}min";
         return $"{ts.TotalHours:F1}h";
     }
+
+    private async Task LogAsync(string level, string message)
+    {
+        _logger.Log(level == "error" ? LogLevel.Error : level == "warn" ? LogLevel.Warning : LogLevel.Information, message);
+        if (_scanJobLogs is not null)
+            await _scanJobLogs.AddLogAsync(jobId: null, level, message);
+    }
+
+    private async Task LogAsync(string level, string message, TimeSpan elapsed)
+    {
+        var msg = $"{message} ({FormatDuration(elapsed)})";
+        await LogAsync(level, msg);
+    }
+
+    private async Task LogTimedAsync(string level, string message, TimeSpan elapsed)
+    {
+        var msg = $"{message} ({FormatDuration(elapsed)})";
+        await LogAsync(level, msg);
+    }
 }
 
 /// <summary>Resultado agregado do ciclo de sincronização.</summary>

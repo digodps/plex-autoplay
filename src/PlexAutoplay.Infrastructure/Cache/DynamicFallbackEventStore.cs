@@ -7,7 +7,7 @@ using PlexAutoplay.Domain.Ports;
 /// FIX (Clean Code #4): Wrapper that falls back to in-memory if Redis fails.
 /// Checks Redis health on each pop operation, not just at startup.
 /// </summary>
-internal sealed class DynamicFallbackEventStore : ISyncEventStore
+public sealed class DynamicFallbackEventStore : ISyncEventStore
 {
     private readonly ISyncEventStore _redis;
     private readonly ISyncEventStore _inMemory;

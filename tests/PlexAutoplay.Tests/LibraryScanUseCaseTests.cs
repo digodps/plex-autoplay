@@ -15,7 +15,7 @@ namespace PlexAutoplay.Tests;
 public class LibraryScanUseCaseTests : IDisposable
 {
     private readonly Mock<IMarkerRepository> _markerRepo = new();
-    private readonly Mock<ISeriesEpisodeRepository> _episodeRepo = new();
+    private readonly Mock<IBulkInsertService> _bulkInsert = new();
     private readonly Mock<IMarkerDetector> _detector = new();
     private readonly Mock<IPathResolver> _pathResolver = new();
     private readonly Mock<ILogger<LibraryScanUseCase>> _logger = new();
@@ -31,7 +31,7 @@ public class LibraryScanUseCaseTests : IDisposable
         _useCase = new LibraryScanUseCase(
             _detector.Object,
             _markerRepo.Object,
-            _episodeRepo.Object,
+            _bulkInsert.Object,
             _pathResolver.Object,
             _logger.Object);
 
