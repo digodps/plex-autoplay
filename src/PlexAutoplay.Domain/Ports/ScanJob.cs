@@ -38,4 +38,7 @@ public class ScanJob
     public string? CurrentMarkerStatus { get; set; }
     public string? CurrentMarkerDetails { get; set; }
     public string? CurrentMarkerError { get; set; }
+
+    // Scan force mode (passed from API request to background service)
+    public string? ScanMode { get; set; }
 }

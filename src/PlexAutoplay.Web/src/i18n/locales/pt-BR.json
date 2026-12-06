@@ -304,6 +304,13 @@
     },
     "trace": {
       "copy": "Copiar Trace ID",
+      "scanMode": {
+        "label": "Modo de scan",
+        "default": "Padrão (All)",
+        "force": "Forçar tudo (Force)",
+        "delta": "Sem marcadores (Delta)",
+        "partial": "Marcadores faltantes (Partial)"
+      },
       "popup": {
         "episodeDetails": "Detalhes do Episódio",
         "markers": "Marcadores",

@@ -188,6 +188,17 @@ public class SynchronizationBackgroundService : BackgroundService
                 !string.IsNullOrEmpty(seriesKey) ? seriesKey : null,
                 !string.IsNullOrEmpty(episodeRatingKey) ? episodeRatingKey : null);
 
+            // Resolver scanForce a partir do job (vindo do API request)
+            var scanForce = job?.ScanMode switch
+            {
+                "ForceAll" => FileSystemAwareSyncUseCase.ScanForceMode.ForceAll,
+                "DeltaOnly" => FileSystemAwareSyncUseCase.ScanForceMode.DeltaOnly,
+                "PartialOnly" => FileSystemAwareSyncUseCase.ScanForceMode.PartialOnly,
+                _ => FileSystemAwareSyncUseCase.ScanForceMode.Default
+            };
+
+            _logger.LogInformation("SynchronizationBackgroundService: scanForce={ScanForce} para job {JobId}", scanForce, jobId);
+
             // Dedup: para DeltaEpisode, remover jobs pendentes da mesma série
             if (job != null && mode == FileSystemAwareSyncUseCase.SyncMode.DeltaEpisode && !string.IsNullOrEmpty(job.CurrentSeriesKey))
             {
@@ -200,7 +211,7 @@ public class SynchronizationBackgroundService : BackgroundService
             }
 
             _logger.LogInformation("SynchronizationBackgroundService: executando RunAsync para {JobId}", jobId);
-            var result = await syncUseCase.RunAsync(request, mediaRoots, jobCts.Token, jobId);
+            var result = await syncUseCase.RunAsync(request, mediaRoots, jobCts.Token, jobId, scanForce);
             _logger.LogInformation("SynchronizationBackgroundService: RunAsync concluído para {JobId}", jobId);
 
             // Atualizar job com resultados

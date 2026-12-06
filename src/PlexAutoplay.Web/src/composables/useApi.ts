@@ -207,7 +207,7 @@ export interface ApiNamespace {
     directories: (path?: string) => Promise<Response>
   }
   markers: {
-    sync: (mode?: string, libraryKey?: string, seriesKey?: string, episodeRatingKey?: string) => Promise<Response>
+    sync: (mode?: string, libraryKey?: string, seriesKey?: string, episodeRatingKey?: string, scanMode?: string) => Promise<Response>
     get: (ratingKey: string) => Promise<Response>
     create: (data: { RatingKey: string; Kind: string; StartMs: number; EndMs: number }) => Promise<Response>
     update: (ratingKey: string, kind: string, data: { StartMs: number; EndMs: number }) => Promise<Response>
@@ -292,8 +292,14 @@ export const api: ApiNamespace = {
   },
 
   markers: {
-    sync: (mode = 'All', libraryKey?: string, seriesKey?: string, episodeRatingKey?: string) =>
-      useApi().post('/api/sync/run', { Mode: mode, LibraryKey: libraryKey, SeriesKey: seriesKey, EpisodeRatingKey: episodeRatingKey }),
+    sync: (mode = 'All', libraryKey?: string, seriesKey?: string, episodeRatingKey?: string, scanMode?: string) =>
+      useApi().post('/api/sync/run', {
+        Mode: mode,
+        LibraryKey: libraryKey,
+        SeriesKey: seriesKey,
+        EpisodeRatingKey: episodeRatingKey,
+        ScanMode: scanMode ?? 'Default',
+      }),
     get: (ratingKey: string) => useApi().get(`/api/markers/${ratingKey}`),
     create: (data: { RatingKey: string; Kind: string; StartMs: number; EndMs: number }) =>
       useApi().post('/api/markers', data),
