@@ -140,8 +140,8 @@ public class SynchronizationBackgroundService : BackgroundService
             // Determinar modo de sincronização a partir do trigger e trace do job
             var mode = trigger switch
             {
-                "watcher" => FileSystemAwareSyncUseCase.SyncMode.Episode,
-                "websocket" when !string.IsNullOrEmpty(episodeRatingKey) => FileSystemAwareSyncUseCase.SyncMode.Episode,
+                "watcher" => FileSystemAwareSyncUseCase.SyncMode.DeltaEpisode,
+                "websocket" when !string.IsNullOrEmpty(episodeRatingKey) => FileSystemAwareSyncUseCase.SyncMode.DeltaEpisode,
                 "websocket" when !string.IsNullOrEmpty(seriesKey) => FileSystemAwareSyncUseCase.SyncMode.Series,
                 "websocket" when !string.IsNullOrEmpty(libraryKey) => FileSystemAwareSyncUseCase.SyncMode.Library,
                 "websocket" => FileSystemAwareSyncUseCase.SyncMode.All,
@@ -177,12 +177,27 @@ public class SynchronizationBackgroundService : BackgroundService
 
             _logger.LogInformation("SynchronizationBackgroundService: iniciando processamento do job {JobId} com {MediaRoots} media roots", jobId, mediaRoots.Count);
 
+            // Buscar job para dedup
+            var scanJobsForDedup = scope.ServiceProvider.GetRequiredService<IScanJobRepository>();
+            var job = await scanJobsForDedup.GetByIdAsync(jobId);
+
             var syncUseCase = scope.ServiceProvider.GetRequiredService<FileSystemAwareSyncUseCase>();
             var request = new FileSystemAwareSyncUseCase.SyncRequest(
                 mode,
                 !string.IsNullOrEmpty(libraryKey) ? libraryKey : null,
                 !string.IsNullOrEmpty(seriesKey) ? seriesKey : null,
                 !string.IsNullOrEmpty(episodeRatingKey) ? episodeRatingKey : null);
+
+            // Dedup: para DeltaEpisode, remover jobs pendentes da mesma série
+            if (job != null && mode == FileSystemAwareSyncUseCase.SyncMode.DeltaEpisode && !string.IsNullOrEmpty(job.CurrentSeriesKey))
+            {
+                var removedCount = await scanJobsForDedup.RemovePendingJobsBySeriesAsync(job.CurrentSeriesKey, jobId);
+                if (removedCount > 0)
+                {
+                    _logger.LogInformation("Dedup: removidos {Count} jobs pendentes da série {SeriesKey} para job {JobId}", 
+                        removedCount, job.CurrentSeriesKey, jobId);
+                }
+            }
 
             _logger.LogInformation("SynchronizationBackgroundService: executando RunAsync para {JobId}", jobId);
             var result = await syncUseCase.RunAsync(request, mediaRoots, jobCts.Token, jobId);
@@ -191,16 +206,16 @@ public class SynchronizationBackgroundService : BackgroundService
             // Atualizar job com resultados
             using var scope2 = _serviceProvider.CreateScope();
             var scanJobs = scope2.ServiceProvider.GetRequiredService<IScanJobRepository>();
-            var job = await scanJobs.GetByIdAsync(jobId);
-            if (job != null)
+            var jobToUpdate = await scanJobs.GetByIdAsync(jobId);
+            if (jobToUpdate != null)
             {
-                job.Status = "completed";
-                job.Processed = result.EpisodesProcessed;
-                job.Skipped = result.EpisodesSkipped;
-                job.Errors = result.EpisodesErrors;
-                job.UpdatedAt = DateTime.UtcNow;
-                job.DurationSeconds = (long)(DateTime.UtcNow - syncStart).TotalSeconds;
-                await scanJobs.UpdateAsync(job);
+                jobToUpdate.Status = "completed";
+                jobToUpdate.Processed = result.EpisodesProcessed;
+                jobToUpdate.Skipped = result.EpisodesSkipped;
+                jobToUpdate.Errors = result.EpisodesErrors;
+                jobToUpdate.UpdatedAt = DateTime.UtcNow;
+                jobToUpdate.DurationSeconds = (long)(DateTime.UtcNow - syncStart).TotalSeconds;
+                await scanJobs.UpdateAsync(jobToUpdate);
             }
 
             SyncCounter.Add(1, new KeyValuePair<string, object?>("status", "success"));
