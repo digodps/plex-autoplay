@@ -5,4 +5,7 @@
     <Project Path="src/PlexAutoplay.Infrastructure/PlexAutoplay.Infrastructure.csproj" />
     <Project Path="src/PlexAutoplay.Api/PlexAutoplay.Api.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/PlexAutoplay.Tests/PlexAutoplay.Tests.csproj" />
+  </Folder>
 </Solution>

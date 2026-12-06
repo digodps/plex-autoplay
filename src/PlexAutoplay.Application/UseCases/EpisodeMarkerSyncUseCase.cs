@@ -1,13 +1,16 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using PlexAutoplay.Application;
 using PlexAutoplay.Application.UseCases;
+using PlexAutoplay.Domain.Entities;
 using PlexAutoplay.Domain.Ports;
 
 namespace PlexAutoplay.Application.UseCases;
 
 /// <summary>
 /// Etapa 2: varredura de marcadores dos episódios das bibliotecas de séries.
+/// Usa bulk insert ao invés de inserts individuais para evitar corrupção SQLite.
 /// </summary>
 public sealed class EpisodeMarkerSyncUseCase
 {
@@ -30,6 +33,7 @@ public sealed class EpisodeMarkerSyncUseCase
 
     /// <summary>
     /// Para cada biblioteca de séries, busca episódios e roda detecção de marcadores.
+    /// Coleta marcadores em memória para inserção em lote feita por LibraryScanUseCase.
     /// </summary>
     /// <returns>Contagens: processed, skipped, errors.</returns>
     public async Task<MarkerSyncResult> RunAsync(CancellationToken ct, string? jobId = null, IScanJobLogStore? scanJobLogs = null)

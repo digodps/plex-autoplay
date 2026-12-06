@@ -11,6 +11,7 @@ using PlexAutoplay.Infrastructure.AutoSkip;
 using PlexAutoplay.Infrastructure.Cache;
 using PlexAutoplay.Infrastructure.Telemetry;
 using PlexAutoplay.Infrastructure;
+using PlexAutoplay.Infrastructure.Persistence;
 using PlexAutoplay.Infrastructure.Persistence.Repositories;
 using PlexAutoplay.Infrastructure.Detection;
 using PlexAutoplay.Infrastructure.PlexProxy;
@@ -18,6 +19,7 @@ using PlexAutoplay.Infrastructure.Sync;
 using PlexAutoplay.Infrastructure.Security;
 using PlexAutoplay.Infrastructure.Logging;
 using PlexAutoplay.Infrastructure.Media;
+using StackExchange.Redis;
 
 namespace PlexAutoplay.Api.Configuration;
 
@@ -130,6 +132,9 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<GetSeriesQuery>();
         services.AddSingleton<GetSeriesEpisodesQuery>();
         services.AddSingleton<UpdateWatchProgressCommand>();
+        // Bulk insert service for atomic batch persistence
+        services.AddSingleton<IBulkInsertService>(
+            new SqliteBulkInsertService(sqliteConnectionString));
         services.AddTransient<CatalogSyncUseCase>(); // Kept for backward compatibility
         services.AddTransient<EpisodeMarkerSyncUseCase>(); // Kept for backward compatibility
         services.AddTransient<SynchronizationUseCase>(); // Kept for backward compatibility
@@ -225,6 +230,44 @@ public static class ServiceCollectionExtensions
         services.Configure<RefreshTokenOptions>(builder.Configuration.GetSection(RefreshTokenOptions.SectionName));
         services.Configure<PasswordPolicyOptions>(builder.Configuration.GetSection(PasswordPolicyOptions.SectionName));
         services.Configure<CspOptions>(builder.Configuration.GetSection(CspOptions.SectionName));
+
+        // Sync event store configuration (Redis or InMemory fallback)
+        services.Configure<RedisOptions>(builder.Configuration.GetSection("Redis"));
+        services.Configure<SyncOptions>(builder.Configuration.GetSection("Sync"));
+
+        // Sync infrastructure services
+        services.AddSingleton<ISyncEventStore>(sp =>
+        {
+            var redisOptions = sp.GetRequiredService<IOptionsMonitor<RedisOptions>>().CurrentValue;
+            if (!string.IsNullOrEmpty(redisOptions.ConnectionString))
+            {
+                var redis = sp.GetRequiredService<IConnectionMultiplexer>();
+                return new RedisSyncEventStore(redis, sp.GetRequiredService<IConfiguration>());
+            }
+            return new InMemorySyncEventStore();
+        });
+        services.AddSingleton<IEventStoreHealthCheck>(sp =>
+        {
+            var redisOptions = sp.GetRequiredService<IOptionsMonitor<RedisOptions>>().CurrentValue;
+            if (!string.IsNullOrEmpty(redisOptions.ConnectionString))
+            {
+                var redis = sp.GetRequiredService<IConnectionMultiplexer>();
+                return new RedisSyncEventStore(redis, sp.GetRequiredService<IConfiguration>());
+            }
+            return new InMemorySyncEventStore();
+        });
+        services.AddSingleton<ISyncEventProcessor, SyncEventProcessor>();
+        services.AddSingleton(sp =>
+            new DynamicFallbackEventStore(
+                sp.GetRequiredService<ISyncEventStore>(),
+                new InMemorySyncEventStore(),
+                sp.GetRequiredService<IEventStoreHealthCheck>()));
+        services.AddScoped<IBulkInsertService, SqliteBulkInsertService>();
+        services.AddSingleton<ISyncRequestFactory, SyncRequestFactory>();
+        services.AddSingleton<SyncTriggerGateway>();
+
+        // Background service for sync event processing
+        services.AddHostedService<DbSyncWorker>();
 
         // Background service for refresh token cleanup
         services.AddHostedService<RefreshTokenCleanupBackgroundService>();

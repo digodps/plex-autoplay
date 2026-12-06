@@ -6,10 +6,12 @@ using NetEscapades.AspNetCore.SecurityHeaders;
 using PlexAutoplay.Api.Configuration;
 using PlexAutoplay.Api.Endpoints;
 using PlexAutoplay.Api.Middleware;
+using PlexAutoplay.Infrastructure.Cache;
 using PlexAutoplay.Infrastructure.Persistence;
 using PlexAutoplay.Infrastructure.Persistence.Repositories;
 using PlexAutoplay.Infrastructure.Telemetry;
 using Serilog;
+using StackExchange.Redis;
 
 // --- Logging bootstrap ---
 var logLevelRaw = Environment.GetEnvironmentVariable("LOG_LEVEL") ?? "Information";

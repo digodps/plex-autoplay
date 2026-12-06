@@ -222,6 +222,9 @@ public static class DatabaseInitializer
             )
             """, false),
         (46, "CREATE INDEX IF NOT EXISTS IX_SyncTraceEntry_JobId_Timestamp ON SyncTraceEntry(JobId, Timestamp DESC)", true),
+        (47, "ALTER TABLE Markers ADD COLUMN SyncedAt TEXT DEFAULT (datetime('now'))", true),
+        (48, "ALTER TABLE Movie ADD COLUMN SyncedAt TEXT NOT NULL DEFAULT (datetime('now'))", true),
+        (49, "ALTER TABLE SeriesEpisode ADD COLUMN SyncedAt TEXT NOT NULL DEFAULT (datetime('now'))", true),
     ];
 
     public static async Task InitializeAsync(string connectionString)

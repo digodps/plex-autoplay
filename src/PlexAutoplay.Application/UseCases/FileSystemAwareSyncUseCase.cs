@@ -13,7 +13,7 @@ namespace PlexAutoplay.Application.UseCases;
 /// Sincronização filesystem-first: escaneia arquivos no disco, busca apenas o necessário do Plex,
 /// e detecta marcadores apenas para episódios com arquivos locais.
 /// </summary>
-public sealed class FileSystemAwareSyncUseCase
+public sealed class FileSystemAwareSyncUseCase : ISyncRunner
 {
     private readonly IPlexApiClient _plexClient;
     private readonly ILibraryRepository _libraryRepo;

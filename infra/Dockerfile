@@ -41,5 +41,8 @@ USER appuser
 
 EXPOSE 80
 ENV ASPNETCORE_URLS=http://+:80 \
-    LOG_LEVEL=Information
+    LOG_LEVEL=Information \
+    REDIS_CONNECTION_STRING="" \
+    REDIS_QUEUE_MAX_SIZE=5000 \
+    SYNC_EVENT_MAX_RETRIES=3
 ENTRYPOINT ["dotnet", "PlexAutoplay.Api.dll"]
