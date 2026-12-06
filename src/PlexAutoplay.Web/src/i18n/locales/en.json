@@ -298,31 +298,6 @@
       "autoFollow": "Auto-scroll",
       "resume": "Resume"
     },
-    "trace": {
-      "copy": "Copy Trace ID",
-      "scanMode": {
-        "label": "Scan mode",
-        "default": "Default (All)",
-        "force": "Force all (Force)",
-        "delta": "No markers (Delta)",
-        "partial": "Missing markers (Partial)"
-      },
-      "popup": {
-        "episodeDetails": "Episode Details",
-        "markers": "Markers",
-        "noMarkers": "No markers detected",
-        "errors": "Error Details",
-        "library": "Library",
-        "series": "Series",
-        "episode": "Episode",
-        "status": "Status",
-        "relativeTime": "Relative time",
-        "intro": "Intro",
-        "credits": "Credits",
-        "traceId": "Trace ID",
-        "copy": "Copy"
-      }
-    },
     "step": "Step",
     "waiting": "Waiting...",
     "itemsProcessed": "Items Processing / Processed",
@@ -349,6 +324,31 @@
     "noJobToCancel": "No running job to cancel",
     "stopFailed": "Failed to request stop",
     "eventType": "Event type"
+  },
+  "trace": {
+    "copy": "Copy Trace ID",
+    "scanMode": {
+      "label": "Scan mode",
+      "default": "Default (All)",
+      "force": "Force all (Force)",
+      "delta": "No markers (Delta)",
+      "partial": "Missing markers (Partial)"
+    },
+    "popup": {
+      "episodeDetails": "Episode Details",
+      "markers": "Markers",
+      "noMarkers": "No markers detected",
+      "errors": "Error Details",
+      "library": "Library",
+      "series": "Series",
+      "episode": "Episode",
+      "status": "Status",
+      "relativeTime": "Relative time",
+      "intro": "Intro",
+      "credits": "Credits",
+      "traceId": "Trace ID",
+      "copy": "Copy"
+    }
   },
   "logs": {
     "level": {

@@ -398,13 +398,13 @@ onUnmounted(() => {
       <p class="text-text-secondary text-sm mb-6">{{ t('telemetry.noActiveTraceDesc') }}</p>
       <div class="mb-4">
         <label for="scan-mode" class="label">
-          <span class="label-text">{{ t('telemetry.scanMode.label') }}</span>
+          <span class="label-text">{{ t('trace.scanMode.label') }}</span>
         </label>
         <select id="scan-mode" v-model="scanMode" class="input input-bordered input-sm">
-          <option value="Default">{{ t('telemetry.scanMode.default') }}</option>
-          <option value="ForceAll">{{ t('telemetry.scanMode.force') }}</option>
-          <option value="DeltaOnly">{{ t('telemetry.scanMode.delta') }}</option>
-          <option value="PartialOnly">{{ t('telemetry.scanMode.partial') }}</option>
+          <option value="Default">{{ t('trace.scanMode.default') }}</option>
+          <option value="ForceAll">{{ t('trace.scanMode.force') }}</option>
+          <option value="DeltaOnly">{{ t('trace.scanMode.delta') }}</option>
+          <option value="PartialOnly">{{ t('trace.scanMode.partial') }}</option>
         </select>
       </div>
       <button @click="startSync" :disabled="loading" class="btn btn-primary">

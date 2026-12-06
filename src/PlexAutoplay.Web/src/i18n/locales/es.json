@@ -332,31 +332,6 @@
       "autoFollow": "Auto-scroll",
       "resume": "Retomar"
     },
-    "trace": {
-      "copy": "Copiar Trace ID",
-      "scanMode": {
-        "label": "Modo de escaneo",
-        "default": "Predeterminado (All)",
-        "force": "Forzar todo (Force)",
-        "delta": "Sin marcadores (Delta)",
-        "partial": "Marcadores faltantes (Partial)"
-      },
-      "popup": {
-        "episodeDetails": "Detalles del Episodio",
-        "markers": "Marcadores",
-        "noMarkers": "Ningún marcador detectado",
-        "errors": "Detalles del Error",
-        "library": "Biblioteca",
-        "series": "Serie",
-        "episode": "Episodio",
-        "status": "Estado",
-        "relativeTime": "Tiempo relativo",
-        "intro": "Intro",
-        "credits": "Créditos",
-        "traceId": "Trace ID",
-        "copy": "Copiar"
-      }
-    },
     "step": "Etapa",
     "waiting": "Esperando...",
     "itemsProcessed": "Elementos Procesando / Procesados",
@@ -383,6 +358,31 @@
     "noJobToCancel": "No hay ningún job en ejecución para cancelar",
     "stopFailed": "Falló al solicitar parada",
     "eventType": "Tipo de evento"
+  },
+  "trace": {
+    "copy": "Copiar Trace ID",
+    "scanMode": {
+      "label": "Modo de escaneo",
+      "default": "Predeterminado (All)",
+      "force": "Forzar todo (Force)",
+      "delta": "Sin marcadores (Delta)",
+      "partial": "Marcadores faltantes (Partial)"
+    },
+    "popup": {
+      "episodeDetails": "Detalles del Episodio",
+      "markers": "Marcadores",
+      "noMarkers": "Ningún marcador detectado",
+      "errors": "Detalles del Error",
+      "library": "Biblioteca",
+      "series": "Serie",
+      "episode": "Episodio",
+      "status": "Estado",
+      "relativeTime": "Tiempo relativo",
+      "intro": "Intro",
+      "credits": "Créditos",
+      "traceId": "Trace ID",
+      "copy": "Copiar"
+    }
   },
   "logs": {
     "level": {
