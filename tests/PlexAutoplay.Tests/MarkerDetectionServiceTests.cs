@@ -81,13 +81,11 @@ public class MarkerDetectionServiceTests : IDisposable
         result.ErrorMessage.Should().Be("already has markers");
         result.FilePath.Should().BeNullOrEmpty();
 
-        // Verify fast path was taken - detector NOT called, file NOT checked
+        // Verify fast path was taken - detector NOT called, file NOT checked, DB NOT queried
         _detectorMock.Verify(d => d.Detect(It.IsAny<string>()), Times.Never);
         _repoMock.Verify(r => r.ExistsAsync("12345", "intro"), Times.Never); // Fallback not called
         _repoMock.Verify(r => r.ExistsAsync("12345", "credits"), Times.Never);
-
-        // Episode was still upserted (metadata update)
-        _episodeRepoMock.Verify(e => e.UpsertAsync(It.IsAny<SeriesEpisode>()), Times.Once);
+        _episodeRepoMock.Verify(e => e.UpsertAsync(It.IsAny<SeriesEpisode>()), Times.Never); // Fast path returns early
     }
 
     [Fact]
@@ -215,8 +213,10 @@ public class MarkerDetectionServiceTests : IDisposable
         // Detector WAS called
         _detectorMock.Verify(d => d.Detect(filePath), Times.Once);
 
-        // Marker was added
-        _repoMock.Verify(r => r.AddAsync(It.Is<Domain.Entities.Marker>(m => m.RatingKey == "12349" && m.Kind == "intro")), Times.Once);
+        // Episode + markers were upserted atomically
+        _episodeRepoMock.Verify(e => e.UpsertEpisodeWithMarkersAsync(
+            It.Is<SeriesEpisode>(s => s.RatingKey == "12349"),
+            It.IsAny<System.Collections.Generic.IEnumerable<Domain.Entities.Marker>>()), Times.Once);
     }
 
     [Fact]

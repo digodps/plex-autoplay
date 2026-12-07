@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using FluentAssertions;
 using Microsoft.Extensions.Logging;
@@ -53,6 +54,15 @@ public class FileSystemAwareSyncUseCaseTests : IDisposable
         _libraryRepo.Setup(r => r.GetByRatingKeyAsync(It.IsAny<string>())).ReturnsAsync((Library?)null);
         _markerRepo.Setup(r => r.ExistsAsync(It.IsAny<string>(), It.IsAny<string>())).ReturnsAsync(false);
         _markerRepo.Setup(r => r.GetAllExistingMarkerPairsAsync()).ReturnsAsync(new HashSet<(string RatingKey, string Kind)>());
+        // UpsertEpisodeWithMarkersAsync returns the number of markers inserted
+        _episodeRepo.Setup(e => e.UpsertEpisodeWithMarkersAsync(
+            It.IsAny<SeriesEpisode>(),
+            It.IsAny<System.Collections.Generic.IEnumerable<Marker>>()))
+            .Returns((SeriesEpisode _, System.Collections.Generic.IEnumerable<Marker> markers) =>
+            {
+                var count = markers?.Count() ?? 0;
+                return Task.FromResult(count);
+            });
 
         // Detector: um marcador intro por arquivo
         _detector.Setup(d => d.Detect(It.IsAny<string>()))
@@ -113,7 +123,9 @@ public class FileSystemAwareSyncUseCaseTests : IDisposable
 
         // Marcadores detectados para episódios de AMBAS as bibliotecas
         result.MarkersDetected.Should().Be(3, "uma intro por episódio (2 no Animes + 1 no Animes Dublados)");
-        _markerRepo.Verify(r => r.AddAsyncWithRetry(It.Is<Marker>(m => m.RatingKey == "ep-3")), Times.Once);
+        _episodeRepo.Verify(e => e.UpsertEpisodeWithMarkersAsync(
+            It.Is<SeriesEpisode>(s => s.RatingKey == "ep-3"),
+            It.IsAny<System.Collections.Generic.IEnumerable<Marker>>()), Times.Once);
     }
 
     [Fact]
@@ -126,10 +138,16 @@ public class FileSystemAwareSyncUseCaseTests : IDisposable
         var result = await useCase.RunAsync(new FileSystemAwareSyncUseCase.SyncRequest(FileSystemAwareSyncUseCase.SyncMode.All), new[] { _rootA, _rootB });
 
         // Assert — episódios de S2 (folder) parseados do nome do arquivo
-        _episodeRepo.Verify(r => r.UpsertAsync(It.Is<SeriesEpisode>(e => e.RatingKey == "ep-1" && e.SeasonNumber == 2 && e.EpisodeNumber == 1)), Times.Once);
-        _episodeRepo.Verify(r => r.UpsertAsync(It.Is<SeriesEpisode>(e => e.RatingKey == "ep-2" && e.SeasonNumber == 2 && e.EpisodeNumber == 2)), Times.Once);
+        _episodeRepo.Verify(e => e.UpsertEpisodeWithMarkersAsync(
+            It.Is<SeriesEpisode>(s => s.RatingKey == "ep-1" && s.SeasonNumber == 2 && s.EpisodeNumber == 1),
+            It.IsAny<System.Collections.Generic.IEnumerable<Marker>>()), Times.Once);
+        _episodeRepo.Verify(e => e.UpsertEpisodeWithMarkersAsync(
+            It.Is<SeriesEpisode>(s => s.RatingKey == "ep-2" && s.SeasonNumber == 2 && s.EpisodeNumber == 2),
+            It.IsAny<System.Collections.Generic.IEnumerable<Marker>>()), Times.Once);
         // Episódio da série de outra biblioteca (folder Temporada 1)
-        _episodeRepo.Verify(r => r.UpsertAsync(It.Is<SeriesEpisode>(e => e.RatingKey == "ep-3" && e.SeasonNumber == 1 && e.EpisodeNumber == 1)), Times.Once);
+        _episodeRepo.Verify(e => e.UpsertEpisodeWithMarkersAsync(
+            It.Is<SeriesEpisode>(s => s.RatingKey == "ep-3" && s.SeasonNumber == 1 && s.EpisodeNumber == 1),
+            It.IsAny<System.Collections.Generic.IEnumerable<Marker>>()), Times.Once);
     }
 
     [Fact]
@@ -163,8 +181,12 @@ public class FileSystemAwareSyncUseCaseTests : IDisposable
 
         // Assert — apenas o episódio da série alvo é processado
         result.SeriesScanned.Should().Be(1);
-        _episodeRepo.Verify(r => r.UpsertAsync(It.Is<SeriesEpisode>(e => e.RatingKey == "ep-3")), Times.Once);
-        _episodeRepo.Verify(r => r.UpsertAsync(It.Is<SeriesEpisode>(e => e.RatingKey == "ep-1")), Times.Never);
+        _episodeRepo.Verify(e => e.UpsertEpisodeWithMarkersAsync(
+            It.Is<SeriesEpisode>(s => s.RatingKey == "ep-3"),
+            It.IsAny<System.Collections.Generic.IEnumerable<Marker>>()), Times.Once);
+        _episodeRepo.Verify(e => e.UpsertEpisodeWithMarkersAsync(
+            It.Is<SeriesEpisode>(s => s.RatingKey == "ep-1"),
+            It.IsAny<System.Collections.Generic.IEnumerable<Marker>>()), Times.Never);
     }
 
     private FileSystemAwareSyncUseCase CreateUseCase()

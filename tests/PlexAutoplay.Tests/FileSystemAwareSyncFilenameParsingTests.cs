@@ -105,9 +105,17 @@ public class FileSystemAwareSyncFilenameParsingTests : IDisposable
         // Assert
         result.EpisodesScanned.Should().Be(4, "os 4 arquivos devem ser parseados (temporada 2 via pasta)");
 
-        episodeRepo.Verify(r => r.UpsertAsync(It.Is<SeriesEpisode>(e => e.RatingKey == "ep-1" && e.SeasonNumber == 2 && e.EpisodeNumber == 1)), Times.Once);
-        episodeRepo.Verify(r => r.UpsertAsync(It.Is<SeriesEpisode>(e => e.RatingKey == "ep-2" && e.SeasonNumber == 2 && e.EpisodeNumber == 2)), Times.Once);
-        episodeRepo.Verify(r => r.UpsertAsync(It.Is<SeriesEpisode>(e => e.RatingKey == "ep-3" && e.SeasonNumber == 2 && e.EpisodeNumber == 3)), Times.Once);
-        episodeRepo.Verify(r => r.UpsertAsync(It.Is<SeriesEpisode>(e => e.RatingKey == "ep-7" && e.SeasonNumber == 2 && e.EpisodeNumber == 7)), Times.Once);
+        episodeRepo.Verify(e => e.UpsertEpisodeWithMarkersAsync(
+            It.Is<SeriesEpisode>(s => s.RatingKey == "ep-1" && s.SeasonNumber == 2 && s.EpisodeNumber == 1),
+            It.IsAny<System.Collections.Generic.IEnumerable<Marker>>()), Times.Once);
+        episodeRepo.Verify(e => e.UpsertEpisodeWithMarkersAsync(
+            It.Is<SeriesEpisode>(s => s.RatingKey == "ep-2" && s.SeasonNumber == 2 && s.EpisodeNumber == 2),
+            It.IsAny<System.Collections.Generic.IEnumerable<Marker>>()), Times.Once);
+        episodeRepo.Verify(e => e.UpsertEpisodeWithMarkersAsync(
+            It.Is<SeriesEpisode>(s => s.RatingKey == "ep-3" && s.SeasonNumber == 2 && s.EpisodeNumber == 3),
+            It.IsAny<System.Collections.Generic.IEnumerable<Marker>>()), Times.Once);
+        episodeRepo.Verify(e => e.UpsertEpisodeWithMarkersAsync(
+            It.Is<SeriesEpisode>(s => s.RatingKey == "ep-7" && s.SeasonNumber == 2 && s.EpisodeNumber == 7),
+            It.IsAny<System.Collections.Generic.IEnumerable<Marker>>()), Times.Once);
     }
 }
