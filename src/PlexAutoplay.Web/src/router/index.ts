@@ -113,14 +113,31 @@ router.beforeEach(async (to, from, next) => {
     return next()
   }
 
-  if (requiresAuth) {
+  // Handle root path explicitly: redirect to login or setup if not authenticated
+  if (to.path === '/') {
     if (!authStore.isAuthenticated) {
-      // Check setup status - if setup needed, redirect to setup page
       const needsSetup = await authStore.checkSetupStatus()
       if (needsSetup) {
         return next({ name: 'setup' })
       }
-      authStore.setRedirectPath(to.fullPath)
+      return next({ name: 'login' })
+    }
+    if (!authStore.isSetupComplete) {
+      return next({ name: 'setup' })
+    }
+    return next({ name: 'dashboard' })
+  }
+
+  if (requiresAuth) {
+    if (!authStore.isAuthenticated) {
+      const needsSetup = await authStore.checkSetupStatus()
+      if (needsSetup) {
+        return next({ name: 'setup' })
+      }
+      // Only save redirect path for non-root destinations
+      if (to.fullPath !== '/') {
+        authStore.setRedirectPath(to.fullPath)
+      }
       return next({ name: 'login' })
     }
 
