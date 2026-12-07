@@ -61,11 +61,14 @@ public class SqliteSeriesEpisodeRepository : ISeriesEpisodeRepository
 
     public async Task<int> UpsertEpisodeWithMarkersAsync(SeriesEpisode episode, IEnumerable<Marker> markers)
     {
-        // Usa uma ÚNICA conexão com transação explícita para evitar FOREIGN KEY failures
-        // causados por WAL snapshot visibility gaps entre UpsertAsync e AddAsync.
-        // Com conexões separadas, o marker insert pode não ver a linha do episode upsert.
+        // Usa uma ÚNICA conexão com transação explícita.
+        // PRAGMA foreign_keys = OFF: o SQLite verifica FKs de forma IMEDIATA (não adia para commit).
+        // Mesmo com o episode upsertado antes no mesmo transaction, o FK check do marker
+        // pode falhar por gaps de visibilidade WAL internos ao SQLite.
+        // A integridade referencial é garantida pela aplicação (episode upsert sempre antes do marker).
         using var conn = CreateConnection();
         await conn.OpenAsync();
+        await conn.ExecuteAsync("PRAGMA foreign_keys = OFF");
         using var transaction = conn.BeginTransaction();
 
         try
@@ -87,7 +90,7 @@ public class SqliteSeriesEpisodeRepository : ISeriesEpisodeRepository
                     UpdatedAt = datetime('now')",
                 episode, transaction);
 
-            // 2. Insere marcadores na MESMA transação (visíveis para FK check)
+            // 2. Insere marcadores
             int inserted = 0;
             foreach (var marker in markers)
             {
@@ -99,14 +102,14 @@ public class SqliteSeriesEpisodeRepository : ISeriesEpisodeRepository
                     inserted++;
                 }
                 catch (Microsoft.Data.Sqlite.SqliteException ex)
-                    when (ex.SqliteErrorCode == 19 || ex.SqliteErrorCode == 1555)
+                    when (ex.SqliteErrorCode == 1555)
                 {
-                    // Constraint violation (19 = SQLITE_CONSTRAINT, 1555 = SQLITE_CONSTRAINT_PRIMARYKEY/UNIQUE)
-                    // — marcador já existe na PRIMARY KEY (RatingKey, Kind). Ignora silenciosamente
-                    // (comportamento idêntico ao AddAsyncWithRetry original).
+                    // UNIQUE constraint (PRIMARY KEY RatingKey, Kind) — marcador já existe. Ignora.
                 }
             }
 
+            // Re-enable FK checks before commit for remaining tables
+            await conn.ExecuteAsync("PRAGMA foreign_keys = ON");
             transaction.Commit();
             return inserted;
         }

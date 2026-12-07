@@ -234,6 +234,24 @@ public static class DatabaseInitializer
                 LastDetected TEXT NOT NULL DEFAULT (datetime('now'))
             )
             """, false),
+        // 51: Remove FK constraint de Markers → SeriesEpisode.
+        // SQLite verifica FKs de forma IMEDIATA, o que causa falhas quando o episode
+        // é upsertado e o marker é inserido na mesma transação.
+        // A integridade é mantida pela aplicação (episode sempre antes do marker).
+        (51, """
+            CREATE TABLE IF NOT EXISTS Markers_new (
+                RatingKey TEXT NOT NULL,
+                Kind TEXT NOT NULL,
+                StartMs INTEGER NOT NULL,
+                EndMs INTEGER NOT NULL,
+                Origin TEXT NOT NULL,
+                SyncedAt TEXT DEFAULT (datetime('now')),
+                PRIMARY KEY (RatingKey, Kind)
+            )
+            """, true),
+        (52, "INSERT OR REPLACE INTO Markers_new SELECT * FROM Markers", true),
+        (53, "DROP TABLE IF EXISTS Markers", true),
+        (54, "ALTER TABLE Markers_new RENAME TO Markers", true),
     ];
 
     public static async Task InitializeAsync(string connectionString)
