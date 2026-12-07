@@ -66,7 +66,7 @@ public sealed class SqliteScanJobRepository : IScanJobRepository
     {
         const string sql = "SELECT * FROM ScanJob WHERE JobId = @JobId";
 
-        return await SqliteMarkerRepository.ExecuteWithRetry(async () =>
+        return await SQLiteConnectionGuard.ExecuteWithRetry(async () =>
         {
             await using var conn = CreateConnection();
             await conn.OpenAsync();
@@ -81,7 +81,7 @@ public sealed class SqliteScanJobRepository : IScanJobRepository
     {
         const string sql = "SELECT * FROM ScanJob ORDER BY UpdatedAt DESC LIMIT 1";
 
-        return await SqliteMarkerRepository.ExecuteWithRetry(async () =>
+        return await SQLiteConnectionGuard.ExecuteWithRetry(async () =>
         {
             await using var conn = CreateConnection();
             await conn.OpenAsync();
@@ -94,7 +94,7 @@ public sealed class SqliteScanJobRepository : IScanJobRepository
     {
         const string sql = "SELECT * FROM ScanJob ORDER BY CreatedAt DESC";
 
-        return await SqliteMarkerRepository.ExecuteWithRetry(async () =>
+        return await SQLiteConnectionGuard.ExecuteWithRetry(async () =>
         {
             await using var conn = CreateConnection();
             await conn.OpenAsync();
@@ -114,7 +114,7 @@ public sealed class SqliteScanJobRepository : IScanJobRepository
             LIMIT 1
             """;
 
-        return await SqliteMarkerRepository.ExecuteWithRetry(async () =>
+        return await SQLiteConnectionGuard.ExecuteWithRetry(async () =>
         {
             await using var conn = CreateConnection();
             await conn.OpenAsync();
@@ -139,7 +139,7 @@ public sealed class SqliteScanJobRepository : IScanJobRepository
         var offset = (page - 1) * pageSize;
         const string sql = "SELECT * FROM ScanJob ORDER BY UpdatedAt DESC LIMIT @Limit OFFSET @Offset";
 
-        return await SqliteMarkerRepository.ExecuteWithRetry(async () =>
+        return await SQLiteConnectionGuard.ExecuteWithRetry(async () =>
         {
             await using var conn = CreateConnection();
             await conn.OpenAsync();
@@ -227,7 +227,7 @@ public sealed class SqliteScanJobRepository : IScanJobRepository
             WHERE JobId = @JobId
             """;
 
-        await SqliteMarkerRepository.ExecuteWithRetry(async () =>
+        await SQLiteConnectionGuard.ExecuteWithRetry(async () =>
         {
             await using var conn = CreateConnection();
             await conn.OpenAsync();
@@ -265,7 +265,7 @@ public sealed class SqliteScanJobRepository : IScanJobRepository
             AND replace(replace(UpdatedAt, 'T', ' '), 'Z', '') < replace(datetime('now', '-1 minute'), ' ', 'T')
             """;
 
-        return await SqliteMarkerRepository.ExecuteWithRetry(async () =>
+        return await SQLiteConnectionGuard.ExecuteWithRetry(async () =>
         {
             await using var conn = CreateConnection();
             await conn.OpenAsync();
@@ -286,7 +286,7 @@ public sealed class SqliteScanJobRepository : IScanJobRepository
             LIMIT 1
             """;
 
-        return await SqliteMarkerRepository.ExecuteWithRetry(async () =>
+        return await SQLiteConnectionGuard.ExecuteWithRetry(async () =>
         {
             await using var conn = CreateConnection();
             await conn.OpenAsync();

@@ -27,7 +27,7 @@ public sealed class SqliteSyncTraceEntryRepository : ISyncTraceEntryStore
                     @MarkerDetails, @Timestamp)
             """;
 
-        await SqliteMarkerRepository.ExecuteWithRetry(async () =>
+        await SQLiteConnectionGuard.ExecuteWithRetry(async () =>
         {
             await using var conn = CreateConnection();
             await conn.OpenAsync();
@@ -63,7 +63,7 @@ public sealed class SqliteSyncTraceEntryRepository : ISyncTraceEntryStore
             LIMIT @Limit
             """;
 
-        return await SqliteMarkerRepository.ExecuteWithRetry(async () =>
+        return await SQLiteConnectionGuard.ExecuteWithRetry(async () =>
         {
             await using var conn = CreateConnection();
             await conn.OpenAsync();

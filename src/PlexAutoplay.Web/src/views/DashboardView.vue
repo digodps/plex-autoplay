@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useToast } from '@/composables/useToast'
@@ -15,9 +15,13 @@ const toast = useToast()
 const { t } = useI18n()
 const { lastProcessing, refresh: refreshSyncStatus, isSyncRunning } = useSyncStatus()
 
-const SYNC_INTERVAL_MINUTES = 5
 const websocketEnabled = ref(false)
 let pollInterval: ReturnType<typeof setInterval> | null = null
+
+/** Current stale threshold in minutes (reactive to WebSocket state). */
+function getStaleThresholdMinutes(): number {
+  return websocketEnabled.value ? 0.25 : 5 // 15s when WS on, 5min when WS off
+}
 
 function formatDateTime(iso: string): string {
   const d = new Date(iso)
@@ -230,14 +234,14 @@ function relativeTime(iso: string | null): string {
 }
 
 /**
- * Check if last sync data is stale (> SYNC_INTERVAL_MINUTES ago).
+ * Check if last sync data is stale (threshold based on WebSocket state).
  */
 function isStale(): boolean {
   if (!stats.value.lastSyncAt) return true
   const now = Date.now()
   const then = new Date(stats.value.lastSyncAt).getTime()
   const diffMin = (now - then) / 60000
-  return diffMin > SYNC_INTERVAL_MINUTES
+  return diffMin > getStaleThresholdMinutes()
 }
 
 /**
@@ -302,6 +306,9 @@ onUnmounted(() => {
     pollInterval = null
   }
 })
+
+// Restart status polling interval when WebSocket setting changes
+watch(websocketEnabled, () => startStatusPolling())
 
 async function scanLibraries() {
   toast.info(t('toast.scanStarted'))

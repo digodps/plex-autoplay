@@ -148,7 +148,9 @@ public class LibraryScanUseCase
                 var fileMtimeTicks = fileInfo.LastWriteTimeUtc.Ticks;
                 var fileSize = fileInfo.Length;
 
-                // Check cache: hash + size + mtime must all match to skip ffprobe
+                // Check cache: size + mtime + hash must all match to skip ffprobe
+                // Compute hash only when size+mtime match to avoid unnecessary I/O
+                string? precomputedHash = null;
                 var cacheHit = false;
                 if (_fileCache is not null)
                 {
@@ -159,8 +161,8 @@ public class LibraryScanUseCase
                         !string.IsNullOrEmpty(cacheEntry.LastHash))
                     {
                         // Recompute hash of first 4KB to verify integrity
-                        var currentHash = await FileHasher.ComputeFileHashAsync(localPath);
-                        if (currentHash != null && currentHash.Equals(cacheEntry.LastHash, StringComparison.Ordinal))
+                        precomputedHash = await FileHasher.ComputeFileHashAsync(localPath);
+                        if (precomputedHash != null && precomputedHash.Equals(cacheEntry.LastHash, StringComparison.Ordinal))
                         {
                             cacheHit = true;
                             Log("info", $"[EP {ratingKey}] 🗂 CACHE HIT (skip ffprobe): {episodeId} — {FormatDuration(episodeStopwatch.Elapsed)}", jobId, scanJobLogs);
@@ -183,10 +185,10 @@ public class LibraryScanUseCase
                     markers = _markerDetector.Detect(localPath).ToList();
                     detectStopwatch.Stop();
 
-                    // Update cache after detection
+                    // Update cache after detection (reuse precomputed hash if available)
                     if (markers.Count > 0 && _fileCache is not null)
                     {
-                        var hash = await FileHasher.ComputeFileHashAsync(localPath);
+                        var hash = precomputedHash ?? await FileHasher.ComputeFileHashAsync(localPath);
                         if (!string.IsNullOrEmpty(hash))
                         {
                             await _fileCache.SetAsync(localPath, fileSize, hash, fileMtimeTicks, DateTime.UtcNow);

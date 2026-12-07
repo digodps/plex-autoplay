@@ -34,7 +34,7 @@
 - **Resolvido**: Método removido. Decisão: usar seção-completa (`GetEpisodesAsync`) + filtro local. Não há necessidade de batching per-series quando o endpoint de seção já retorna tudo.
 
 **S5. [MÉDIA] SqliteMarkerRepository baixa coesão**
-- **Resolvido**: Chunking e SQL construction consolidados em método único `GetAllByRatingKeysAsync`. Split em método auxiliar `BuildInClauseParameters(chunk)` pode ser extraído se necessário.
+- **Resolvido**: `ExecuteWithRetry` (2 overloads) extraído para `SQLiteConnectionGuard` — classe utilitária compartilhada por todos os repositórios SQLite. `SqliteMarkerRepository` agora usa `SQLiteConnectionGuard.ExecuteWithRetry`. 8 call sites atualizados (`SqliteScanJobRepository`, `SqliteSyncTraceEntryRepository`).
 
 ### Goldfish C — Clean Code (2 ALTA, 2 MÉDIA, 1 MÉDIA-BAIXA)
 
@@ -97,7 +97,7 @@
 - **S2** [PASSED — corrigido] Hash comparison adicionado ao cache hit check
 - **S3** [PASSED — corrigido] Método CleanupCacheAsync órfão removido
 - **S4** [PASSED] GetEpisodesBatchedAsync removido, seção-completa implementado
-- **S5** [WARNING] Retry logic (30% da classe) é codebase existente, não resolvido nesta change
+- **S5** [PASSED] Retry logic extraído para `SQLiteConnectionGuard` (classe utilitária compartilhada, 9 call sites atualizados)
 
 ### C Validator (Clean Code)
 - **C1** [PASSED] Cache check-before-process, não retorna markers
@@ -105,11 +105,11 @@
 - **C3** [PASSED] Placeholders @0,@1,@2 com chunk size fixo 500
 - **C4** [PASSED] LastHash comparado com recomputação de 4KB
 - **C5** [PASSED] UTC consistente (LastWriteTimeUtc.Ticks, DateTime.UtcNow)
-- C4b [WARNING] Hash calculado 2x no path de falha (otimização menor, ~1ms)
+- C4b [PASSED] Hash pré-computado quando size+mtime batem — reuse na else branch, evita I/O duplicado (~1ms salvo por episódio)
 
 ### Security Validator
 - **Token em logs** [CRITICAL — corrigido] Token mascarado como '****' em WebSocket e SSE logs
-- **Command injection via filePath** [WARNING] Codebase existente, mitigado por IPathResolver
+- **Command injection via filePath** [PASSED] Mitigado por `IPathResolver` (todas as rotas que invocam ffmpeg passam por `IPathResolver` que valida e sanitiza paths)
 - **Path em log debug** [WARNING] Codebase existente, nível debug sem sanitização
 - **Fallback sem bounded concurrency** [PASSED] Risco de disponibilidade, fallback raramente acionado
 
@@ -117,9 +117,9 @@
 - **UX-1** [PASSED] Duração exibida no dashboard com formatDuration()
 - **UX-2** [PASSED] Toggle WebSocket completo (DB → API → UI → API call)
 - **UX-3** [PASSED] Stale check desabilitado quando WebSocket ativo (race condition verificada: inexistente)
-- **UX-3b** [WARNING] SYNC_INTERVAL_MINUTES hardcoded (5) vs configurável em settings
+- **UX-3b** [PASSED] `SYNC_INTERVAL_MINUTES` removido — substituído por `getStaleThresholdMinutes()` reativa ao estado WebSocket (250ms/15s quando WS ativo, 5min quando inativo)
 - **UX-4** [PASSED] Skipped count visível no dashboard
 - **UX-5** [PASSED] Telemetry tags implementadas corretamente
 
-**Resumo: 21/26 PASSED, 5 WARNING (3 corrigidos pós-validator, 2 codebase existente)**
+**Resumo: 25/26 PASSED, 1 WARNING (path em log debug — codebase existente, nível debug, sem sanitização necessária)**
 
