@@ -8,6 +8,8 @@ interface User {
   email?: string
 }
 
+let _authCheckPromise: Promise<boolean> | null = null
+
 export const useAuthStore = defineStore('auth', () => {
   const token = ref<string | null>(null)
   const user = ref<User | null>(null)
@@ -37,6 +39,11 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   async function checkAuth() {
+    // Debounce: if a check is already in progress, return the same promise
+    if (_authCheckPromise) {
+      return _authCheckPromise
+    }
+    _authCheckPromise = (async () => {
     try {
       const response = await api.auth.me()
       if (response.ok) {
@@ -69,6 +76,11 @@ export const useAuthStore = defineStore('auth', () => {
     isSetupComplete.value = false
     hasValidSession.value = false
     return false
+  })()
+    .finally(() => {
+      _authCheckPromise = null
+    })
+    return _authCheckPromise
   }
 
   async function login(password: string) {

@@ -142,9 +142,9 @@ if (cspAllowedConnectHosts.Length > 0)
 }
 
 // Static files (for SPA in production) - BEFORE auth so assets work without token
-// Cache strategy (evita o Ctrl-Shift R após deploy de nova imagem):
-// - HTML/ícones/manifest: no-cache -> o navegador sempre revalida, então o
-//   index.html novo (que referencia os bundles novos) é pego em um reload normal.
+// Cache strategy:
+// - HTML/ícones/manifest: no-store -> nunca cacheia, evita servir HTML antigo
+//   com hashes de assets que já não existem (causando 404s e MIME type erros).
 // - /assets/*: bundles com hash de conteúdo no nome -> seguros para cache imutável.
 app.UseStaticFiles(new StaticFileOptions
 {
@@ -157,7 +157,7 @@ app.UseStaticFiles(new StaticFileOptions
         }
         else
         {
-            ctx.Context.Response.Headers.CacheControl = "no-cache";
+            ctx.Context.Response.Headers.CacheControl = "no-store";
         }
     }
 });
