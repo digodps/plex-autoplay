@@ -96,6 +96,11 @@ const router = createRouter({
 router.beforeEach(async (to, from, next) => {
   const authStore = useAuthStore()
 
+  // Detect redirect loops: if navigating to dashboard and already came from a redirect to dashboard
+  if (to.name === 'dashboard' && from.name === 'dashboard') {
+    return next('/')
+  }
+
   // Always verify auth state on navigation (handles stale token after cookie clear)
   const authResult = await authStore.checkAuth()
 
@@ -103,12 +108,12 @@ router.beforeEach(async (to, from, next) => {
   const requiresAuth = to.matched.some(record => record.meta.requiresAuth)
 
   if (isPublic) {
-    // If already authenticated, check setup status before allowing login page
+    // If already authenticated and on login page, redirect to dashboard
     if (authStore.isAuthenticated && to.name === 'login') {
       if (!authStore.isSetupComplete) {
         return next({ name: 'setup' })
       }
-      return next({ name: 'dashboard' })
+      return next('/')
     }
     return next()
   }
@@ -125,7 +130,8 @@ router.beforeEach(async (to, from, next) => {
     if (!authStore.isSetupComplete) {
       return next({ name: 'setup' })
     }
-    return next({ name: 'dashboard' })
+    // Already authenticated and setup complete — let router resolve '/' to dashboard
+    return next()
   }
 
   if (requiresAuth) {

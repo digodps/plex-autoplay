@@ -9,6 +9,11 @@ interface User {
 }
 
 let _authCheckPromise: Promise<boolean> | null = null
+let _lastAuthCheckTime = 0
+const AUTH_CHECK_CACHE_MS = 2000
+let _setupCheckPromise: Promise<boolean> | null = null
+let _lastSetupCheckTime = 0
+const SETUP_CHECK_CACHE_MS = 5000
 
 export const useAuthStore = defineStore('auth', () => {
   const token = ref<string | null>(null)
@@ -39,6 +44,15 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   async function checkAuth() {
+    // Cache: skip if called too recently (router guard calls it on every navigation)
+    const now = Date.now()
+    if (now - _lastAuthCheckTime < AUTH_CHECK_CACHE_MS) {
+      if (token.value) return true
+      if (hasValidSession.value) return true
+      return false
+    }
+    _lastAuthCheckTime = now
+
     // Debounce: if a check is already in progress, return the same promise
     if (_authCheckPromise) {
       return _authCheckPromise
@@ -119,6 +133,8 @@ export const useAuthStore = defineStore('auth', () => {
         user.value = { id: 'admin' }
         isSetupComplete.value = true
         hasValidSession.value = true
+        // Reset auth check cache so the next navigation does a fresh check
+        _lastAuthCheckTime = 0
         return true
       }
       throw new Error('Login failed: invalid response format')
@@ -169,6 +185,8 @@ export const useAuthStore = defineStore('auth', () => {
         hasValidSession.value = true
       }
       isSetupComplete.value = true
+      _lastAuthCheckTime = 0
+      _lastSetupCheckTime = 0
       return true
     } catch (e: unknown) {
       error.value = e instanceof Error ? e.message : 'Setup failed'
@@ -215,6 +233,8 @@ export const useAuthStore = defineStore('auth', () => {
         hasValidSession.value = true
       }
       isSetupComplete.value = true
+      _lastAuthCheckTime = 0
+      _lastSetupCheckTime = 0
       return true
     } catch (e: unknown) {
       error.value = e instanceof Error ? e.message : 'Setup failed'
@@ -261,6 +281,17 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   async function checkSetupStatus() {
+    // Cache: skip if called too recently (router guard calls it on every navigation)
+    const now = Date.now()
+    if (now - _lastSetupCheckTime < SETUP_CHECK_CACHE_MS) {
+      return !isSetupComplete.value
+    }
+    _lastSetupCheckTime = now
+
+    if (_setupCheckPromise) {
+      return _setupCheckPromise
+    }
+    _setupCheckPromise = (async () => {
     try {
       const response = await api.auth.setupStatus()
       if (response.ok) {
@@ -286,6 +317,10 @@ export const useAuthStore = defineStore('auth', () => {
       console.error('[checkSetupStatus] Error:', e)
     }
     return false
+  })().finally(() => {
+    _setupCheckPromise = null
+  })
+    return _setupCheckPromise
   }
 
   async function logout() {
