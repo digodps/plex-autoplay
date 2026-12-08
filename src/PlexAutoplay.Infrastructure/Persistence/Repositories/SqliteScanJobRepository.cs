@@ -19,8 +19,14 @@ public sealed class SqliteScanJobRepository : IScanJobRepository
     public async Task AddAsync(ScanJob job)
     {
         const string insertSql = """
-            INSERT INTO ScanJob (JobId, Status, Trigger, Processed, Skipped, Errors, ErrorMessage, CreatedAt, UpdatedAt)
-            VALUES (@JobId, @Status, @Trigger, @Processed, @Skipped, @Errors, @ErrorMessage, @CreatedAt, @UpdatedAt)
+            INSERT INTO ScanJob (JobId, Status, Trigger, Processed, Skipped, Errors, ErrorMessage, CreatedAt, UpdatedAt,
+                CurrentStep, CurrentLibraryKey, CurrentLibraryTitle, CurrentSeriesKey, CurrentSeriesTitle,
+                CurrentEpisodeKey, CurrentEpisodeTitle, CurrentSeasonNumber, CurrentEpisodeNumber,
+                ScanMode)
+            VALUES (@JobId, @Status, @Trigger, @Processed, @Skipped, @Errors, @ErrorMessage, @CreatedAt, @UpdatedAt,
+                @CurrentStep, @CurrentLibraryKey, @CurrentLibraryTitle, @CurrentSeriesKey, @CurrentSeriesTitle,
+                @CurrentEpisodeKey, @CurrentEpisodeTitle, @CurrentSeasonNumber, @CurrentEpisodeNumber,
+                @ScanMode)
             """;
 
         await SQLiteConnectionGuard.ExecuteWithGuard(async () =>
@@ -57,7 +63,17 @@ public sealed class SqliteScanJobRepository : IScanJobRepository
                 job.Errors,
                 job.ErrorMessage,
                 CreatedAt = job.CreatedAt.ToString("o"),
-                UpdatedAt = job.UpdatedAt.ToString("o")
+                UpdatedAt = job.UpdatedAt.ToString("o"),
+                CurrentStep = job.CurrentStep,
+                CurrentLibraryKey = job.CurrentLibraryKey,
+                CurrentLibraryTitle = job.CurrentLibraryTitle,
+                CurrentSeriesKey = job.CurrentSeriesKey,
+                CurrentSeriesTitle = job.CurrentSeriesTitle,
+                CurrentEpisodeKey = job.CurrentEpisodeKey,
+                CurrentEpisodeTitle = job.CurrentEpisodeTitle,
+                CurrentSeasonNumber = job.CurrentSeasonNumber,
+                CurrentEpisodeNumber = job.CurrentEpisodeNumber,
+                ScanMode = job.ScanMode
             });
         });
     }
@@ -408,6 +424,7 @@ public sealed class SqliteScanJobRepository : IScanJobRepository
         StepStartedAt = row.StepStartedAt != null ? DateTime.Parse((string)row.StepStartedAt) : null,
         CurrentMarkerStatus = row.CurrentMarkerStatus,
         CurrentMarkerDetails = row.CurrentMarkerDetails,
-        CurrentMarkerError = row.CurrentMarkerError
+        CurrentMarkerError = row.CurrentMarkerError,
+        ScanMode = row.ScanMode
     };
 }

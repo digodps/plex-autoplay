@@ -58,15 +58,28 @@ public static class PlexEndpoints
 
             var jobId = Guid.NewGuid().ToString("N");
 
-            // Determinar modo
+            // Determinar modo — valida que o filtro tem valor correspondente
             var mode = request.Mode switch
             {
                 "Library" when !string.IsNullOrEmpty(request.LibraryKey) => FileSystemAwareSyncUseCase.SyncMode.Library,
+                "Library" => FileSystemAwareSyncUseCase.SyncMode.All, // "Library" mas sem LibraryKey → trata como All
                 "Series" when !string.IsNullOrEmpty(request.SeriesKey) => FileSystemAwareSyncUseCase.SyncMode.Series,
+                "Series" => FileSystemAwareSyncUseCase.SyncMode.All, // "Series" mas sem SeriesKey → trata como All
                 "Episode" when !string.IsNullOrEmpty(request.EpisodeRatingKey) => FileSystemAwareSyncUseCase.SyncMode.DeltaEpisode,
                 "DeltaEpisode" when !string.IsNullOrEmpty(request.EpisodeRatingKey) => FileSystemAwareSyncUseCase.SyncMode.DeltaEpisode,
+                "DeltaEpisode" => FileSystemAwareSyncUseCase.SyncMode.DeltaEpisode, // "DeltaEpisode" com EpisodeRatingKey já garantido
+                "All" => FileSystemAwareSyncUseCase.SyncMode.All,
                 _ => FileSystemAwareSyncUseCase.SyncMode.All
             };
+
+            // Validar: se mode != All, precisa de filtro válido
+            if (mode != FileSystemAwareSyncUseCase.SyncMode.All && mode != FileSystemAwareSyncUseCase.SyncMode.DeltaEpisode)
+            {
+                if (mode == FileSystemAwareSyncUseCase.SyncMode.Library && string.IsNullOrEmpty(request.LibraryKey))
+                    mode = FileSystemAwareSyncUseCase.SyncMode.All;
+                if (mode == FileSystemAwareSyncUseCase.SyncMode.Series && string.IsNullOrEmpty(request.SeriesKey))
+                    mode = FileSystemAwareSyncUseCase.SyncMode.All;
+            }
 
             // Mapear scanMode para ScanForceMode
             var scanForce = request.ScanMode switch

@@ -263,6 +263,23 @@ public static class DatabaseInitializer
                 CreatedAt TEXT NOT NULL DEFAULT (datetime('now'))
             )
             """, false),
+        // 57: Adiciona coluna ScanMode ao ScanJob para rastrear modo de força de scan.
+        (57, "ALTER TABLE ScanJob ADD COLUMN ScanMode TEXT", true),
+        // 58: Adiciona colunas faltantes de trace ao ScanJob.
+        (58, """
+            ALTER TABLE ScanJob ADD COLUMN CurrentLibraryKey TEXT;
+            ALTER TABLE ScanJob ADD COLUMN CurrentLibraryTitle TEXT;
+            ALTER TABLE ScanJob ADD COLUMN CurrentSeriesKey TEXT;
+            ALTER TABLE ScanJob ADD COLUMN CurrentSeriesTitle TEXT;
+            ALTER TABLE ScanJob ADD COLUMN CurrentEpisodeKey TEXT;
+            ALTER TABLE ScanJob ADD COLUMN CurrentEpisodeTitle TEXT;
+            ALTER TABLE ScanJob ADD COLUMN CurrentSeasonNumber INTEGER;
+            ALTER TABLE ScanJob ADD COLUMN CurrentEpisodeNumber INTEGER;
+            ALTER TABLE ScanJob ADD COLUMN StepStartedAt TEXT;
+            ALTER TABLE ScanJob ADD COLUMN CurrentMarkerStatus TEXT;
+            ALTER TABLE ScanJob ADD COLUMN CurrentMarkerDetails TEXT;
+            ALTER TABLE ScanJob ADD COLUMN CurrentMarkerError TEXT;
+            """, true),
     ];
 
     public static async Task InitializeAsync(string connectionString)

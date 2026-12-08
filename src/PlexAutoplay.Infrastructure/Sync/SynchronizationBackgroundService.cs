@@ -147,6 +147,8 @@ public class SynchronizationBackgroundService : BackgroundService
                 "websocket" => FileSystemAwareSyncUseCase.SyncMode.All,
                 "manual" when !string.IsNullOrEmpty(seriesKey) => FileSystemAwareSyncUseCase.SyncMode.Series,
                 "manual" when !string.IsNullOrEmpty(libraryKey) => FileSystemAwareSyncUseCase.SyncMode.Library,
+                // Se não tem filtro mas veio do manual, respeita o que o API já mapeou (All)
+                "manual" => FileSystemAwareSyncUseCase.SyncMode.All,
                 _ => FileSystemAwareSyncUseCase.SyncMode.All
             };
 

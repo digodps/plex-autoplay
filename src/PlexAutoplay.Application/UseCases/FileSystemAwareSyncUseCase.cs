@@ -901,11 +901,23 @@ public sealed class FileSystemAwareSyncUseCase : ISyncRunner
                 var libraryKey = library?.Key ?? "";
 
                 // Filtrar por biblioteca/série se solicitado
+                // Nota: se _libraryResolver não resolveu esta pasta para uma biblioteca,
+                // ela ainda pode ser filtrada pelo filtro do disco (libraryKey == "").
+                // O filtro de LibraryKey deve considerar que libraryKey pode estar vazio.
                 if (request.Mode == SyncMode.Library && request.LibraryKey != null)
                 {
                     var lib = libraries.FirstOrDefault(l => l.Key == request.LibraryKey);
-                    if (lib != null && !string.Equals(libraryKey, lib.Key, StringComparison.OrdinalIgnoreCase))
+                    // Se não resolveu biblioteca para esta pasta, filtra apenas se não há biblioteca mapeada
+                    if (!string.IsNullOrEmpty(libraryKey))
+                    {
+                        if (lib != null && !string.Equals(libraryKey, lib.Key, StringComparison.OrdinalIgnoreCase))
+                            continue;
+                    }
+                    else
+                    {
+                        // Pasta sem biblioteca resolvida → sempre filtra (assume que não é da biblioteca alvo)
                         continue;
+                    }
                 }
 
                 if (request.Mode == SyncMode.Series && targetSeries != null)
@@ -950,8 +962,15 @@ public sealed class FileSystemAwareSyncUseCase : ISyncRunner
                     if (request.Mode == SyncMode.Library && request.LibraryKey != null)
                     {
                         var lib = libraries.FirstOrDefault(l => l.Key == request.LibraryKey);
-                        if (lib != null && !string.Equals(libraryKey, lib.Key, StringComparison.OrdinalIgnoreCase))
+                        if (!string.IsNullOrEmpty(libraryKey))
+                        {
+                            if (lib != null && !string.Equals(libraryKey, lib.Key, StringComparison.OrdinalIgnoreCase))
+                                continue;
+                        }
+                        else
+                        {
                             continue;
+                        }
                     }
 
                     // Filtro por série se solicitado (mesma regra das pastas de série)
