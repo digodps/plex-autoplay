@@ -252,6 +252,17 @@ public static class DatabaseInitializer
         (52, "INSERT OR REPLACE INTO Markers_new SELECT * FROM Markers", true),
         (53, "DROP TABLE IF EXISTS Markers", true),
         (54, "ALTER TABLE Markers_new RENAME TO Markers", true),
+        // 55: Adiciona coluna Source ao Markers para rastrear origem técnica da detecção.
+        (55, "ALTER TABLE Markers ADD COLUMN Source INTEGER NOT NULL DEFAULT 0", true),
+        // 56: Tabela de fingerprints Chromaprint para cache por episódio.
+        (56, """
+            CREATE TABLE IF NOT EXISTS ChromaprintFingerprints (
+                RatingKey TEXT NOT NULL PRIMARY KEY,
+                FileHash TEXT NOT NULL,
+                FingerprintData BLOB NOT NULL,
+                CreatedAt TEXT NOT NULL DEFAULT (datetime('now'))
+            )
+            """, false),
     ];
 
     public static async Task InitializeAsync(string connectionString)

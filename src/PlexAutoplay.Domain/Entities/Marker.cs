@@ -11,4 +11,9 @@ public record Marker
     /// Origem do marcador: "manual" (criado via UI/API) ou "detected" (scanner ffprobe).
     /// </summary>
     public string Origin { get; init; } = "manual";
+
+    /// <summary>
+    /// Fonte técnica da detecção: capítulo, Chromaprint, silence detection ou black frame.
+    /// </summary>
+    public MarkerSource Source { get; init; } = MarkerSource.Manual;
 }

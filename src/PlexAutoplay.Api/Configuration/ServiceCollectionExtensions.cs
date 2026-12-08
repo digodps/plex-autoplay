@@ -5,6 +5,7 @@ using PlexAutoplay.Application.UseCases.Series;
 using PlexAutoplay.Application.UseCases.UserPreferences;
 using PlexAutoplay.Application.Events;
 using PlexAutoplay.Domain;
+using PlexAutoplay.Domain.Entities;
 using PlexAutoplay.Domain.Ports;
 using PlexAutoplay.Infrastructure.Auth;
 using PlexAutoplay.Infrastructure.AutoSkip;
@@ -159,6 +160,43 @@ public static class ServiceCollectionExtensions
             new PlexAutoplay.Infrastructure.Detection.FfmpegMarkerDetector(
                 introLoudnessThresholdDb: markerConfig.GetValue<double>("IntroLoudnessThresholdDb", -20.0),
                 introLowConfidenceThresholdDb: markerConfig.GetValue<double>("IntroLowConfidenceThresholdDb", -30.0)));
+
+        // Chromaprint detector — audio fingerprinting para detecção de intros por temporada
+        var chromaprintConfig = builder.Configuration.GetSection(ChromaprintConfig.SectionName);
+        services.AddSingleton<IChromaprintDetector>(sp =>
+            new FfmpegChromaprintDetector(new ChromaprintConfig
+            {
+                Enabled = chromaprintConfig.GetValue<bool>("Enabled", true),
+                MinIntroDurationMs = chromaprintConfig.GetValue<int>("MinIntroDurationMs", 75_000),
+                MaxIntroDurationMs = chromaprintConfig.GetValue<int>("MaxIntroDurationMs", 105_000),
+                MinCreditsDurationMs = chromaprintConfig.GetValue<int>("MinCreditsDurationMs", 120_000),
+                MaxTimeSkipSeconds = chromaprintConfig.GetValue<int>("MaxTimeSkipSeconds", 5),
+                BridgeMinRunMs = chromaprintConfig.GetValue<int>("BridgeMinRunMs", 8_000),
+                BridgeMaxGapShare = chromaprintConfig.GetValue<double>("BridgeMaxGapShare", 0.5),
+                MaxFingerprintPointDifferences = chromaprintConfig.GetValue<int>("MaxFingerprintPointDifferences", 4),
+                InvertedIndexShift = chromaprintConfig.GetValue<int>("InvertedIndexShift", 100),
+                MaxCreditsJoinDurationSeconds = chromaprintConfig.GetValue<int>("MaxCreditsJoinDurationSeconds", 300),
+            }));
+
+        // Black frame detector — keyframe analysis para detecção de credits (roll credits)
+        var blackFrameConfig = builder.Configuration.GetSection(BlackFrameConfig.SectionName);
+        services.AddSingleton<IBlackFrameDetector>(sp =>
+            new FfmpegBlackFrameDetector(new BlackFrameConfig
+            {
+                Enabled = blackFrameConfig.GetValue<bool>("Enabled", true),
+                BlackFrameThreshold = blackFrameConfig.GetValue<int>("BlackFrameThreshold", 28),
+                BlackFrameMinimumPercentage = blackFrameConfig.GetValue<int>("BlackFrameMinimumPercentage", 98),
+                MinCreditsDurationMs = blackFrameConfig.GetValue<int>("MinCreditsDurationMs", 120_000),
+                MaximumRunGapSeconds = blackFrameConfig.GetValue<int>("MaximumRunGapSeconds", 20),
+                MaximumCreditsDurationMs = blackFrameConfig.GetValue<int>("MaximumCreditsDurationMs", 600_000),
+                TextContrastMinimum = blackFrameConfig.GetValue<int>("TextContrastMinimum", 200),
+                BackgroundSpreadMaximum = blackFrameConfig.GetValue<int>("BackgroundSpreadMaximum", 30),
+                RollSaturationMaximum = blackFrameConfig.GetValue<int>("RollSaturationMaximum", 15),
+                BlackLevelTolerance = blackFrameConfig.GetValue<int>("BlackLevelTolerance", 5),
+                CutStartPageDifferenceMinimum = blackFrameConfig.GetValue<int>("CutStartPageDifferenceMinimum", 500),
+                CutStartCutShare = blackFrameConfig.GetValue<double>("CutStartCutShare", 0.5),
+                LimitedRangeBlack = blackFrameConfig.GetValue<int>("LimitedRangeBlack", 16),
+            }));
 
         // Marker file cache — avoids unnecessary ffprobe for unchanged files
         services.AddSingleton<IMarkerFileCache>(
