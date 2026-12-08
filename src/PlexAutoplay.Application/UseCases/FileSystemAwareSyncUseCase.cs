@@ -767,6 +767,8 @@ public sealed class FileSystemAwareSyncUseCase : ISyncRunner
 
     /// <summary>
     /// Correspondência por tokens compartilhados: exata, ou ≥2 tokens e ≥50% do menor título.
+    /// Fallback: bigram overlap ou substring para lidar com títulos de idiomas diferentes
+    /// (ex: diretório em romaji vs título em inglês no Plex).
     /// </summary>
     private static bool NameMatches(string diskNormalized, string plexNormalized)
     {
@@ -784,7 +786,31 @@ public sealed class FileSystemAwareSyncUseCase : ISyncRunner
         var plexSet = new HashSet<string>(plexTokens, StringComparer.Ordinal);
         var shared = diskTokens.Count(t => plexSet.Contains(t));
         var minTokens = Math.Min(diskTokens.Length, plexTokens.Length);
-        return shared >= Math.Max(2, (int)Math.Ceiling(minTokens * 0.5));
+        if (shared >= Math.Max(2, (int)Math.Ceiling(minTokens * 0.5)))
+            return true;
+
+        // Fallback: bigram overlap ≥ 15% — captura sobreposição parcial de caracteres
+        // que o matching por tokens ignora (ex: "zombie sagashitemasu" vs "i m looking for a zombie").
+        var diskBigrams = GetBigrams(diskNormalized);
+        var plexBigrams = GetBigrams(plexNormalized);
+        var commonBigrams = diskBigrams.Intersect(plexBigrams).Count();
+        var maxBigrams = Math.Max(diskBigrams.Count, plexBigrams.Count);
+        var bigramOverlap = maxBigrams > 0 ? (double)commonBigrams / maxBigrams : 0;
+        if (bigramOverlap >= 0.15)
+            return true;
+
+        return false;
+    }
+
+    /// <summary>
+    /// Extrai bigramas de caracteres (janelas de 2 chars, slide 1).
+    /// </summary>
+    private static HashSet<string> GetBigrams(string text)
+    {
+        var bigrams = new HashSet<string>();
+        for (var i = 0; i + 1 < text.Length; i++)
+            bigrams.Add(text.Substring(i, 2));
+        return bigrams;
     }
 
     /// <summary>

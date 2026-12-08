@@ -174,27 +174,45 @@ public class FfmpegMarkerDetector : IMarkerDetector
             var end = next.StartMs;     // when audio becomes quiet = OP end
             if (end - start < 30_000) continue;
 
-            // Double check loudness of segment
-            var loudnessDb = AnalyzeSegmentLoudness(filePath, start, end, activity);
-            activity?.SetTag("intro.loudness_db", loudnessDb);
+            // Check loudness in 30s windows instead of the full segment.
+            // Some episodes have dialogue right after the OP music, which dilutes
+            // the overall segment loudness. By checking the first window (where the
+            // OP actually starts), we can detect the intro even if the segment ends
+            // with quiet dialogue before the next silence gap.
+            const int windowSize = 30_000; // 30s per window
+            int windowsChecked = 0;
+            string bestResult = "rejected";
+            double bestLoudness = double.NegativeInfinity;
 
-            string result;
+            for (long offset = start; offset + windowSize <= end; offset += windowSize)
+            {
+                var windowLoudness = AnalyzeSegmentLoudness(filePath, offset, windowSize, activity);
+                windowsChecked++;
+
+                if (windowLoudness > bestLoudness)
+                    bestLoudness = windowLoudness;
+
+                if (windowLoudness >= IntroLoudnessThresholdDb)
+                {
+                    bestResult = "confirmed";
+                    break;
+                }
+                else if (windowLoudness >= IntroLowConfidenceThresholdDb && bestResult != "confirmed")
+                {
+                    bestResult = "low_confidence";
+                }
+            }
+
+            var loudnessDb = bestLoudness;
+            var result = bestResult;
+
+            activity?.SetTag("intro.loudness_db", loudnessDb);
+            activity?.SetTag("intro.windows_checked", windowsChecked);
+
             if (loudnessDb == double.NegativeInfinity)
             {
                 // Fallback if ffmpeg loudness check fails (e.g. unit tests or decode error)
                 result = "confirmed";
-            }
-            else if (loudnessDb >= IntroLoudnessThresholdDb)
-            {
-                result = "confirmed";
-            }
-            else if (loudnessDb >= IntroLowConfidenceThresholdDb)
-            {
-                result = "low_confidence";
-            }
-            else
-            {
-                result = "rejected";
             }
 
             IntroDoubleCheckCounter.Add(1, new KeyValuePair<string, object?>("result", result));
