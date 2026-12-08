@@ -20,6 +20,9 @@ namespace PlexAutoplay.Tests;
 public class MarkerDetectionServiceTests : IDisposable
 {
     private readonly Mock<IMarkerDetector> _detectorMock = new();
+    private readonly Mock<IChromaprintDetector> _chromaprintDetectorMock = new();
+    private readonly Mock<IBlackFrameDetector> _blackFrameDetectorMock = new();
+    private readonly Mock<IMarkerFileCache> _fileCacheMock = new();
     private readonly Mock<IMarkerRepository> _repoMock = new();
     private readonly Mock<ISeriesEpisodeRepository> _episodeRepoMock = new();
     private readonly Mock<IPathResolver> _pathResolverMock = new();
@@ -32,8 +35,15 @@ public class MarkerDetectionServiceTests : IDisposable
         _tempDir = Path.Combine(Path.GetTempPath(), "plex-autoplay-marker-detection-tests", System.Guid.NewGuid().ToString());
         Directory.CreateDirectory(_tempDir);
 
+        _chromaprintDetectorMock.Setup(d => d.IsAvailable).Returns(false);
+        _blackFrameDetectorMock.Setup(d => d.IsAvailable).Returns(false);
+        _fileCacheMock.Setup(c => c.GetFingerprintAsync(It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync((uint[]?)null);
+
         _service = new MarkerDetectionService(
             _detectorMock.Object,
+            _chromaprintDetectorMock.Object,
+            _blackFrameDetectorMock.Object,
+            _fileCacheMock.Object,
             _repoMock.Object,
             _episodeRepoMock.Object,
             _pathResolverMock.Object,

@@ -146,9 +146,6 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<GetAutoPlayPreferenceQuery>();
         services.AddSingleton<SetAutoPlayPreferenceCommand>();
 
-        // Marker Detection Service
-        services.AddTransient<IMarkerDetectionService, MarkerDetectionService>();
-
         services.Configure<Microsoft.AspNetCore.Http.Json.JsonOptions>(options =>
         {
             options.SerializerOptions.PropertyNameCaseInsensitive = true;
@@ -201,6 +198,15 @@ public static class ServiceCollectionExtensions
         // Marker file cache — avoids unnecessary ffprobe for unchanged files
         services.AddSingleton<IMarkerFileCache>(
             new PlexAutoplay.Infrastructure.Persistence.Repositories.SqliteMarkerFileCache(sqliteConnectionString));
+
+        // Chromaprint detection service — pairwise comparison for season-wide intro detection
+        services.AddSingleton<IChromaprintDetectionService, ChromaprintDetectionService>();
+
+        // Black frame detection service — credits analysis
+        services.AddSingleton<IBlackFrameDetectionService, BlackFrameDetectionService>();
+
+        // Marker detection service — updated to use new detectors
+        services.AddTransient<IMarkerDetectionService, MarkerDetectionService>();
 
         // Scan persistence (SQLite)
         services.AddSingleton<IScanJobRepository>(sp =>

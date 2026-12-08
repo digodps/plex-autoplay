@@ -2,7 +2,6 @@ namespace PlexAutoplay.Infrastructure.Detection;
 
 using System.Diagnostics;
 using System.Numerics;
-using System.Text;
 using PlexAutoplay.Domain.Entities;
 using PlexAutoplay.Domain.Ports;
 using PlexAutoplay.Infrastructure.Telemetry;
@@ -17,11 +16,7 @@ public sealed class FfmpegChromaprintDetector : IChromaprintDetector
     private static readonly ActivitySource ActivitySource = OpenTelemetryService.Tracer;
     private readonly ChromaprintConfig _config;
 
-    // Constantes do algoritmo Chromaprint
-    private const double SampleDuration = 0.041666667; // 1/24 segundos por ponto de fingerprint
-
-    // Limiar mínimo de confiança para uma região ser válida
-    private const double MinConfidence = 0.3;
+    private const double SampleDuration = 1.0 / 24.0; // 1/24 segundos por ponto de fingerprint
 
     public bool IsAvailable { get; }
 
@@ -68,14 +63,11 @@ public sealed class FfmpegChromaprintDetector : IChromaprintDetector
         if (!File.Exists(filePath))
             throw new FileNotFoundException($"Arquivo não encontrado: {filePath}");
 
-        // Executar fpcalc para extrair fingerprint
-        // Formato de saída: FINGERPRINT=<hex_string>
         var output = await RunFpcalcAsync(filePath, ct);
-        if (string.IsNullOrEmpty(output))
-            return [];
-
-        // Converter hex string para uint[]
-        return ParseFingerprint(output);
+        return output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .SelectMany(ParseFingerprintLine)
+            .Distinct()
+            .ToArray();
     }
 
     public IReadOnlyList<SharedRegion> CompareFingerprints(
@@ -87,26 +79,20 @@ public sealed class FfmpegChromaprintDetector : IChromaprintDetector
         if (fingerprintA.Length == 0 || fingerprintB.Length == 0)
             return [];
 
-        // Criar índices invertidos para ambos os fingerprints
         var indexA = CreateInvertedIndex(fingerprintA);
         var indexB = CreateInvertedIndex(fingerprintB);
 
-        // Descobrir todos os shifts possíveis
         var shifts = new HashSet<int>();
         foreach (var kvp in indexA)
         {
-            var originalPoint = kvp.Key;
             foreach (var positionA in kvp.Value)
             {
                 for (var i = -_config.InvertedIndexShift; i <= _config.InvertedIndexShift; i++)
                 {
-                    var key = (uint)(originalPoint + i);
-                    if (indexB.TryGetValue(key, out var positionsB))
+                    if (indexB.TryGetValue((uint)(kvp.Key + i), out var positionsB))
                     {
                         foreach (var positionB in positionsB)
-                        {
                             shifts.Add(positionB - positionA);
-                        }
                     }
                 }
             }
@@ -115,23 +101,17 @@ public sealed class FfmpegChromaprintDetector : IChromaprintDetector
         if (shifts.Count == 0)
             return [];
 
-        // Para cada shift, encontrar runs contíguos
         var regions = new List<SharedRegion>();
-
         foreach (var shift in shifts)
         {
             var (startA, endA, startB, endB) = FindContiguousRun(fingerprintA, fingerprintB, shift);
-
             if (endA > startA && endB > startB)
             {
                 var durationMs = (long)((endA - startA) * SampleDuration * 1000);
-                var confidence = CalculateConfidence(fingerprintA, fingerprintB, shift);
-
-                // Aplicar limites de duração
                 if (durationMs < _config.MinIntroDurationMs && durationMs < _config.MinCreditsDurationMs)
                     continue;
 
-                // Adicionar regiões para ambos os episódios
+                var confidence = CalculateConfidence(fingerprintA, fingerprintB, shift, _config.MaxFingerprintPointDifferences);
                 regions.Add(new SharedRegion(episodeA, (long)(startA * SampleDuration * 1000),
                     (long)(endA * SampleDuration * 1000), durationMs, confidence));
                 regions.Add(new SharedRegion(episodeB, (long)(startB * SampleDuration * 1000),
@@ -139,7 +119,6 @@ public sealed class FfmpegChromaprintDetector : IChromaprintDetector
             }
         }
 
-        // Unir regiões sobrepostas (bridge/join)
         return MergeOverlappingRegions(regions.DistinctBy(r => (r.EpisodeId, r.StartMs, r.EndMs)).ToList());
     }
 
@@ -164,11 +143,8 @@ public sealed class FfmpegChromaprintDetector : IChromaprintDetector
         var leftOffset = shift < 0 ? -shift : 0;
         var rightOffset = shift > 0 ? shift : 0;
         var upperLimit = Math.Min(fingerprintA.Length - leftOffset, fingerprintB.Length - rightOffset);
+        if (upperLimit <= 0) return (0, 0, 0, 0);
 
-        if (upperLimit <= 0)
-            return (0, 0, 0, 0);
-
-        // Encontrar o run contíguo mais longo
         var bestStartA = 0;
         var bestEndA = 0;
         var currentStartA = 0;
@@ -177,21 +153,16 @@ public sealed class FfmpegChromaprintDetector : IChromaprintDetector
         for (int i = 0; i < upperLimit; i++)
         {
             var posA = i + leftOffset;
-            var xor = fingerprintA[posA] ^ fingerprintB[i + rightOffset];
-            var diffBits = BitOperations.PopCount(xor);
+            var diffBits = BitOperations.PopCount(fingerprintA[posA] ^ fingerprintB[i + rightOffset]);
 
             if (diffBits <= _config.MaxFingerprintPointDifferences)
             {
-                // Ponto similar
-                if (currentStartA == 0)
-                    currentStartA = posA;
+                if (currentStartA == 0) currentStartA = posA;
                 currentEndA = posA;
             }
             else
             {
-                // Verificar se pode bridge/join com runs anteriores
-                var runDuration = currentEndA - currentStartA + 1;
-                if (runDuration > bestEndA - bestStartA + 1)
+                if (currentEndA - currentStartA + 1 > bestEndA - bestStartA + 1)
                 {
                     bestStartA = currentStartA;
                     bestEndA = currentEndA;
@@ -201,48 +172,36 @@ public sealed class FfmpegChromaprintDetector : IChromaprintDetector
             }
         }
 
-        // Verificar o último run
-        var finalRunDuration = currentEndA - currentStartA + 1;
-        if (finalRunDuration > bestEndA - bestStartA + 1)
+        if (currentEndA - currentStartA + 1 > bestEndA - bestStartA + 1)
         {
             bestStartA = currentStartA;
             bestEndA = currentEndA;
         }
 
-        // Calcular positions correspondentes em B
-        var startB = bestStartA - leftOffset;
-        var endB = bestEndA - leftOffset;
-
-        return (bestStartA, bestEndA, Math.Max(0, startB), Math.Max(0, endB));
+        return (bestStartA, bestEndA, Math.Max(0, bestStartA - leftOffset), Math.Max(0, bestEndA - leftOffset));
     }
 
-    private static double CalculateConfidence(uint[] fingerprintA, uint[] fingerprintB, int shift)
+    private static double CalculateConfidence(uint[] fingerprintA, uint[] fingerprintB, int shift, int maxDiffs)
     {
         var leftOffset = shift < 0 ? -shift : 0;
         var rightOffset = shift > 0 ? shift : 0;
         var minLen = Math.Min(fingerprintA.Length - leftOffset, fingerprintB.Length - rightOffset);
-
         if (minLen <= 0) return 0;
 
         int matches = 0;
         for (int i = 0; i < minLen; i++)
         {
-            var xor = fingerprintA[i + leftOffset] ^ fingerprintB[i + rightOffset];
-            if (BitOperations.PopCount(xor) <= 4)
+            if (BitOperations.PopCount(fingerprintA[i + leftOffset] ^ fingerprintB[i + rightOffset]) <= maxDiffs)
                 matches++;
         }
-
         return (double)matches / minLen;
     }
 
     private IReadOnlyList<SharedRegion> MergeOverlappingRegions(IReadOnlyList<SharedRegion> regions)
     {
-        if (regions.Count == 0)
-            return regions;
+        if (regions.Count == 0) return regions;
 
-        // Agrupar por EpisodeId e ordenar por StartMs
         var merged = new List<SharedRegion>();
-
         foreach (var group in regions.GroupBy(r => r.EpisodeId))
         {
             var sorted = group.OrderBy(r => r.StartMs).ToList();
@@ -251,29 +210,21 @@ public sealed class FfmpegChromaprintDetector : IChromaprintDetector
             for (int i = 1; i < sorted.Count; i++)
             {
                 var next = sorted[i];
-
-                // Verificar se há sobreposição ou gap pequeno o suficiente para unir
                 var gap = next.StartMs - current.EndMs;
                 var maxGap = (long)(_config.MaxTimeSkipSeconds * 1000);
                 var bridgeMinRun = (long)(_config.BridgeMinRunMs);
 
                 if (gap <= maxGap)
                 {
-                    // Unir regiões
                     current = current with { EndMs = Math.Max(current.EndMs, next.EndMs) };
                 }
                 else if (gap > 0 && current.DurationMs >= bridgeMinRun && next.DurationMs >= bridgeMinRun)
                 {
-                    // Bridge: verificar se o gap é pequeno o suficiente
                     var shorterRun = Math.Min(current.DurationMs, next.DurationMs);
                     if (gap <= shorterRun * _config.BridgeMaxGapShare)
-                    {
-                        // Unir com bridge
                         current = current with { EndMs = Math.Max(current.EndMs, next.EndMs) };
-                    }
                     else
                     {
-                        // Salvar atual e começar nova
                         merged.Add(current);
                         current = next;
                     }
@@ -288,7 +239,6 @@ public sealed class FfmpegChromaprintDetector : IChromaprintDetector
             merged.Add(current);
         }
 
-        // Filtrar por duração máxima
         return merged.Where(r =>
             r.DurationMs >= _config.MinIntroDurationMs ||
             r.DurationMs >= _config.MinCreditsDurationMs).ToList();
@@ -313,7 +263,6 @@ public sealed class FfmpegChromaprintDetector : IChromaprintDetector
 
             var output = await process.StandardOutput.ReadToEndAsync(ct);
             await process.WaitForExitAsync(ct);
-
             return output.Trim();
         }
         catch
@@ -322,59 +271,36 @@ public sealed class FfmpegChromaprintDetector : IChromaprintDetector
         }
     }
 
-    private static uint[] ParseFingerprint(string output)
+    private static uint[] ParseFingerprintLine(string line)
     {
-        // Formato JSON do fpcalc: {"fingerprint": "hex_string", ...}
-        // Ou formato raw: FINGERPRINT=hex_string
+        // fpcalc -json outputs one JSON object per line:
+        //   {"duration":245.123,"fingerprint":"..."}
+        var fpIndex = line.IndexOf("\"fingerprint\"");
+        if (fpIndex < 0) return [];
 
-        var hexString = string.Empty;
+        var colonIndex = line.IndexOf(':', fpIndex);
+        var quoteStart = line.IndexOf('"', colonIndex + 1);
+        if (quoteStart < 0) return [];
 
-        // Tentar parse JSON primeiro
-        var jsonStart = output.IndexOf("{\"");
-        if (jsonStart >= 0)
+        var hexBuilder = new System.Text.StringBuilder();
+        for (int i = quoteStart + 1; i < line.Length; i++)
         {
-            var jsonEnd = output.IndexOf("}", jsonStart);
-            if (jsonEnd >= 0)
-            {
-                var json = output.Substring(jsonStart, jsonEnd - jsonStart + 1);
-                var fpIndex = json.IndexOf("\"fingerprint\"");
-                if (fpIndex >= 0)
-                {
-                    var colonIndex = json.IndexOf(':', fpIndex);
-                    var quoteStart = json.IndexOf('"', colonIndex);
-                    var quoteEnd = json.IndexOf('"', quoteStart + 1);
-                    if (quoteStart >= 0 && quoteEnd > quoteStart)
-                        hexString = json.Substring(quoteStart + 1, quoteEnd - quoteStart - 1);
-                }
-            }
+            var c = line[i];
+            if (c == '"') break;
+            if (char.IsAsciiHexDigit(c)) hexBuilder.Append(c);
         }
 
-        // Fallback: formato raw
-        if (string.IsNullOrEmpty(hexString))
-        {
-            var fpIndex = output.IndexOf("FINGERPRINT=");
-            if (fpIndex >= 0)
-                hexString = output[(fpIndex + 12)..].Trim();
-        }
+        var hex = hexBuilder.ToString();
+        if (string.IsNullOrEmpty(hex) || hex.Length % 2 != 0) return [];
 
-        if (string.IsNullOrEmpty(hexString))
-            return [];
+        var bytes = new byte[hex.Length / 2];
+        for (int i = 0; i < bytes.Length; i++)
+            bytes[i] = Convert.ToByte(hex.Substring(i * 2, 2), 16);
 
-        // Converter hex para uint[]
-        var bytes = new byte[(hexString.Length + 1) / 2];
-        for (int i = 0; i < hexString.Length; i += 2)
-        {
-            if (i + 1 < hexString.Length)
-                bytes[i / 2] = Convert.ToByte(hexString.Substring(i, 2), 16);
-        }
-
-        // Converter bytes para uint[] (4 bytes por uint)
         var result = new uint[bytes.Length / 4];
         for (int i = 0; i < result.Length; i++)
-        {
             result[i] = (uint)((bytes[i * 4] << 0) | (bytes[i * 4 + 1] << 8) |
                                (bytes[i * 4 + 2] << 16) | (bytes[i * 4 + 3] << 24));
-        }
 
         return result;
     }
