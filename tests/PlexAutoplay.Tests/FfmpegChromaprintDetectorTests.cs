@@ -21,16 +21,24 @@ public class FfmpegChromaprintDetectorTests
     [Fact]
     public void CompareFingerprints_IdenticalFingerprints_ReturnsSharedRegion()
     {
-        // Arrange — create identical fingerprints (simulating same intro in both episodes)
-        var fpA = GenerateSequence([1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000, 10000]);
-        var fpB = GenerateSequence([1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000, 10000]);
+        // Arrange — usar detector com duração mínima reduzida para o teste
+        // 400 pontos * 41.7ms ≈ 16.7s, passa threshold de 1s
+        var baseSeq = GenerateSequenceEnumerable(1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000, 10000);
+        var fpA = baseSeq.Concat(baseSeq).Concat(baseSeq).Concat(baseSeq).ToArray();
+        var fpB = fpA; // idêntico
+
+        var testDetector = new FfmpegChromaprintDetector(new ChromaprintConfig
+        {
+            MinIntroDurationMs = 1_000,  // 1s para teste
+            MinCreditsDurationMs = 1_000
+        });
 
         // Act
-        var regions = _detector.CompareFingerprints(Guid.NewGuid(), fpA, Guid.NewGuid(), fpB);
+        var regions = testDetector.CompareFingerprints(Guid.NewGuid(), fpA, Guid.NewGuid(), fpB);
 
         // Assert
         regions.Should().NotBeEmpty();
-        regions[0].Confidence.Should().BeGreaterThan(0.5);
+        regions[0].Confidence.Should().BeGreaterThan(0.9);
     }
 
     [Fact]
@@ -108,6 +116,11 @@ public class FfmpegChromaprintDetectorTests
         // Assert — all pairs should detect the shared intro region
         // (filtered by min duration — may not pass 75s threshold with this test data)
         // Key test: algorithm doesn't crash with multiple comparisons
+    }
+
+    private static IEnumerable<uint> GenerateSequenceEnumerable(params uint[] values)
+    {
+        return values;
     }
 
     private static uint[] GenerateSequence(IEnumerable<uint> values)

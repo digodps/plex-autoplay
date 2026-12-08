@@ -98,11 +98,11 @@ public static class CreditsCandidateCombiner
 
         var lastPart = parts[^1];
 
-        // Se a última parte termina dentro de 5s (ou minCreditsDuration) do fim, estender até o fim
+        // Se a última parte termina dentro de 5s (exclusive) do fim, estender até o fim
         var distanceToEnd = episodeDurationMs - lastPart.EndMs;
         const long extendThresholdMs = 5_000;
 
-        if (distanceToEnd <= extendThresholdMs && distanceToEnd >= 0)
+        if (distanceToEnd >= 0 && distanceToEnd < extendThresholdMs)
         {
             parts[^1] = lastPart with { EndMs = episodeDurationMs };
         }

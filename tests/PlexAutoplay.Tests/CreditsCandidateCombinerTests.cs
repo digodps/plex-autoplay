@@ -61,13 +61,13 @@ public class CreditsCandidateCombinerTests
     [Fact]
     public void Combine_DropsOrphanedBlackFrame_WhenFarFromOtherSources()
     {
-        // Arrange — black frame is 200s before chapter (orphaned, >180s gap)
-        var blackFrameSegment = new BlackFrameSegment(1540000, 1600000, 60000, 99.5, "roll_credits");
+        // Arrange — black frame ends 1600000, chapter starts 1780001 → gap 180001 (> OrphanPartGapMs)
+        var blackFrameSegment = new BlackFrameSegment(1530000, 1600000, 70000, 99.5, "roll_credits");
         var chapterMarker = new Marker
         {
             RatingKey = "123",
             Kind = "credits",
-            StartMs = 1740000,
+            StartMs = 1780001,
             EndMs = 1860000,
             Origin = "detected-chapter",
             Source = MarkerSource.Chapter
