@@ -101,6 +101,7 @@ app.UseSecurityHeaders(policies =>
     policies.AddXssProtectionBlock();
     policies.AddContentTypeOptionsNoSniff();
     policies.AddReferrerPolicyStrictOriginWhenCrossOrigin();
+    policies.AddStrictTransportSecurity(maxAgeInSeconds: 31536000, includeSubdomains: true, preload: false);
 });
 
 // CSP middleware (with per-request nonce)
@@ -109,28 +110,45 @@ app.UseMiddleware<CspMiddleware>();
 // Correlation ID middleware
 app.UseMiddleware<CorrelationIdMiddleware>();
 
-// Rate Limiting middleware (early in pipeline) - disable for testing
-var disableRateLimiting = Environment.GetEnvironmentVariable("DISABLE_RATE_LIMITING");
-Console.WriteLine($"[DEBUG] DISABLE_RATE_LIMITING = {disableRateLimiting ?? "null"}");
-Log.Information("DISABLE_RATE_LIMITING = {Value}", disableRateLimiting ?? "null");
-if (disableRateLimiting != "true")
+// Rate Limiting middleware (early in pipeline) — env-gated:
+// DISABLE_RATE_LIMITING=true só é respeitado fora de Production. Em
+// Production o flag é ignorado (Log.Fatal) e o rate limiting fica ATIVO.
+var disableRateLimiting = Environment.GetEnvironmentVariable("DISABLE_RATE_LIMITING") == "true";
+var isProduction = app.Environment.IsProduction();
+
+if (disableRateLimiting && isProduction)
 {
-    Console.WriteLine("[DEBUG] Rate limiting ENABLED");
-    Log.Information("Rate limiting ENABLED");
+    Log.Fatal("DISABLE_RATE_LIMITING=true é ignorado em Production. Rate limiting permanece ATIVO.");
+}
+
+if (!disableRateLimiting || isProduction)
+{
+    Log.Information("Rate limiting: ENABLED");
     app.UseMiddleware<RateLimitingMiddleware>();
 }
 else
 {
-    Console.WriteLine("[DEBUG] Rate limiting DISABLED");
-    Log.Information("Rate limiting DISABLED");
+    Log.Warning("Rate limiting: DISABLED (não-Production)");
 }
 
-// CORS - allow any origin with credentials (echoes Origin header back)
-app.UseCors(policy => policy
-    .SetIsOriginAllowed(_ => true)
-    .AllowAnyHeader()
-    .AllowAnyMethod()
-    .AllowCredentials());
+// CORS - restrito por origem (env CORS_ORIGINS, comma-separated).
+// Sem a var: zero CORS (same-origin apenas — caso normal: SPA servida pelo
+// próprio Kestrel). Requests same-origin não passam pelo CORS; cross-origin
+// sem AllowOrigins é bloqueado pelo browser.
+// Com a var: origens listadas + AllowCredentials (ex.: Vite dev server).
+var corsOrigins = Environment.GetEnvironmentVariable("CORS_ORIGINS")?
+    .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+    ?? Array.Empty<string>();
+
+app.UseCors(policy => {
+    if (corsOrigins.Length > 0)
+    {
+        policy.WithOrigins(corsOrigins)
+              .AllowAnyHeader()
+              .AllowAnyMethod()
+              .AllowCredentials();
+    }
+});
 
 // CSP: additional allowed connect hosts from env (beyond auto-detected request host)
 var cspAllowedConnectHosts = Environment.GetEnvironmentVariable("CSP_ALLOWED_CONNECT_HOSTS")?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? Array.Empty<string>();
@@ -161,6 +179,10 @@ app.UseStaticFiles(new StaticFileOptions
         }
     }
 });
+
+// CSRF origin check (ANTES do JWT auth — login precisa de cobertura CSRF).
+// Bloqueia state-changing requests em /api/* com Origin foraneia ou inválida.
+app.UseMiddleware<OriginCheckMiddleware>();
 
 // JWT Authentication middleware (before routing)
 app.UseMiddleware<JwtAuthenticationMiddleware>();

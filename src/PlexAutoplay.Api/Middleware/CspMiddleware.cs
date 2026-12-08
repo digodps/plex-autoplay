@@ -122,7 +122,7 @@ public class CspMiddleware
             $"style-src 'nonce-{nonce}' 'self'",
             "img-src 'self' data: https:",
             "font-src 'self'",
-            "connect-src 'self' https:",
+            "connect-src 'self'",
             "frame-ancestors 'none'",
             "base-uri 'self'",
             "form-action 'self'"

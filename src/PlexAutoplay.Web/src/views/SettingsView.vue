@@ -181,6 +181,9 @@ async function saveSettings() {
     })
     if (response.ok) {
       toast.success(t('settings.saved'))
+      // H6: token já persistido no backend — não manter em estado reativo nem no
+      // input após o save.
+      settings.value.plexToken = ''
     } else {
       const err = await response.json()
       toast.error(err.errors?.[0] || t('common.error'))
