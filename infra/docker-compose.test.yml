@@ -74,6 +74,11 @@ services:
       # (comportamento errático: dependia de a HIBP ser alcançável). A
       # proteção permanece ativa em produção (default true).
       - PASSWORDPOLICY__ENABLEBREACHCHECK=false
+      # A suíte restaura @Admin123 duas vezes (AUTH-04 e SET-04); com
+      # HistoryCount=5 o segundo restore sempre cai no "last 5" e recebe
+      # 400 password_reused (app single-admin, sem como isolar o estado).
+      # Comportamento de produção inalterado (default 5).
+      - PASSWORDPOLICY__HISTORYCOUNT=0
     networks:
       - plex-test-network
 

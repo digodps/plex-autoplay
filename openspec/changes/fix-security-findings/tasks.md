@@ -61,6 +61,7 @@
 - [x] 9.3 Validar YAML: `docker compose -f infra/docker-compose.ghcr.yml config` (com `REDIS_PASSWORD` set) — se docker indisponível, `actionlint`/`yq`
 - [x] 9.4 `docker-compose.test.yml`: declarar `ASPNETCORE_ENVIRONMENT=Development` no serviço plex-autoplay — com a correção H3, `DISABLE_RATE_LIMITING` só é respeitado fora de Production; o compose de teste não declarava ambiente (default Kestrel = Production) e a suíte E2E perderia o rate limiting desativado
 - [x] 9.5 `docker-compose.test.yml`: `PASSWORDPOLICY__ENABLEBREACHCHECK=false` — E2E hermetic: a suíte restaura a senha `@Admin123` (breached na HIBP); com o check ativo a restauração recebe 400 e quebra a suíte de forma errática (dependia de a HIBP ser alcançável — fail-open do client). Produção mantém o check ativo (default)
+- [x] 9.6 `docker-compose.test.yml`: `PASSWORDPOLICY__HISTORYCOUNT=0` — a suíte restaura `@Admin123` duas vezes (AUTH-04 + SET-04); com `HistoryCount=5` o segundo restore sempre cai no "last 5" (400 password_reused, single-admin sem isolamento de estado) e quebra a suíte estruturalmente. Produção inalterada (default 5)
 
 ## Tarefa 10: Validação final
 

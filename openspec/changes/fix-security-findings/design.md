@@ -455,6 +455,11 @@ rodar sem dependências externas não controladas:
   temporário → todos os logins seguintes falham. Com a HIBP às vezes
   inacessível (fail-open do client), a suíte passava/falhava ao acaso —
   hermeticity elimina isso. A proteção permanece ativa em produção.
+- `PASSWORDPOLICY__HISTORYCOUNT=0` — a suíte restaura `@Admin123` duas
+  vezes (AUTH-04 e SET-04); com `HistoryCount=5` (default) o segundo
+  restore sempre cai no "last 5" e recebe 400 `password_reused` — o app
+  é single-admin, sem como isolar o estado entre os specs. Estrutural:
+  com history ativo a suíte inteira nunca passa. Produção inalterada.
 
 ## Riscos e mitigação
 
