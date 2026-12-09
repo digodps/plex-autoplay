@@ -164,3 +164,15 @@ consistência de design íntegros. 4 WARNING — todos corrigidos:
   → **39/39** (17 Origin + 16 FileSystem + 6 ImageProxy); `pnpm build`
   (typecheck ok) + `pnpm test` → 26/26; `wwwroot` regenerado do `dist` novo
   (access_token=0, hint removida, keys en/es presentes).
+
+## Tarefa 17: Code Review (Fase 6) — run 1
+
+- [x] 17.1 `code-review-skill.py --change=fix-security-findings --run=1` →
+  **Build ✅, Lint 0 erros**, 44 critical + 1856 warnings.
+- [x] 17.2 Triagem: os 44 "critical" são **todos falsos-positivos** do
+  matching heurístico (detalhamento em `deficiencias_resolvidas.md` §Code
+  Review). Nenhum é vulnerabilidade real; as vulns reais foram eliminadas e
+  validadas pelos 5 Validators + 39/39 testes + E2E. Decisão: **não**
+  degradar código correto para agradar o scanner.
+- [x] 17.3 Corrigidos 2 bugs bloqueantes do script do skill (sintaxe da lista
+  `NIST_PATTERNS`; regex SOLID/OCP com grupo não fechado).

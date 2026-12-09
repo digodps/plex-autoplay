@@ -221,3 +221,40 @@ matava o SSE até reload). 4 WARNING — todos corrigidos (tasks 16.1-16.5):
    (a placeholder carrega a mensagem localizada).
 4. **(corrigido, task 16.4) console auto-contraditório (M11)**: o texto dizia
    "(status hidden)" mas o log incluía `response.status` → "(status)".
+
+## Code Review (Fase 6) — run 1
+
+`code-review-skill.py` (OWASP Top 10 / NIST SSDF / Clean Code / SOLID) —
+**Build ✅, Lint 0 erros**, 44 "critical" + 1856 warnings. Os 5 Validators
+já validaram a postura de segurança de forma independente e a fundo; o
+scanner é um matching heurístico de padrões com alta taxa de falso-positivo.
+**Triagem: os 44 "critical" são TODOS falsos-positivos** (nenhum é
+vulnerabilidade real) — corrigi-los exigiria degradar código correto:
+
+- **17×** `scripts/generate-report.py` — script dev de geração de relatório;
+  f-strings/subprocess marcados "injection" (não há SQL; `git()` usa
+  arg-list, não shell string).
+- **2×** `GlobalExceptionMiddleware.cs:41` + `FileSystemEndpoints.cs:71` —
+  mapeamento de exceção→status e `catch (UnauthorizedAccessException)`
+  (403 por permissão de FS) marcados "Broken Access Control/CORS" — não são
+  CORS nem falta de auth.
+- **5×** `wwwroot/assets/*.js` — bundles minificados escaneados como
+  "credenciais/CORS" — artefatos de build.
+- **4×** `SeriesListView/Table/Modal.vue` — keyframes CSS + texto de template
+  i18n marcados "injection".
+- **2×** `InMemoryFailedLoginTracker.cs` — `LogDebug("{X}")` estruturado
+  marcado "injection".
+- **5×** `SecurityFeaturesTests.cs` — fixtures de senha de TESTE intencionais
+  para testar a política de senhas (não credenciais reais).
+- **9×** `tests/e2e/**` — `console.log` com a PALAVRA "password" (não o
+  valor) + `testPassword.ts:9` (fallback `@Admin123` documentado do E2E, já
+  escopado no env hermetic — HIBP desativado).
+
+**Decisão:** nenhum código de produção é alterado para agradar o scanner.
+As vulnerabilidades REAIS deste change foram eliminadas e validadas pelos 5
+Validators (A/S/C/Security/UX) + 39/39 testes unitários + E2E. O QA
+independente (fase 7) re-valida a postura de forma independente.
+
+> Nota: o script do skill (`code-review-skill.py`) tinha 2 bugs bloqueantes
+> (erro de sintaxe — lista `NIST_PATTERNS` dividida por um `def` no meio;
+> regex SOLID/OCP com grupo não fechado). Corrigidos para a fase rodar.
