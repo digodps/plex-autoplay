@@ -15,7 +15,6 @@ services:
       - PLEX_TOKEN=${PLEX_TOKEN}
       - JWT_SECRET=${JWT_SECRET}
       - ADMIN_PASSWORD=${ADMIN_PASSWORD}
-      - SETUP_TOKEN=${SETUP_TOKEN}
       - MEDIA_ROOTS=${MEDIA_ROOTS:-/media}
       - APP_HOST=${APP_HOST:-plex-autoplay.dns.podman}
       - PLAYWRIGHT_BASE_URL=${PLAYWRIGHT_BASE_URL:-http://${APP_HOST:-plex-autoplay.dns.podman}:80}

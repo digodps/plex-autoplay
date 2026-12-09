@@ -284,7 +284,7 @@ onMounted(() => {
                 <PasswordInput
                   v-model="settings.plexToken"
                   class="flex-1"
-                  placeholder="••••••••••"
+                  :placeholder="t('settings.plexTokenUnchanged')"
                   autocomplete="off"
                   data-testid="plex-token-input"
                 />

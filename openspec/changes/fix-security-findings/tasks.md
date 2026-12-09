@@ -80,3 +80,34 @@ roots existentes — ovo e galinha). Ver design §1.1.
 - [x] 11.1 `FileSystemAuthorizationService.AuthorizePathAsync`: escopo de browse = ancestral comum mais profundo dos media roots (base degenerada `/` → restringe aos roots existentes + warning)
 - [x] 11.2 Testes unitários `FileSystemAuthorizationServiceTests.cs` (ancestral comum, root único, roots disjuntos, prefixo `/mediaX`, traversal `..`, case-insensitive, vazio)
 - [x] 11.3 Build + testes: `dotnet build PlexAutoplay.slnx` + `dotnet test` (novos + OriginCheckMiddleware)
+
+## Tarefa 12: Deltas de spec (conformidade OpenSpec)
+
+`openspec validate --strict` exige o diretório `specs/` com deltas por
+capability (convenção de todas as outras changes do repo — a change nasceu
+sem ele na fase 1). 12 deltas cobrindo os 14 achados incluídos.
+
+- [x] 12.1 `specs/security/csrf-origin-check` (H2): verificação de Origin fail-closed em requests state-changing + evento
+- [x] 12.2 `specs/filesystem/path-traversal` (C4): MODIFIED "Media root restriction" — ancestral comum, prefixo com separador, caso degenerado
+- [x] 12.3 `specs/security/headers` (H1/M5/L3): CORS por `CORS_ORIGINS` (zero por default), HSTS, CSP `connect-src 'self'`
+- [x] 12.4 `specs/api/rate-limiting` (H3): `DISABLE_RATE_LIMITING` ignorado em Production
+- [x] 12.5 `specs/auth/session-management` (C1): MODIFIED — token nunca em URL query (SSE/polling via cookie)
+- [x] 12.6 `specs/auth/jwt-token-management` (M8): MODIFIED — clock skew 30s
+- [x] 12.7 `specs/security/audit-logging` (H2): evento `security.csrf.origin_rejected`
+- [x] 12.8 `specs/api/auth` (L5): sem backdoor `SETUP_TOKEN`
+- [x] 12.9 `specs/api/settings` (H6): Plex token não retido em estado client após save
+- [x] 12.10 `specs/api/error-handling` (M2): respostas de exceção sanitizadas
+- [x] 12.11 `specs/api/plex` (M12): URL do image proxy origin-bound
+- [x] 12.12 `specs/infra/test-environment` (C2/C3/M10 + hermetic): senha via env, Redis `:?`, `.env.example`, compose de teste
+- [x] 12.13 `npx @fission-ai/openspec validate fix-security-findings --strict` → **valid**
+
+## Tarefa 13: Resíduos do Validator A (4 WARNING)
+
+Veredito A: arquitetura integralmente executada; 4 WARNING de resíduo,
+nenhum CRITICAL/MISSING. Todos corrigidos:
+
+- [x] 13.1 `infra/docker-compose.test.yml`: remover `SETUP_TOKEN=${SETUP_TOKEN}` (config morta após L5)
+- [x] 13.2 `SettingsView.vue` + 3 locales: placeholder do token via i18n key `settings.plexTokenUnchanged` ("deixe em branco para manter o token atual")
+- [x] 13.3 `infra/.env.example`: documentar `JWT_SECRET` (auto-gerado no SQLite; referência)
+- [x] 13.4 `ImageProxyService.cs`: cache key calculada com o path já validado (após a checagem de origem)
+- [x] 13.5 Build: `dotnet build -c Release` (0 erros) + `pnpm run build` (typecheck ok)

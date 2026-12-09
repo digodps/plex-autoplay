@@ -100,3 +100,23 @@ Reescrever os specs driftados (rotas/testids/expectativas) para a UI atual —
 envolve `series.spec`, `markers.spec`, `libraries.spec` (scan), `sync.spec`,
 `dashboard.spec` (DASH-01/04) + decisão do ambiente-alvo (mock enriquecido
 vs library real). Proposto como change separada.
+
+## Validators (Fase 5)
+
+### A — Arquitetura (concluído)
+
+**Veredito:** a arquitetura planejada (pipeline, posição do
+`OriginCheckMiddleware` antes do JWT, remoção do setup-token do
+DI/código, CORS por env, rate limiting env-gated, scope de filesystem por
+ancestral comum, dependências) foi **integralmente executada**. 4 WARNING
+de resíduo, nenhum CRITICAL/MISSING — todos corrigidos (tasks 13.1-13.5):
+
+1. `docker-compose.test.yml` passava `SETUP_TOKEN` (config morta após L5) → removida
+2. i18n key `settings.plexTokenUnchanged` não adicionada (design §5) → adicionada nos 3 locales + placeholder
+3. `JWT_SECRET` ausente do `.env.example` (proposal §12) → documentada
+4. `ImageProxyService`: cache key antes da validação (design §11) → calculada com o path validado
+
+**Gap estrutural identificado e corrigido na fase 5:** a change nasceu sem
+o diretório `specs/` (deltas por capability — convenção de todas as outras
+changes do repo e exigência do `openspec validate --strict`). 12 deltas
+escritos (tasks 12.1-12.12); validação `--strict` → **valid**.

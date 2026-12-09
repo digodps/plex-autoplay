@@ -166,6 +166,7 @@
     "language": "Language",
     "plexUrl": "Plex URL",
     "plexToken": "Plex Token",
+    "plexTokenUnchanged": "Leave blank to keep the current token",
     "testConnection": "Test Connection",
     "test": "Test",
     "connectionSuccess": "Connection successful!",

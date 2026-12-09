@@ -26,13 +26,6 @@ public class ImageProxyService : IImageProxyService
 
         var settings = await _settings.GetAsync();
         var plexUrl = settings.PlexUrl.TrimEnd('/');
-        var cacheKey = $"image:{plexUrl}:{imagePath}";
-
-        var cached = _cacheService.Get(cacheKey);
-        if (cached is not null)
-        {
-            return cached;
-        }
 
         // 2. Construir com Uri (não concatenação) — Uri normaliza e valida
         if (!Uri.TryCreate(plexUrl, UriKind.Absolute, out var baseUri))
@@ -49,6 +42,15 @@ public class ImageProxyService : IImageProxyService
         if (targetUri.Host != baseUri.Host || targetUri.Scheme != baseUri.Scheme)
         {
             throw new ArgumentException("Image path escapes Plex origin");
+        }
+
+        // 4. Cache key usa o path já validado (normalizado)
+        var cacheKey = $"image:{plexUrl}:{targetUri.AbsolutePath}";
+
+        var cached = _cacheService.Get(cacheKey);
+        if (cached is not null)
+        {
+            return cached;
         }
 
         var request = new HttpRequestMessage(HttpMethod.Get, targetUri);
