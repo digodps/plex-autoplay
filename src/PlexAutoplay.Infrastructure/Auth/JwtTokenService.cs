@@ -81,7 +81,7 @@ public class JwtTokenService : ITokenService
                 ValidAudience = "plex-autoplay",
                 IssuerSigningKey = _key,
                 ValidateLifetime = true,
-                ClockSkew = TimeSpan.Zero
+                ClockSkew = TimeSpan.FromSeconds(30)
             }, out _);
             return true;
         }

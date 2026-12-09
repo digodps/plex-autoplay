@@ -1,4 +1,5 @@
 import { type Page, type Locator } from '@playwright/test';
+import { TEST_PASSWORD } from '../utils/testPassword';
 
 export class SetupPage {
   readonly page: Page;
@@ -26,7 +27,7 @@ export class SetupPage {
     await this.submitBtn.click();
   }
 
-  async setup(password: string = '@Admin123') {
+  async setup(password: string = TEST_PASSWORD) {
     await this.fillPassword(password);
     await this.submit();
     await this.page.waitForURL('**/');

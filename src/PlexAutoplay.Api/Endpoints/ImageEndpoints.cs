@@ -19,7 +19,13 @@ public static class ImageEndpoints
             }
             catch (Exception ex)
             {
-                return Results.Problem(ex.Message, statusCode: 502);
+                // M2: só mensagens autorizadas pelo dev (validação de input).
+                // HttpRequestException do upstream expõe status text (ex.:
+                // "404 (Not Found)") → mensagem genérica, sem detalhe interno.
+                var detail = ex is ArgumentException or InvalidOperationException
+                    ? ex.Message
+                    : "Image fetch failed";
+                return Results.Problem(detail, statusCode: 502);
             }
         });
     }

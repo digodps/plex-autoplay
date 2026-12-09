@@ -99,10 +99,11 @@ async function loadDashboard() {
 }
 
 function setupEventSource() {
-  const token = authStore.token
   const apiBase = import.meta.env.VITE_API_BASE_URL || ''
-  const url = `${apiBase}/api/sessions/stream${token ? `?access_token=${encodeURIComponent(token)}` : ''}`
-  eventSource = new EventSource(url)
+  // Autenticação via cookie HttpOnly auth_token (setado no login) — token
+  // nunca vai em query string. withCredentials garante o cookie mesmo em
+  // deploy cross-origin.
+  eventSource = new EventSource(`${apiBase}/api/sessions/stream`, { withCredentials: true })
 
   eventSource.onmessage = (event) => {
     try {
@@ -136,8 +137,7 @@ function formatTime(ms: number) {
  */
 async function pollJob(jobId: string) {
   const apiBase = import.meta.env.VITE_API_BASE_URL || ''
-  const token = authStore.token
-  const url = `${apiBase}/api/sync/jobs/${jobId}${token ? `?access_token=${encodeURIComponent(token)}` : ''}`
+  const url = `${apiBase}/api/sync/jobs/${jobId}`
 
   return new Promise<void>((resolve) => {
     syncPollInterval = setInterval(async () => {
@@ -147,7 +147,7 @@ async function pollJob(jobId: string) {
         return
       }
       try {
-        const res = await fetch(url)
+        const res = await fetch(url, { credentials: 'include' })
         if (!res.ok) {
           // If poll fails (e.g., server down), stop and accept current state
           stopPolling()

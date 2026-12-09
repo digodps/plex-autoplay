@@ -181,6 +181,9 @@ async function saveSettings() {
     })
     if (response.ok) {
       toast.success(t('settings.saved'))
+      // H6: token já persistido no backend — não manter em estado reativo nem no
+      // input após o save.
+      settings.value.plexToken = ''
     } else {
       const err = await response.json()
       toast.error(err.errors?.[0] || t('common.error'))
@@ -281,7 +284,7 @@ onMounted(() => {
                 <PasswordInput
                   v-model="settings.plexToken"
                   class="flex-1"
-                  placeholder="••••••••••"
+                  :placeholder="t('settings.plexTokenUnchanged')"
                   autocomplete="off"
                   data-testid="plex-token-input"
                 />
@@ -296,7 +299,6 @@ onMounted(() => {
                   </span>
                 </button>
               </div>
-              <p class="text-xs text-text-muted mt-1">Leave blank to keep current token</p>
             </div>
 
             <div v-if="connectionSuccess" class="p-3 bg-success-soft border border-success-line rounded-lg text-success text-sm flex items-center gap-2" data-testid="plex-connection-success">

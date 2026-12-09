@@ -40,7 +40,7 @@ public class GlobalExceptionMiddleware
             ArgumentException => (HttpStatusCode.BadRequest, exception.Message),
             UnauthorizedAccessException => (HttpStatusCode.Unauthorized, "Unauthorized"),
             KeyNotFoundException => (HttpStatusCode.NotFound, "Resource not found"),
-            InvalidOperationException => (HttpStatusCode.Conflict, exception.Message),
+            InvalidOperationException => (HttpStatusCode.Conflict, "Operation conflict"),
             _ => (HttpStatusCode.InternalServerError, "An internal server error occurred")
         };
 
