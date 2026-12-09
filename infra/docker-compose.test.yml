@@ -68,6 +68,12 @@ services:
       # rate limiting para a suíte E2E ser determinística.
       - ASPNETCORE_ENVIRONMENT=Development
       - DISABLE_RATE_LIMITING=true
+      # E2E hermetic: sem dependência externa da API pwnedpasswords.com.
+      # A senha de teste @Admin123 é breached; com o check ativo a restauração
+      # dela em AUTH-04/SET-04 recebe 400 breached_password e quebra a suíte
+      # (comportamento errático: dependia de a HIBP ser alcançável). A
+      # proteção permanece ativa em produção (default true).
+      - PASSWORDPOLICY__ENABLEBREACHCHECK=false
     networks:
       - plex-test-network
 

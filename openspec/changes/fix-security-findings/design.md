@@ -438,6 +438,24 @@ healthcheck:
 - **E2E:** `npx playwright test` (autenticação continua via cookie).
 - **Build:** `dotnet build` + `dotnet test`.
 
+### Ambiente E2E hermetic (`docker-compose.test.yml`)
+
+Identificado na validação (a suíte falhava de forma errática): o E2E precisa
+rodar sem dependências externas não controladas:
+
+- `ASPNETCORE_ENVIRONMENT=Development` — com a correção H3,
+  `DISABLE_RATE_LIMITING` só é respeitado fora de Production (o default do
+  Kestrel é Production).
+- `DISABLE_RATE_LIMITING=true` — tráfego intenso da suíte (SSE, polling,
+  reloads) excederia o rate limit e derrubaria logins com 429.
+- `PASSWORDPOLICY__ENABLEBREACHCHECK=false` — a suíte restaura a senha de
+  teste `@Admin123` (AUTH-04/SET-04); ela é breached na API
+  pwnedpasswords.com, e com o check ativo (default em produção) a
+  restauração recebe 400 `breached_password` → senha fica no valor
+  temporário → todos os logins seguintes falham. Com a HIBP às vezes
+  inacessível (fail-open do client), a suíte passava/falhava ao acaso —
+  hermeticity elimina isso. A proteção permanece ativa em produção.
+
 ## Riscos e mitigação
 
 | Risco | Mitigação |
