@@ -176,3 +176,28 @@ consistência de design íntegros. 4 WARNING — todos corrigidos:
   degradar código correto para agradar o scanner.
 - [x] 17.3 Corrigidos 2 bugs bloqueantes do script do skill (sintaxe da lista
   `NIST_PATTERNS`; regex SOLID/OCP com grupo não fechado).
+
+## Tarefa 18: QA Independente (Fase 7) — run 1
+
+- [x] 18.1 Subagent QA independente (app no ar, imagem rebuild do worktree):
+  **STATUS: PASS**, zero achados críticos — 14 achados com matriz
+  arquivo:linha, validação comportamental ao vivo (CORS/OriginCheck
+  403/limpeza de token/M12/H3) + UI real (tema light/dark + menus),
+  39/39 testes, build Release 0 erros, `openspec validate --strict` valid.
+  Relatório: `qa-report-1.md`.
+- [x] 18.2 Warnings não-bloqueantes triados (detalhe em
+  `deficiencias_resolvidas.md` §QA): M2/ImageEndpoints, spec H2 (CORS_ORIGINS),
+  cobertura versionada, .gitignore.
+
+## Tarefa 19: Correções pós-QA (Fase 7)
+
+- [x] 19.1 M2: `ImageEndpoints.cs` — `ex.Message` só para mensagens de
+  validação; demais → "Image fetch failed" (sem vazamento de status text
+  upstream).
+- [x] 19.2 H2: spec `csrf-origin-check` documenta exceção `CORS_ORIGINS`
+  (spec↔implementação alinhadas); `--strict` valid.
+- [x] 19.3 Higiene: `TestResults/.../coverage.cobertura.xml` des-versionado
+  (referenciava `SetupTokenService` removido em L5); `TestResults/` no
+  `.gitignore`.
+- [x] 19.4 Build revalidado pós-correções: `dotnet build -c Release` 0 erros;
+  testes filtrados 39/39; `openspec validate --strict` valid.

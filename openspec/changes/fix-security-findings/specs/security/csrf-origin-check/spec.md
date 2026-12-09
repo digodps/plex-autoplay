@@ -10,10 +10,10 @@ cross-site request forgery against cookie-authenticated endpoints.
 
 ### Requirement: Origin verification on state-changing requests
 The system SHALL verify the `Origin` header on state-changing requests
-(POST, PUT, PATCH, DELETE; method comparison case-insensitive) before
-authentication and reject requests whose Origin is not same-origin with the
-request's own scheme, host, and port, responding 403 Forbidden with the JSON
-body `{ "errors": ["forbiddenOrigin"] }`.
+(POST/PUT/PATCH/DELETE, case-insensitive) before authentication and reject
+requests whose Origin is neither same-origin nor listed in `CORS_ORIGINS`,
+responding 403 with body `{ "errors": ["forbiddenOrigin"] }`. With an empty
+`CORS_ORIGINS` the check is strict same-origin only.
 
 #### Scenario: Foreign origin on POST rejected
 - **WHEN** a POST request to /api/* arrives with an `Origin` header from a different host
@@ -22,6 +22,10 @@ body `{ "errors": ["forbiddenOrigin"] }`.
 #### Scenario: Same-origin request passes through
 - **WHEN** a POST request arrives with an `Origin` header equal to the request's own scheme+host+port
 - **THEN** the request proceeds through the normal pipeline
+
+#### Scenario: Allowlisted cross-origin passes through
+- **WHEN** a state-changing request arrives with an `Origin` listed in `CORS_ORIGINS` (e.g. the Vite dev server)
+- **THEN** the request proceeds through the normal pipeline (the origin is already trusted by the CORS policy)
 
 #### Scenario: Request without Origin passes through
 - **WHEN** a state-changing request arrives without an `Origin` header (non-browser client)

@@ -258,3 +258,26 @@ independente (fase 7) re-valida a postura de forma independente.
 > Nota: o script do skill (`code-review-skill.py`) tinha 2 bugs bloqueantes
 > (erro de sintaxe — lista `NIST_PATTERNS` dividida por um `def` no meio;
 > regex SOLID/OCP com grupo não fechado). Corrigidos para a fase rodar.
+
+## QA Independente (Fase 7) — run 1: PASS
+
+Subagent QA independente (app no ar, imagem rebuild do worktree): **PASS,
+zero achados críticos**. 14 achados validados com matriz arquivo:linha,
+incluindo validação comportamental ao vivo (CORS/OriginCheck 403/limpeza de
+token/M12/H3) + UI real no browser (tema light/dark + menus). 39/39 testes,
+build Release 0 erros, `openspec validate --strict` valid. Detalhes:
+`qa-report-1.md`.
+
+Correções aplicadas pós-QA (higiene/consistência, sem mudança de
+comportamento de segurança):
+
+1. **M2 — `ImageEndpoints.cs`:** `Results.Problem(ex.Message)` → só mensagens
+   de validação (`ArgumentException`/`InvalidOperationException`); demais
+   (ex.: `HttpRequestException` do upstream, que expõe status text como
+   "404 (Not Found)") → "Image fetch failed". Consistente com o objetivo M2.
+2. **H2 — spec `csrf-origin-check`:** requirement atualizada para documentar
+   a exceção `CORS_ORIGINS` (align spec↔implementação; cenário
+   "Allowlisted cross-origin passes through" adicionado). `--strict` valid.
+3. **Higiene:** artefato `TestResults/.../coverage.cobertura.xml`
+   (referenciava o `SetupTokenService` removido em L5) des-versionado;
+   `TestResults/` adicionado ao `.gitignore`.
