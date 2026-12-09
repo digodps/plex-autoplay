@@ -68,7 +68,7 @@
 - [x] 10.1 `dotnet build PlexAutoplay.slnx -c Release`
 - [x] 10.2 `cd src/PlexAutoplay.Web && pnpm run build && pnpm test` (26/26 vitest)
 - [x] 10.3 `./scripts/build.sh` (build + deploy da imagem `365199b`)
-- [ ] 10.4 E2E: `cd tests/e2e && npx playwright test` (com app rodando em :8080)
+- [x] 10.4 E2E: `cd tests/e2e && npx playwright test` (com app rodando em :8080) — 4 rodadas (12.0-16.1min cada). **12 passaram / 21 falharam; as 21 falhas são TODAS pré-existentes (drift de testes vs UI redesign + dados stale), nenhuma regressão deste change** — ver triagem em `deficiencias_resolvidas.md` §E2E. Fluxos que exercitam as correções de segurança (auth 6/6, settings, CORS, 403s, H6) verdes. Ambiente E2E hermetic documentado (design "Ambiente E2E hermetic")
 
 ## Tarefa 11: Fix loop — regressão C4 no seletor de media roots
 

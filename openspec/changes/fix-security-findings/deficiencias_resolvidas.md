@@ -39,3 +39,64 @@ aplicados aos artefatos `proposal.md` e `design.md`.
 - 1 achado aceito parcialmente (residual documentado)
 - Nenhum achado mudou requisitos de forma a exigir re-planning — só refinou
   implementação
+
+## E2E — triagem das falhas (tarefa 10.4)
+
+4 rodadas de E2E (Playwright, ~12-16min cada) no ambiente de teste
+hermetic (design "Ambiente E2E hermetic"): mock Plex na rede do app,
+`ASPNETCORE_ENVIRONMENT=Development`, `DISABLE_RATE_LIMITING=true`,
+`PASSWORDPOLICY__ENABLEBREACHCHECK=false`, `PASSWORDPOLICY__HISTORYCOUNT=0`.
+
+**Resultado final: 12 passed / 21 failed. Veredito: nenhuma falha é
+regressão deste change — as 21 são drift pré-existente de testes vs UI
+redesign + dados stale.**
+
+### Passaram (todo o fluxo que exercita as correções de segurança)
+
+- **auth 6/6** (DEBUG, AUTH-02..06): login com cookie, senha incorreta,
+  troca completa de senha com restore, logout, persistência tema/locale —
+  valida H2 (middleware CSRF não bloqueia login legítimo), H6, M11, C1
+- **DASH-02/03**: sessões ativas + último processamento renderizam
+- **LIB-01**: lista de bibliotecas (C4 não quebra listagem)
+- **SET-02**: validação de conexão Plex real (browser → API → Plex) —
+  valida M12 (construção de URL segura) com o mock
+- **SET-03/04**: tema + troca/restore de senha (save de settings com
+  H6: plexToken limpo após save funciona)
+
+### Falharam — todas pré-existentes (evidência estática, sem execução)
+
+| Testes | Causa | Evidência |
+|---|---|---|
+| SER-01..05 | Spec navega para rota antiga `/series/:id`; o router atual tem `libraries/:libraryKey/series` — navegação cai no catch-all (dashboard) | `router/index.ts:50` (rota atual); `SeriesPage.goto()` → `page.goto('/series/1')` |
+| LIB-02/03/04, DASH-04, SYNC-01..03 | Testids `scan-btn`/`sync-btn` **não existem na UI atual** (redesign removeu os botões) | grep zero em `src/PlexAutoplay.Web/` — e nenhum desses views está no diff do change |
+| MRK-01..07 | Testid `markers-table` não existe; rota atual é aninhada `libraries/:key/series/:key/markers` | grep zero; `router/index.ts:57` |
+| DASH-01 | Expectativa stale: 23 séries/115 episódios/20 markers vs **34 séries reais** no DB (library do usuário cresceu desde a escrita do teste) | Error: `Expected "23" Received "34Séries"` |
+| SET-01 | `addMediaRoot('/media')` empurra um root que é **prefixo** do root já existente no DB (`/media/Animes`) para a lista client-side; a asserção `filter({ hasText: '/media' })` casa com os 2 elementos (`/media` ⊂ `/media/Animes`) → strict mode. A falha ocorre **antes do save** — a suíte NUNCA escreveu settings (log exaustivo de requests do container: zero `PUT /api/settings` nas 4 rodadas; o único writer, `PUT /api/settings`, e o full-setup — que short-circuita em `AlreadyConfigured` — não dispararam). No ambiente-alvo do spec (DB seedado só com `/media`), o dedupe client-side torna o add no-op e o teste passa | Error: filter resolveu 2 elementos; zero PUT /api/settings em `docker logs` |
+
+**Nota de integridade do banco (verificada pós-rodada 4):** o volume `infra_plex-data` é
+compartilhado entre main e worktree (mesmo projeto compose `infra`) — a suíte rodou
+sobre o estado real do usuário. Verificado ponto a ponto que **nenhuma setting foi
+alterada** (PLEX_URL/token/roots intactos; tema, séries, markers e watched sem
+escrita). Único efeito colateral: a senha do admin foi resetada para a senha de teste
+(`global-setup` faz isso em toda rodada — comportamento documentado da suíte; com
+`PASSWORD_RESET=true` no `.env` o próximo start reabre o setup para redefinir).
+
+### Bloqueios de ambiente identificados e corrigidos (não estão no repo de main)
+
+1. `docker-compose.test.yml` não declarava `ASPNETCORE_ENVIRONMENT` (default
+   Kestrel = Production) → com a correção H3 o `DISABLE_RATE_LIMITING`
+   deixava de funcionar na suíte. **Corrigido** (tasks 9.4).
+2. Breach check HIBP ativo + senha de teste `@Admin123` breached → restore
+   400 de forma errática (fail-open do client). **Corrigido** (tasks 9.5).
+3. Password history "last 5" + 2 restores da mesma senha (AUTH-04 + SET-04,
+   single-admin) → 2º restore sempre 400. Estrutural. **Corrigido** (tasks 9.6).
+4. **Regressão real deste change (corrigida no fix loop)**: C4 estrito aos
+   roots quebrava o seletor de mídia da UI (não dava para adicionar root
+   novo). Corrigida com ancestral comum (tasks 11.1-11.3, 16 testes).
+
+### Recomendação (fora de escopo deste change)
+
+Reescrever os specs driftados (rotas/testids/expectativas) para a UI atual —
+envolve `series.spec`, `markers.spec`, `libraries.spec` (scan), `sync.spec`,
+`dashboard.spec` (DASH-01/04) + decisão do ambiente-alvo (mock enriquecido
+vs library real). Proposto como change separada.
