@@ -24,6 +24,36 @@ resposta, novos env vars opcionais e validação adicional.
 **Contracto de erro:** os erros seguem o pattern `{ errors: string[] }` já
 usado na API (consistentes com `pathNotAbsolute`).
 
+### 1.1 Escopo de browse: ancestral comum dos roots (correção do loop de fix)
+
+**Problema (regressão funcional identificada na fase de validação E2E):**
+restringir estritamente aos roots existentes quebra o seletor de mídia da UI
+(`FileBrowserModal.vue`, `initialPath` default `/`): o usuário não consegue
+navegar para **adicionar um root novo** fora dos já configurados
+(o path `/` e qualquer sibling recebem 403) — problema do ovo e da galinha.
+
+**Regra corrigida (em `FileSystemAuthorizationService.AuthorizePathAsync`):**
+- **Base de browse = ancestral comum mais profundo dos media roots
+  normalizados** (comparação por segmentos, case-insensitive):
+  - roots `[/media/Animes, /media/Filmes]` → base `/media` → listing
+    permitido em `/media`, `/media/*` e abaixo (permite descobrir e
+    adicionar siblings como `/media/Downloads`).
+  - root único `[/media]` → base `/media` → listing permitido em
+    `/media` e abaixo.
+  - roots disjuntos `[/mnt/a, /opt/b]` → ancestral comum `/` → caso
+    degenerado: **não** permite listing livre; restringe apenas aos
+    roots existentes (comportamento estrito) + `Log.Warning` indicando
+    que o seletor fica limitado (root novo deve ser digitado no input).
+- Prefix match com separador: `normalizedPath == base` OU
+  `StartsWith(base + '/')` — evita o armadilha de prefixo
+  (`/mediaX` ≠ dentro de `/media`).
+- Traversal `..` é neutralizado porque `Path.GetFullPath` normaliza antes
+  da checagem.
+
+**Racional:** o endpoint só lista diretórios (nunca lê conteúdo). Expor a
+lista da árvore de mídia (que o operador já montou e já possui) é
+necessário ao seletor de roots; expor `/etc`, `/app` etc. não é.
+
 ## 2. H1 — CORS restrito por origem
 
 **Arquivo:** `src/PlexAutoplay.Api/Program.cs`

@@ -62,7 +62,18 @@
 
 ## Tarefa 10: Validação final
 
-- [ ] 10.1 `dotnet build PlexAutoplay.slnx -c Release`
-- [ ] 10.2 `cd src/PlexAutoplay.Web && pnpm run build && pnpm test`
-- [ ] 10.3 `./scripts/build.sh` (build + deploy da imagem)
+- [x] 10.1 `dotnet build PlexAutoplay.slnx -c Release`
+- [x] 10.2 `cd src/PlexAutoplay.Web && pnpm run build && pnpm test` (26/26 vitest)
+- [x] 10.3 `./scripts/build.sh` (build + deploy da imagem `365199b`)
 - [ ] 10.4 E2E: `cd tests/e2e && npx playwright test` (com app rodando em :8080)
+
+## Tarefa 11: Fix loop — regressão C4 no seletor de media roots
+
+Regressão funcional identificada na validação E2E: o seletor de mídia da UI
+(`FileBrowserModal.vue`, `initialPath` default `/`) não consegue adicionar
+root novo porque `/` e qualquer sibling recebem 403 (escopo estrito aos
+roots existentes — ovo e galinha). Ver design §1.1.
+
+- [x] 11.1 `FileSystemAuthorizationService.AuthorizePathAsync`: escopo de browse = ancestral comum mais profundo dos media roots (base degenerada `/` → restringe aos roots existentes + warning)
+- [x] 11.2 Testes unitários `FileSystemAuthorizationServiceTests.cs` (ancestral comum, root único, roots disjuntos, prefixo `/mediaX`, traversal `..`, case-insensitive, vazio)
+- [x] 11.3 Build + testes: `dotnet build PlexAutoplay.slnx` + `dotnet test` (novos + OriginCheckMiddleware)
