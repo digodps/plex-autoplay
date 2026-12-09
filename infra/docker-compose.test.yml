@@ -62,6 +62,11 @@ services:
     environment:
       - PLEX_URL=http://plex-mock:32400
       - MEDIA_ROOTS=/media
+      # O ambiente de teste roda fora de Production: desde a correção de
+      # segurança H3 (DISABLE_RATE_LIMITING ignorado em Production), o flag
+      # só é respeitado em ambientes não-Production — aqui ele desativa o
+      # rate limiting para a suíte E2E ser determinística.
+      - ASPNETCORE_ENVIRONMENT=Development
       - DISABLE_RATE_LIMITING=true
     networks:
       - plex-test-network

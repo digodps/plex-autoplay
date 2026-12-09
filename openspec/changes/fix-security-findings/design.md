@@ -214,6 +214,13 @@ public class OriginCheckMiddleware
   }
   ```
 
+- **Impacto no ambiente de teste (identificado na validação E2E):** o
+  `docker-compose.test.yml` não declarava `ASPNETCORE_ENVIRONMENT` (default
+  do Kestrel = Production) — antes da correção, `DISABLE_RATE_LIMITING=true`
+  era respeitado em qualquer ambiente; agora o compose de teste declara
+  `ASPNETCORE_ENVIRONMENT=Development` para manter o rate limiting desligado
+  na suíte (determinismo E2E).
+
 ## 5. H6 — Plex token: limpar após save
 
 **Arquivo:** `src/PlexAutoplay.Web/src/views/SettingsView.vue`

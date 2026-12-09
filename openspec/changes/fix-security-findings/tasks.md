@@ -59,6 +59,7 @@
 - [x] 9.1 `docker-compose.ghcr.yml`: trocar `${REDIS_PASSWORD:-default}` por `${REDIS_PASSWORD:?REDIS_PASSWORD é obrigatório}` (command + connection string; healthcheck pode manter `${REDIS_PASSWORD}`) — syntax `:?` faz o compose falhar no parse se a var estiver ausente
 - [x] 9.2 Criar `infra/.env.example` documentando todas as vars (sem valores reais)
 - [x] 9.3 Validar YAML: `docker compose -f infra/docker-compose.ghcr.yml config` (com `REDIS_PASSWORD` set) — se docker indisponível, `actionlint`/`yq`
+- [x] 9.4 `docker-compose.test.yml`: declarar `ASPNETCORE_ENVIRONMENT=Development` no serviço plex-autoplay — com a correção H3, `DISABLE_RATE_LIMITING` só é respeitado fora de Production; o compose de teste não declarava ambiente (default Kestrel = Production) e a suíte E2E perderia o rate limiting desativado
 
 ## Tarefa 10: Validação final
 
