@@ -71,7 +71,7 @@ export const useAuthStore = defineStore('auth', () => {
         try {
           data = JSON.parse(responseText)
         } catch (e) {
-          console.error('[checkAuth] Failed to parse auth response (status hidden)', response.status, e)
+          console.error('[checkAuth] Failed to parse auth response (status)', response.status, e)
           throw e
         }
         if (data && typeof data === 'object' && 'userId' in data) {

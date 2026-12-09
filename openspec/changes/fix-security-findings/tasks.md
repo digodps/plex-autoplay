@@ -139,3 +139,28 @@ futura. #1 **corrigido**:
   em `src/` (fonte + bundles). Fluxo dev (`dotnet watch`) serve o bundle limpo.
 - [x] 15.2 Build: `dotnet build -c Release` → 0 erros (wwwroot é conteúdo
   estático; `index.html` agora referencia `index-Ckw281yC.js`)
+
+## Tarefa 16: Resíduos do Validator UX (4 WARNING)
+
+Veredito UX: nenhum CRITICAL/MISSING; i18n (3 locales), acessibilidade e
+consistência de design íntegros. 4 WARNING — todos corrigidos:
+
+- [x] 16.1 **H2/OriginCheck quebrava o fluxo dev do Vite** (403 em todo
+  state-changing — proxy reescreve `Host` mas encaminha `Origin: :5173`).
+  Decisão do Orchestrator: o middleware agora permite **same-origin OU origens
+  da allowlist `CORS_ORIGINS`** (mesma lista do CORS — coerência CORS×CSRF,
+  sem gating por ambiente). Produção (CORS_ORIGINS vazia) continua
+  strict same-origin. `corsOrigins` computado cedo e registrado em DI
+  (`builder.Services`); +4 testes (allowlisted passa, fora-da-lista bloqueia,
+  trailing-slash normaliza, `null` continua fail-closed).
+- [x] 16.2 i18n en/es: adicionar `settings.browseError`, `settings.noFolders`,
+  `settings.hiddenFoldersNote` (só existiam em pt-BR; o C4 torna esse caminho
+  de erro um fluxo normal do FileBrowserModal).
+- [x] 16.3 `SettingsView.vue`: remover a hint line hardcoded em inglês
+  "Leave blank to keep current token" (duplicava a placeholder i18n nova).
+- [x] 16.4 `auth.ts`: mensagem de console auto-contraditória "(status hidden)"
+  → "(status)" (o log de fato inclui `response.status`, só não o body).
+- [x] 16.5 Build: `dotnet build -c Release` 0 erros; `dotnet test` filtrado
+  → **39/39** (17 Origin + 16 FileSystem + 6 ImageProxy); `pnpm build`
+  (typecheck ok) + `pnpm test` → 26/26; `wwwroot` regenerado do `dist` novo
+  (access_token=0, hint removida, keys en/es presentes).

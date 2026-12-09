@@ -8,16 +8,21 @@ public class OriginCheckMiddleware
 {
     private readonly RequestDelegate _next;
     private readonly ISecurityEventLogger _securityEventLogger;
+    private readonly IReadOnlyCollection<string> _allowedOrigins;
 
     // HttpMethods.Post etc. são strings LOWERCASE; Request.Method chega
     // UPPERCASE. Comparação SEMPRE case-insensitive.
     private static readonly string[] StateChangingMethods =
         [HttpMethods.Post, HttpMethods.Put, HttpMethods.Delete, HttpMethods.Patch];
 
-    public OriginCheckMiddleware(RequestDelegate next, ISecurityEventLogger securityEventLogger)
+    public OriginCheckMiddleware(
+        RequestDelegate next,
+        ISecurityEventLogger securityEventLogger,
+        IReadOnlyCollection<string> allowedOrigins)
     {
         _next = next;
         _securityEventLogger = securityEventLogger;
+        _allowedOrigins = allowedOrigins ?? Array.Empty<string>();
     }
 
     public async Task InvokeAsync(HttpContext context)
@@ -40,11 +45,20 @@ public class OriginCheckMiddleware
                     return;
                 }
 
-                // Origin válida: deve ser same-origin (scheme+host+porta iguais)
-                var requestAuthority = $"{context.Request.Scheme}://{context.Request.Host}";
-                if (!string.Equals(originUri.GetLeftPart(UriPartial.Authority).ToLowerInvariant(),
-                                    requestAuthority.ToLowerInvariant(),
-                                    StringComparison.Ordinal))
+                var originAuthority = originUri.GetLeftPart(UriPartial.Authority).ToLowerInvariant();
+
+                // Same-origin (scheme+host+porta iguais) → permite.
+                var requestAuthority = $"{context.Request.Scheme}://{context.Request.Host}".ToLowerInvariant();
+                var isSameOrigin = originAuthority == requestAuthority;
+
+                // Cross-origin listado em CORS_ORIGINS (ex.: Vite dev server) →
+                // permite. O CORS já autoriza essas origens para o API; o check
+                // de Origin deve ser coerente com a política CORS (senão a
+                // política CORS aceita e o OriginCheck bloqueia o mesmo cliente
+                // legítimo). Falta de CORS_ORIGINS (produção) → só same-origin.
+                var isAllowedOrigin = !isSameOrigin && IsAllowedOrigin(originAuthority);
+
+                if (!isSameOrigin && !isAllowedOrigin)
                 {
                     await LogAndBlockAsync(context, origin, "origin_mismatch");
                     return;
@@ -55,6 +69,28 @@ public class OriginCheckMiddleware
             // Ausência de Origin ⇒ não-navegador.
         }
         await _next(context);
+    }
+
+    private bool IsAllowedOrigin(string originAuthority)
+    {
+        foreach (var allowed in _allowedOrigins)
+        {
+            var trimmed = allowed.Trim();
+            if (string.IsNullOrEmpty(trimmed))
+            {
+                continue;
+            }
+
+            // Normaliza p/ autoridade (scheme+host+porta), ignorando barra
+            // final ou path que possa ter entrado na config.
+            if (Uri.TryCreate(trimmed, UriKind.Absolute, out var allowedUri)
+                && allowedUri.GetLeftPart(UriPartial.Authority).ToLowerInvariant() == originAuthority)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private async Task LogAndBlockAsync(HttpContext context, string origin, string reason)

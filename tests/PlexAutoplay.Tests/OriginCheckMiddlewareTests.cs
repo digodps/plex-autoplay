@@ -24,7 +24,8 @@ public class OriginCheckMiddlewareTests
     {
         _middleware = new OriginCheckMiddleware(
             async _ => { _nextCalled = true; await Task.CompletedTask; },
-            _logger.Object);
+            _logger.Object,
+            Array.Empty<string>());
         _context = new DefaultHttpContext();
         // DefaultHttpContext usa Stream.Null por padrão (aceita writes, lê vazio).
         _context.Response.Body = new MemoryStream();
@@ -42,9 +43,9 @@ public class OriginCheckMiddlewareTests
         }
     }
 
-    private async Task<(int StatusCode, string Body)> InvokeAsync()
+    private async Task<(int StatusCode, string Body)> InvokeAsync(OriginCheckMiddleware? middleware = null)
     {
-        await _middleware.InvokeAsync(_context);
+        await (middleware ?? _middleware).InvokeAsync(_context);
         _context.Response.Body.Seek(0, SeekOrigin.Begin);
         using var reader = new StreamReader(_context.Response.Body);
         return (_context.Response.StatusCode, await reader.ReadToEndAsync());
@@ -233,5 +234,70 @@ public class OriginCheckMiddlewareTests
 
         status.Should().NotBe(StatusCodes.Status403Forbidden);
         _nextCalled.Should().BeTrue();
+    }
+
+    // --- CORS_ORIGINS allowlist (coerência CORS × CSRF; fluxo dev do Vite) ---
+
+    private OriginCheckMiddleware CreateMiddlewareWithAllowlist(params string[] allowedOrigins)
+    {
+        return new OriginCheckMiddleware(
+            async _ => { _nextCalled = true; await Task.CompletedTask; },
+            _logger.Object,
+            allowedOrigins);
+    }
+
+    [Fact]
+    public async Task Post_Api_AllowlistedCrossOrigin_PassesThrough()
+    {
+        // Vite dev server: Origin :5173, Host reescrito p/ :8080. Listado em
+        // CORS_ORIGINS → permitido (o CORS já autoriza essa origem).
+        SetupRequest("POST", "/api/auth/login", origin: "http://localhost:5173");
+
+        var (status, _) = await InvokeAsync(CreateMiddlewareWithAllowlist("http://localhost:5173"));
+
+        status.Should().NotBe(StatusCodes.Status403Forbidden);
+        _nextCalled.Should().BeTrue();
+        _logger.Verify(l => l.LogAsync(It.IsAny<SecurityEvent>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Fact]
+    public async Task Post_Api_CrossOrigin_NotInAllowlist_Blocked()
+    {
+        // Origem foraneia que NÃO está no allowlist → bloqueada (CSRF).
+        SetupRequest("POST", "/api/auth/login", origin: "http://evil.example.com");
+
+        var (status, _) = await InvokeAsync(CreateMiddlewareWithAllowlist("http://localhost:5173"));
+
+        status.Should().Be(StatusCodes.Status403Forbidden);
+        _nextCalled.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Post_Api_AllowlistedOrigin_TrailingSlash_PassesThrough()
+    {
+        // Config com barra final é normalizada (comparação por autoridade).
+        SetupRequest("POST", "/api/settings", origin: "http://localhost:5173");
+
+        var (status, _) = await InvokeAsync(CreateMiddlewareWithAllowlist("http://localhost:5173/"));
+
+        status.Should().NotBe(StatusCodes.Status403Forbidden);
+        _nextCalled.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Post_Api_InvalidOrigin_StillBlocked_WithAllowlist()
+    {
+        // Fail-closed preservado: Origin inválido ("null") é bloqueado mesmo
+        // havendo allowlist.
+        SetupRequest("POST", "/api/auth/login", origin: "null");
+
+        var (status, _) = await InvokeAsync(CreateMiddlewareWithAllowlist("http://localhost:5173"));
+
+        status.Should().Be(StatusCodes.Status403Forbidden);
+        _nextCalled.Should().BeFalse();
+        _logger.Verify(l => l.LogAsync(It.Is<SecurityEvent>(e =>
+            e.Details["reason"] as string == "invalid_origin"), It.IsAny<CancellationToken>()),
+            Times.Once);
     }
 }

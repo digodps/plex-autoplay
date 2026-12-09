@@ -67,6 +67,14 @@ Log.Information("Schema criado e dados semeados.");
 
 builder.AddApplicationServices();
 
+// Allowlist de origens CORS/CSRF (fonte única: env CORS_ORIGINS). Registrado
+// em DI para o OriginCheckMiddleware reusar a MESMA lista (coerência entre a
+// política CORS e o check de Origin/CSRF).
+var corsOrigins = Environment.GetEnvironmentVariable("CORS_ORIGINS")?
+    .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+    ?? Array.Empty<string>();
+builder.Services.AddSingleton<IReadOnlyCollection<string>>(corsOrigins);
+
 Log.Information("Serviços de aplicação adicionados.");
 
 Log.Information("Chamando builder.Build()...");
@@ -136,10 +144,6 @@ else
 // próprio Kestrel). Requests same-origin não passam pelo CORS; cross-origin
 // sem AllowOrigins é bloqueado pelo browser.
 // Com a var: origens listadas + AllowCredentials (ex.: Vite dev server).
-var corsOrigins = Environment.GetEnvironmentVariable("CORS_ORIGINS")?
-    .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-    ?? Array.Empty<string>();
-
 app.UseCors(policy => {
     if (corsOrigins.Length > 0)
     {

@@ -299,7 +299,6 @@ onMounted(() => {
                   </span>
                 </button>
               </div>
-              <p class="text-xs text-text-muted mt-1">Leave blank to keep current token</p>
             </div>
 
             <div v-if="connectionSuccess" class="p-3 bg-success-soft border border-success-line rounded-lg text-success text-sm flex items-center gap-2" data-testid="plex-connection-success">

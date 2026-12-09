@@ -190,3 +190,34 @@ percent-encoding/mudança de porta — tentadas e sem fura). 35/35 testes.
 3. **(resíduo, aceito) S — separador Windows**: `ComputeCommonAncestor` usa
    `string.Join("/", common)` — fail-closed em Windows (sem fura), irrelevante
    p/ o deploy single-container Linux. Consistente com a decisão do Validator S.
+
+### UX (concluído)
+
+**Veredito:** nenhum CRITICAL/MISSING. i18n (3 locales, key `plexTokenUnchanged`
+idiomática nos 3), acessibilidade (label/autocomplete/testid intactos) e
+consistência de design (diff mínimo, componentes reutilizados) íntegros. O
+C1 via cookie **não quebra a UX** — sessão expirada até melhora (refresh
+silencioso do `useApi` renova o cookie; antes o token stale no query param
+matava o SSE até reload). 4 WARNING — todos corrigidos (tasks 16.1-16.5):
+
+1. **(corrigido, task 16.1) H2/OriginCheck quebrava o fluxo dev do Vite** —
+   validação empírica (Vite + API reais): o proxy reescreve `Host` para
+   `127.0.0.1:8080` mas encaminha `Origin: http://localhost:5173` → 403 em
+   **todo** state-changing (login mostrava "Credenciais inválidas" enganoso,
+   settings exibia o código cru `forbiddenOrigin`, change password a key
+   literal `auth.forbiddenOrigin`). Produção (same-origin) e E2E (:8080) não
+   eram afetados. **Decisão do Orchestrator:** permitir same-origin **OU
+   origens da allowlist `CORS_ORIGINS`** (mesma lista do CORS — resolve a
+   incoerência "CORS aceita :5173, OriginCheck bloqueia :5173"), sem gating
+   por ambiente (evita reintroduzir o padrão do H3). `corsOrigins` computado
+   cedo e registrado em DI; produção (CORS_ORIGINS vazia) continua
+   strict same-origin. +4 testes (39/35 → 39).
+2. **(corrigido, task 16.2) i18n en/es**: `browseError`/`noFolders`/
+   `hiddenFoldersNote` só existiam em pt-BR; em en/es o FileBrowserModal
+   exibia a key literal. C4 torna esse caminho de erro um fluxo normal.
+   Adicionadas nos 2 locales.
+3. **(corrigido, task 16.3) hint line hardcoded**: `<p>Leave blank to keep
+   current token</p>` em inglês duplicava a placeholder i18n nova → removida
+   (a placeholder carrega a mensagem localizada).
+4. **(corrigido, task 16.4) console auto-contraditório (M11)**: o texto dizia
+   "(status hidden)" mas o log incluía `response.status` → "(status)".
