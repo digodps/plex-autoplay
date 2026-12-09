@@ -120,3 +120,20 @@ de resíduo, nenhum CRITICAL/MISSING — todos corrigidos (tasks 13.1-13.5):
 o diretório `specs/` (deltas por capability — convenção de todas as outras
 changes do repo e exigência do `openspec validate --strict`). 12 deltas
 escritos (tasks 12.1-12.12); validação `--strict` → **valid**.
+
+### S — SOLID e coesão (concluído)
+
+**Veredito:** planejamento SOLID/coesão executado na íntegra; S1-S5
+confirmados um a um (contradição proposal×design no H6, alegação "sem
+consumidores" do L5 re-verificada por grep, fail-closed/posição/construtor/
+PATCH do middleware, `?.trim() ||` do C2, "breaking change de contrato" do
+proposal). Nenhum CRITICAL/MISSING.
+
+**Resíduo aberto (1 WARNING, decisão de não-corrigir agora):**
+`FileSystemAuthorizationService.cs:158` — `ComputeCommonAncestor` usa
+`string.Join("/", common)`; em Windows os separadores ficariam misturados
+(fail-closed, sem fura de segurança). Deploy é single-container Linux e a
+suíte usa paths Linux → corrigir agora adicionaria código não testável
+nessa plataforma. Proposto para change futura (sugestão do validator:
+`string.Join(Path.DirectorySeparatorChar, common)` + ajuste do prefixo em
+`IsWithin`).
