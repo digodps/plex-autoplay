@@ -88,7 +88,7 @@ env: `ASPNETCORE_ENVIRONMENT=Development`, `DISABLE_RATE_LIMITING=true`,
 ### M12 — image proxy origin-bound (`api/plex`)
 - `src/PlexAutoplay.Infrastructure/PlexProxy/ImageProxyService.cs:22-45` — rejeita `://` e `//` (22-25), `Uri.TryCreate(baseUri, imagePath)` (31-39), host/scheme do target == plexUrl (42-45); cache key com path validado (48, task 13.4).
 - Testes: `ImageProxyServiceTests.cs` (6 testes SSRF) → passando.
-- **Validado ao vivo (ataque ao proxy):** plexUrl configurado = `http://192.168.18.3:32400`.
+- **Validado ao vivo (ataque ao proxy):** plexUrl configurado = servidor Plex na LAN (endereço omitido).
   - `//evil.example.com/x.jpg` → **502** `Invalid image path` (rejeitado, sem upstream contact);
   - `foo\evil.example.com\x.jpg` (backslash) → **502** (fail-closed);
   - `foo%3A%2F%2Fevil...`, `foo%3A%2Fbar.jpg`, `%2F%2Fevil...`, `a%2F%2Fb.jpg` (schemes encoded) → 200, **mas o corpo é `MediaContainer` genuíno do Plex configurado** → o fetch foi para o host Plex (normalização do framework colapsa `//` antes do service; `evil.example.com` nem resolve na rede — resolveria em DNS failure/502 se fosse contactado). **Sem SSRF: nenhuma tentativa escapou da origem.**
@@ -115,7 +115,7 @@ Todos os 40+ checkboxes conferidos contra o estado real do repo (grep/read/build
 
 ## 5. Validação UI (navegador real — browse MCP)
 
-Acesso via `http://192.168.18.5:8080` (app no host 192.168.18.5; browser em outra máquina da LAN; `localhost:8080` não resolve do browser — conexão inicial recusada, resolvida pelo IP do host; app escuta em `0.0.0.0`).
+Acesso via IP do host na LAN (endereço omitido; browser em outra máquina da LAN — `localhost:8080` não resolve do browser, conexão inicial recusada, resolvida pelo IP do host; app escuta em `0.0.0.0`).
 
 - **a) Login:** `GET /login` → 200, tela "Entrar" (pt-BR) com campo de senha único (app single-admin). Senha `@Admin123` → 200, redirect p/ Dashboard ("Painel") com dados reais (2 Bibliotecas, 34 Séries, 109 Episódios, 89 Marcadores). Sem tela de setup; sessão via cookie HttpOnly (login via curl separado confirmou fluxo).
 - **b) Tema:** botão "Cycle theme" (header). Inicial: `data-theme=dark`, bg `rgb(29,29,32)` → clique → `data-theme=light`, bg `rgb(218,218,218)` (mudança visual confirmada) → clique → dark de volta. **Persistência:** toggle p/ light → reload (`/`) → segue light; navegação p/ `/series` mantém light. Persistência também client-side (`localStorage.theme_mode`).
@@ -123,7 +123,7 @@ Acesso via `http://192.168.18.5:8080` (app no host 192.168.18.5; browser em outr
   - **Desktop (vw=1728):** nav sempre visível com 6 pills (Painel, Bibliotecas, Trace, Telemetria, Configurações, Avisos). Cliques navegaram a todas as views: `/` "Painel", `/libraries` "Bibliotecas", `/trace` "Trace", `/telemetry` "Telemetria", `/settings` "Configurações". Rota ativa destacada: pill com `router-link-active router-link-exact-active` + `aria-current="page"` (verificado em `/settings`).
   - **Mobile (emulação vw=390):** hamburger `aria-label="Menu"` visível; abrir → `aria-expanded=true`, drawer com 6 links renderizado; navegar pelo drawer p/ `/libraries` → navega **e** menu fecha sozinho (`expanded=false`); reabrir/fechar manual OK. Viewport resetado após o teste.
 - **d) Estabilidade:** zero erros JS capturados (`window.onerror` + `unhandledrejection` instalados antes da navegação; `[]` ao final de todo o passeio), sem tela em branco, sem 500 — todas as views renderizaram; title final "Painel - Plex Autoplay".
-- Screenshots: `/tmp/opencode/qa-dashboard-1.png` (dark), `qa-theme-toggle1.png` (light), `qa-theme-light.png` (light pós-toggle), `qa-mobile-menu-open.png` (drawer aberto), `qa-libraries.png`, `qa-settings.png`, `qa-settings-token.png` (input token vazio + placeholder i18n), `qa-dashboard-2.png`.
+- Screenshots (artefatos locais, não versionados): `qa-dashboard-1.png` (dark), `qa-theme-toggle1.png` (light), `qa-theme-light.png` (light pós-toggle), `qa-mobile-menu-open.png` (drawer aberto), `qa-libraries.png`, `qa-settings.png`, `qa-settings-token.png` (input token vazio + placeholder i18n), `qa-dashboard-2.png`.
 
 ## 6. Conclusão
 
