@@ -111,3 +111,14 @@ nenhum CRITICAL/MISSING. Todos corrigidos:
 - [x] 13.3 `infra/.env.example`: documentar `JWT_SECRET` (auto-gerado no SQLite; referência)
 - [x] 13.4 `ImageProxyService.cs`: cache key calculada com o path já validado (após a checagem de origem)
 - [x] 13.5 Build: `dotnet build -c Release` (0 erros) + `pnpm run build` (typecheck ok)
+
+## Tarefa 14: Resíduos do Validator C (4 WARNING)
+
+Veredito C: clean code/edge cases/testabilidade executados; nenhum
+CRITICAL/MISSING. 4 WARNING de resíduo — todos corrigidos:
+
+- [x] 14.1 `FileSystemAuthorizationService.AuthorizePathAsync`: refatoração (extração de `NormalizeRoots`, `WarnDegenerateScopeOnce`, `TryAuthorizeWithinExistingRoots`) — método principal ~50 linhas
+- [x] 14.2 `tests/PlexAutoplay.Tests/ImageProxyServiceTests.cs`: 6 testes da superfície SSRF (M12) — `FakeCacheService` + `StubHttpHandler`
+- [x] 14.3 Warning do caso degenerado: 1× por processo (`Interlocked.CompareExchange`) em vez de por request
+- [x] 14.4 `AGENTS.md`: gotcha do `TEST_ADMIN_PASSWORD` / `testPassword.ts` (substitui a menção ao hardcode)
+- [x] 14.5 Build: `dotnet build -c Release` (0 erros) + `dotnet test` filtrado → 35/35 (13 Origin + 16 FileSystem + 6 ImageProxy)

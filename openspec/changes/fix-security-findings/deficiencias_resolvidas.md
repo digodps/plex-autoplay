@@ -137,3 +137,29 @@ suíte usa paths Linux → corrigir agora adicionaria código não testável
 nessa plataforma. Proposto para change futura (sugestão do validator:
 `string.Join(Path.DirectorySeparatorChar, common)` + ajuste do prefixo em
 `IsWithin`).
+
+### C — Clean Code, Edge Cases e testabilidade (concluído)
+
+**Veredito:** planejamento do Goldfish C executado — nomenclatura/comentários
+de intenção presentes; os 7 casos obrigatórios do middleware + a regra completa
+do filesystem testados e passando (29/29 na época; +6 testes novos = 35/35).
+Nenhum CRITICAL/MISSING. 4 WARNING de resíduo — **todos corrigidos**:
+
+1. **Tamanho de `AuthorizePathAsync` (83 linhas, > réga de ~50)** → refatorado:
+   extração de `NormalizeRoots`, `WarnDegenerateScopeOnce` e
+   `TryAuthorizeWithinExistingRoots`. Método principal agora ~50 linhas,
+   1 responsabilidade por bloco.
+2. **Testes ausentes do `ImageProxyService` (superfície SSRF M12)** → criado
+   `ImageProxyServiceTests.cs` (6 testes: scheme `://`, prefixo `//`,
+   plexUrl inválida/vazia, path válido envia token à origem do Plex, hit de
+   cache). Usa `FakeCacheService` em memória + `StubHttpHandler` (o mock do
+   Moq devolve array vazio p/ `byte[]?` e `Set` seria no-op — esconderia o
+   hit de cache).
+3. **Log spam no caso degenerado (1 warning por request, caminho quente)** →
+   `Interlocked.CompareExchange` em `_degenerateScopeWarned`: 1 aviso por
+   processo (singleton em DI).
+4. **`AGENTS.md` stale (hardcode de `@Admin123`)** → atualizado para descrever
+   o `TEST_ADMIN_PASSWORD` / `tests/e2e/utils/testPassword.ts`.
+
+**Evidência:** `dotnet test --filter OriginCheck|FileSystem|ImageProxy` →
+**35/35 passam** (13 + 16 + 6); `dotnet build -c Release` → 0 erros.
