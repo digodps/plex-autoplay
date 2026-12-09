@@ -163,3 +163,30 @@ Nenhum CRITICAL/MISSING. 4 WARNING de resíduo — **todos corrigidos**:
 
 **Evidência:** `dotnet test --filter OriginCheck|FileSystem|ImageProxy` →
 **35/35 passam** (13 + 16 + 6); `dotnet build -c Release` → 0 erros.
+
+### Security (concluído)
+
+**Veredito:** nenhum CRITICAL/MISSING. Os 14 achados foram **verificados como
+eliminação real das vulnerabilidades** (não "só código novo" — cada controle
+validado pensando como atacante: burlas de CSRF — método uppercase/`null`/
+multi-Origin/X-Forwarded-Host — e de SSRF — esquema embutido/network-path/
+percent-encoding/mudança de porta — tentadas e sem fura). 35/35 testes.
+
+3 WARNING — 1 corrigido, 2 documentados como resíduo p/ change futura:
+
+1. **(corrigido, tasks 15.1-15.2) C1 — bundles stale versionados**:
+   `src/PlexAutoplay.Api/wwwroot/assets/DashboardView-{CDAA0ypD,DKtruslT}.js`
+   (build antigo, versionado p/ o fluxo dev `dotnet watch`) ainda continham
+   ``?access_token=${encodeURIComponent(e)}`` — contradizia o critério literal
+   do C1. Regenerado o `wwwroot` do `dist` novo → **zero** `access_token` em
+   `src/` (fonte + bundles). A imagem de produção já servia o bundle novo
+   (Dockerfile reconstrói `dist`), mas o artefato versionado estava stale.
+2. **(resíduo, mitigado) C4 — escape via symlink**: `Path.GetFullPath`
+   normaliza mas não resolve symlinks — um link dentro da subtree permitida
+   apontando para fora passaria na autorização. Mitigação efetiva: os dois
+   compose montam a mídia `:ro` (impede criação de links pelo app) e o
+   operador é dono da árvore. O design congelou o escopo em `..` traversal →
+   fora de escopo. Proposto p/ change futura (`ResolveLinkTarget`).
+3. **(resíduo, aceito) S — separador Windows**: `ComputeCommonAncestor` usa
+   `string.Join("/", common)` — fail-closed em Windows (sem fura), irrelevante
+   p/ o deploy single-container Linux. Consistente com a decisão do Validator S.

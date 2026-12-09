@@ -122,3 +122,20 @@ CRITICAL/MISSING. 4 WARNING de resíduo — todos corrigidos:
 - [x] 14.3 Warning do caso degenerado: 1× por processo (`Interlocked.CompareExchange`) em vez de por request
 - [x] 14.4 `AGENTS.md`: gotcha do `TEST_ADMIN_PASSWORD` / `testPassword.ts` (substitui a menção ao hardcode)
 - [x] 14.5 Build: `dotnet build -c Release` (0 erros) + `dotnet test` filtrado → 35/35 (13 Origin + 16 FileSystem + 6 ImageProxy)
+
+## Tarefa 15: Resíduo do Validator Security (C1 — bundles stale)
+
+Veredito Security: nenhum CRITICAL/MISSING; os 14 achados VERIFICADOS como
+eliminação real das vulnerabilidades (validação pensada como atacante +
+35/35 testes). 3 WARNING — #2 (symlink, mitigado por mount `:ro`) e
+#3 (separador Windows, fail-closed) documentados como resíduos p/ change
+futura. #1 **corrigido**:
+
+- [x] 15.1 `src/PlexAutoplay.Api/wwwroot/assets/`: 2 bundles versionados stale
+  (`DashboardView-CDAA0ypD.js`, `DashboardView-DKtruslT.js`) ainda continham
+  `?access_token=${...}` — contradizia o critério literal do C1 ("zero
+  `access_token` em src/"). Regenerado o `wwwroot` a partir do `dist` novo
+  (`pnpm run build` → sync), excluindo `.vite`. Agora **zero** `access_token`
+  em `src/` (fonte + bundles). Fluxo dev (`dotnet watch`) serve o bundle limpo.
+- [x] 15.2 Build: `dotnet build -c Release` → 0 erros (wwwroot é conteúdo
+  estático; `index.html` agora referencia `index-Ckw281yC.js`)
