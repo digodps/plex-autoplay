@@ -26,6 +26,7 @@
     <ProjectReference Include="..\..\src\PlexAutoplay.Domain\PlexAutoplay.Domain.csproj" />
     <ProjectReference Include="..\..\src\PlexAutoplay.Application\PlexAutoplay.Application.csproj" />
     <ProjectReference Include="..\..\src\PlexAutoplay.Infrastructure\PlexAutoplay.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\PlexAutoplay.Api\PlexAutoplay.Api.csproj" />
   </ItemGroup>
 
   <!-- Exclude pre-existing broken test files (will be fixed in later tasks) -->

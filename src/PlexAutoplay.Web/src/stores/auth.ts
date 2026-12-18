@@ -71,7 +71,7 @@ export const useAuthStore = defineStore('auth', () => {
         try {
           data = JSON.parse(responseText)
         } catch (e) {
-          console.error('[checkAuth] Failed to parse response:', responseText, e)
+          console.error('[checkAuth] Failed to parse auth response (status)', response.status, e)
           throw e
         }
         if (data && typeof data === 'object' && 'userId' in data) {
@@ -117,7 +117,7 @@ export const useAuthStore = defineStore('auth', () => {
           }
         } catch {
           // empty body on 401 or non-JSON
-          console.error('[login] Non-JSON error response:', response.status, responseText)
+          console.error('[login] Non-JSON error response', response.status)
         }
         throw new Error(msg)
       }
@@ -125,7 +125,7 @@ export const useAuthStore = defineStore('auth', () => {
       try {
         data = JSON.parse(responseText)
       } catch (e) {
-        console.error('[login] Failed to parse success response:', responseText, e)
+        console.error('[login] Failed to parse success response', response.status, e)
         throw new Error('Login failed')
       }
       if (data && typeof data === 'object' && 'token' in data && typeof data.token === 'string') {
@@ -168,7 +168,7 @@ export const useAuthStore = defineStore('auth', () => {
           }
         } catch {
           // Non-JSON error response - log for debugging
-          console.error('[setupPassword] Non-JSON error response:', response.status, responseText)
+          console.error('[setupPassword] Non-JSON error response', response.status)
         }
         throw new Error(msg)
       }
@@ -176,7 +176,7 @@ export const useAuthStore = defineStore('auth', () => {
       try {
         result = JSON.parse(responseText)
       } catch (e) {
-        console.error('[setupPassword] Failed to parse success response:', responseText, e)
+        console.error('[setupPassword] Failed to parse success response', response.status, e)
         throw new Error(t('auth.setupFailed'))
       }
       if (result && typeof result === 'object' && 'token' in result && typeof result.token === 'string') {
@@ -222,7 +222,7 @@ export const useAuthStore = defineStore('auth', () => {
             msg = t(`auth.${errorCode}`)
           }
         } catch {
-          console.error('[setup] Non-JSON error response:', response.status, errBody)
+          console.error('[setup] Non-JSON error response', response.status)
         }
         throw new Error(msg)
       }
@@ -267,7 +267,7 @@ export const useAuthStore = defineStore('auth', () => {
             msg = t(`auth.${err.message}`)
           }
         } catch {
-          console.error('[changePassword] Non-JSON error response:', response.status, responseText)
+          console.error('[changePassword] Non-JSON error response', response.status)
         }
         throw new Error(msg)
       }
@@ -305,7 +305,7 @@ export const useAuthStore = defineStore('auth', () => {
         try {
           data = JSON.parse(responseText)
         } catch (e) {
-          console.error('[checkSetupStatus] Failed to parse response:', responseText, e)
+          console.error('[checkSetupStatus] Failed to parse setup status response', response.status, e)
           return false
         }
         if (data && typeof data === 'object' && 'setupRequired' in data) {

@@ -167,6 +167,7 @@
     "language": "Idioma",
     "plexUrl": "URL do Plex",
     "plexToken": "Token do Plex",
+    "plexTokenUnchanged": "Deixe em branco para manter o token atual",
     "testConnection": "Testar Conexão",
     "test": "Testar",
     "connectionSuccess": "Conexão bem-sucedida!",

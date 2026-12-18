@@ -1,4 +1,5 @@
 import { chromium, type FullConfig } from '@playwright/test';
+import { TEST_PASSWORD } from './utils/testPassword';
 
 async function globalSetup(config: FullConfig) {
   const browser = await chromium.launch({ headless: false, slowMo: 500 });
@@ -23,11 +24,11 @@ async function globalSetup(config: FullConfig) {
   await page.screenshot({ path: 'debug-setup-page.png', fullPage: true });
 
   const passwordInput = page.locator('[data-testid="password-input"]').first();
-  await passwordInput.fill('@Admin123');
+  await passwordInput.fill(TEST_PASSWORD);
 
   const confirmPasswordInput = page.locator('[data-testid="confirm-password-input"]');
   if (await confirmPasswordInput.isVisible()) {
-    await confirmPasswordInput.fill('@Admin123');
+    await confirmPasswordInput.fill(TEST_PASSWORD);
   }
 
   const submitBtn = page.locator('[data-testid="submit-btn"]');
@@ -44,7 +45,7 @@ async function globalSetup(config: FullConfig) {
     await page.screenshot({ path: 'debug-login-page.png', fullPage: true });
     
     const loginPasswordInput = page.locator('[data-testid="password-input"]').first();
-    await loginPasswordInput.fill('@Admin123');
+    await loginPasswordInput.fill(TEST_PASSWORD);
     const loginSubmitBtn = page.locator('[data-testid="submit-btn"]');
     await loginSubmitBtn.click();
     

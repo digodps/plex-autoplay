@@ -3,8 +3,7 @@ import { LoginPage } from '../page-objects/LoginPage';
 import { ChangePasswordPage } from '../page-objects/ChangePasswordPage';
 import { Navbar } from '../page-objects/Navbar';
 import { loginAsAdmin, clearAuth } from '../utils/auth';
-
-const TEST_PASSWORD = '@Admin123';
+import { TEST_PASSWORD } from '../utils/testPassword';
 // Use unique password per test run to avoid password history conflict
 const NEW_PASSWORD = `@AdminNew${Date.now()}`;
 const THIRD_PASSWORD = `@AdminNew2${Date.now() + 1}`;

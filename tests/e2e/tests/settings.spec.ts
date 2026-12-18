@@ -2,6 +2,7 @@ import { test, expect } from '../fixtures/test-fixtures';
 import { loginAsAdmin } from '../utils/auth';
 import { SettingsPage } from '../page-objects/SettingsPage';
 import { Navbar } from '../page-objects/Navbar';
+import { TEST_PASSWORD } from '../utils/testPassword';
 
 // As tabs da UI atual são plex | theme | security (o antigo layout com
 // "General" e "Advanced" foi removido no redesign de configurações).
@@ -68,7 +69,7 @@ test.describe('Settings', () => {
   });
 
   test('SET-04: Security — troca de senha: muda, loga com a nova, restaura', async ({ page }) => {
-    const original = '@Admin123';
+    const original = TEST_PASSWORD;
     // Senha temporária única por run: o backend rejeita reaproveitamento das
     // últimas 5 senhas, e um valor fixo entraria na história entre runs.
     const temp = `@Admin${Math.floor(10000 + Math.random() * 90000)}`;

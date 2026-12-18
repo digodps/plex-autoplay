@@ -34,7 +34,7 @@
 - **`.env` is bootstrap-only**: `PLEX_URL`, `PLEX_TOKEN`, `MEDIA_ROOTS` seed into SQLite on first start; afterward, SQLite is the source of truth.
 - **`DEVELOPMENT_GUIDE.md` references `src/frontend/` — this path no longer exists**. The Vue project lives at `src/PlexAutoplay.Web/`.
 - **E2E tests run sequentially** (`fullyParallel: false`, `workers: 1`). They require the app running on `localhost:8080` and a Plex mock service.
-- **`global-setup.ts` hardcodes admin password `@Admin123`** — the app must start with `PASSWORD_RESET=true` or this env var set for setup to succeed.
+- **E2E admin password via `TEST_ADMIN_PASSWORD`** — `tests/e2e/utils/testPassword.ts` reads the env var (fallback `@Admin123`, single source for all specs). The app must start with `PASSWORD_RESET=true` (or the env var set) for the setup to succeed.
 - **Media paths are container-internal** (e.g. `/media/series`). The `docker-compose.yml` bind-mounts `${MEDIA_HOST_PATH:-/Volumes/Dados/Medias}:/media:ro`.
 - **Always use `./scripts/start.sh`** for starting the Docker stack — do not run `docker compose` directly.
 - **Always use `./scripts/publish-image.sh`** for publishing images to GHCR — do not run `docker build` / `docker push` manually.

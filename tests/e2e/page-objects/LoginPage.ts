@@ -1,4 +1,5 @@
 import { type Page, type Locator } from '@playwright/test';
+import { TEST_PASSWORD } from '../utils/testPassword';
 
 export class LoginPage {
   readonly page: Page;
@@ -31,7 +32,7 @@ export class LoginPage {
     await this.submitBtn.click();
   }
 
-  async login(password: string = '@Admin123') {
+  async login(password: string = TEST_PASSWORD) {
     await this.fillPassword(password);
     await this.submit();
     await this.page.waitForLoadState('networkidle');

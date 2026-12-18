@@ -14,7 +14,8 @@ public static class FileSystemEndpoints
     public static void MapFileSystemEndpoints(this IEndpointRouteBuilder app)
     {
         app.MapGet("/api/filesystem/directories", async (
-            [FromQuery] string? path) =>
+            [FromQuery] string? path,
+            IFileSystemAuthorizationService fileSystemAuth) =>
         {
             var requested = string.IsNullOrWhiteSpace(path) ? "/" : path.Trim();
 
@@ -24,6 +25,24 @@ public static class FileSystemEndpoints
             }
 
             var full = Path.GetFullPath(requested);
+
+            var auth = await fileSystemAuth.AuthorizePathAsync(full);
+
+            if (auth.MediaRootsNotConfigured)
+            {
+                return Results.Json(
+                    new { errors = new[] { "mediaRootsNotConfigured" } },
+                    statusCode: StatusCodes.Status409Conflict);
+            }
+
+            if (!auth.IsAllowed)
+            {
+                return Results.Json(
+                    new { errors = new[] { "pathNotAllowed" } },
+                    statusCode: StatusCodes.Status403Forbidden);
+            }
+
+            full = auth.NormalizedPath!;
 
             try
             {
