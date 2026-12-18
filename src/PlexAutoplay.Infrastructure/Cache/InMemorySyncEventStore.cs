@@ -27,8 +27,17 @@ public class InMemorySyncEventStore : ISyncEventStore, IEventStoreHealthCheck
 
     public async Task<SyncEvent?> PopAsync(TimeSpan timeout, CancellationToken ct = default)
     {
-        if (await _channel.Reader.WaitToReadAsync(ct))
-            return _channel.Reader.TryRead(out var e) ? e : null;
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        cts.CancelAfter(timeout);
+        try
+        {
+            if (await _channel.Reader.WaitToReadAsync(cts.Token))
+                return _channel.Reader.TryRead(out var e) ? e : null;
+        }
+        catch (OperationCanceledException) when (cts.Token.IsCancellationRequested && !ct.IsCancellationRequested)
+        {
+            // Timeout cancelled - return null as expected
+        }
         return null;
     }
 
