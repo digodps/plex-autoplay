@@ -285,9 +285,49 @@ public class MediaFileWatcherService : BackgroundService
             // Inferir série/episódio do caminho
             var inference = InferEpisodeInfo(filePath, library?.Title);
 
+            // Resolver episode rating key via Plex (necessário para modo DeltaEpisode)
+            string? episodeRatingKey = null;
+            string? seriesRatingKey = null;
+
+            if (library != null && inference.SeasonNumber.HasValue && inference.EpisodeNumber.HasValue)
+            {
+                try
+                {
+                    using var scope = _serviceProvider.CreateScope();
+                    var plexClient = scope.ServiceProvider.GetRequiredService<IPlexApiClient>();
+                    var episodesResult = await plexClient.GetEpisodesAsync(library.Key);
+
+                    if (!episodesResult.Failed && episodesResult.Episodes.Count > 0)
+                    {
+                        // Encontrar episódio por número de temporada/episódio (mais confiável que comparação de caminhos,
+                        // pois o Plex reporta caminhos de dentro do container enquanto o watcher vê os caminhos locais montados)
+                        var matchedEpisode = episodesResult.Episodes.FirstOrDefault(e =>
+                            e.ParentIndex == inference.SeasonNumber.Value &&
+                            e.Index == inference.EpisodeNumber.Value);
+
+                        if (matchedEpisode != null)
+                        {
+                            episodeRatingKey = matchedEpisode.RatingKey;
+                            seriesRatingKey = matchedEpisode.ParentRatingKey;
+                            _logger.LogDebug("[WATCHER] Episódio resolvido: {RatingKey} (série: {SeriesKey})",
+                                episodeRatingKey, seriesRatingKey);
+                        }
+                        else
+                        {
+                            _logger.LogWarning("[WATCHER] Nenhum episódio S{Season:D2}E{Episode:D2} encontrado no catálogo Plex",
+                                inference.SeasonNumber.Value, inference.EpisodeNumber.Value);
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "[WATCHER] Falha ao resolver episódio no Plex: {Path}", filePath);
+                }
+            }
+
             // Criar e enfileirar job
-            using var scope = _serviceProvider.CreateScope();
-            var scanJobs = scope.ServiceProvider.GetRequiredService<IScanJobRepository>();
+            using var scope2 = _serviceProvider.CreateScope();
+            var scanJobs = scope2.ServiceProvider.GetRequiredService<IScanJobRepository>();
 
             // Remover jobs watcher pendentes da mesma pasta para evitar duplicação
             await scanJobs.RemovePendingWatcherJobsAsync();
@@ -299,7 +339,8 @@ public class MediaFileWatcherService : BackgroundService
                 Status = "queued",
                 Trigger = "watcher",
                 CreatedAt = DateTime.UtcNow,
-                UpdatedAt = DateTime.UtcNow
+                UpdatedAt = DateTime.UtcNow,
+                CurrentEpisodeKey = episodeRatingKey
             };
 
             // Preencher trace
@@ -311,7 +352,7 @@ public class MediaFileWatcherService : BackgroundService
 
             if (inference.SeriesName != null)
             {
-                job.CurrentSeriesKey = inference.SeriesName;
+                job.CurrentSeriesKey = seriesRatingKey ?? inference.SeriesName;
                 job.CurrentSeriesTitle = inference.SeriesName;
             }
 
