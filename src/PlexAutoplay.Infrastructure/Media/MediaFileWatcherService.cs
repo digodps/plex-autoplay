@@ -4,7 +4,6 @@ using Microsoft.Extensions.Logging;
 using System.Collections.Concurrent;
 using PlexAutoplay.Application;
 using PlexAutoplay.Domain.Ports;
-using PlexAutoplay.Application;
 using System.Text.RegularExpressions;
 
 namespace PlexAutoplay.Infrastructure.Media;
@@ -20,29 +19,22 @@ public class MediaFileWatcherService : BackgroundService
     private readonly IAppSettingsStore _settingsStore;
     private readonly IScanJobRepository _scanJobs;
     private readonly LibraryLocationResolver _libraryResolver;
+    private readonly EpisodeCatalogResolver _catalogResolver;
     private readonly IServiceProvider _serviceProvider;
     private readonly List<FileSystemWatcher> _watchers = [];
     private readonly ConcurrentDictionary<string, DebounceTimer> _debounceTimers = new();
 
     private readonly TimeSpan _debounceWindow;
+    private readonly TimeSpan _catalogTimeout;
     private static readonly HashSet<string> VideoExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
         "mkv", "mp4", "avi", "webm", "mov", "ts", "m2ts"
     };
 
-    // Regex para extrair S01E03 de nomes de arquivo
-    private static readonly Regex EpisodePattern = new(
-        @"(?:s|season)[_-]?\s*(\d{1,3})\s*[_.\-]?[e_\-]?\s*(\d{1,3})",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
-
-    // Padrão numérico: 01, 01-03, 01.mkv, etc.
-    private static readonly Regex NumericPattern = new(
-        @"^(\d{1,3})(?:[_.\- ]+(\d{1,3}))?",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
-
-    // Regex para identificar temporada a partir do nome da pasta
+    // Regex para identificar pasta de temporada pelo nome completo
+    // (ex: "Temporada 01", "Season 2", "S01", "01")
     private static readonly Regex SeasonFolderPattern = new(
-        @"(?:saison|season|temporada|temp|seasons?)\s*(\d{1,3})",
+        @"^(?:(?:s|season|seasons?|saison|temporada|temp)[_\-. ]*)?\d{1,3}$",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     public MediaFileWatcherService(
@@ -50,12 +42,14 @@ public class MediaFileWatcherService : BackgroundService
         IAppSettingsStore settingsStore,
         IScanJobRepository scanJobs,
         LibraryLocationResolver libraryResolver,
+        EpisodeCatalogResolver catalogResolver,
         IServiceProvider serviceProvider)
     {
         _logger = logger;
         _settingsStore = settingsStore;
         _scanJobs = scanJobs;
         _libraryResolver = libraryResolver;
+        _catalogResolver = catalogResolver;
         _serviceProvider = serviceProvider;
 
         var envSeconds = Environment.GetEnvironmentVariable("WATCHER_DEBOUNCE_SECONDS");
@@ -66,6 +60,19 @@ public class MediaFileWatcherService : BackgroundService
         else
         {
             _debounceWindow = TimeSpan.FromSeconds(5);
+        }
+
+        // Tempo máximo de espera até o catálogo do Plex reconhecer um arquivo novo.
+        // O scanner incremental do Plex leva alguns segundos após a criação do arquivo;
+        // passar disso indica problema no Plex (fora do ar, biblioteca travada etc.).
+        var envCatalogTimeout = Environment.GetEnvironmentVariable("WATCHER_CATALOG_TIMEOUT_SECONDS");
+        if (int.TryParse(envCatalogTimeout, out var catalogSeconds) && catalogSeconds > 0)
+        {
+            _catalogTimeout = TimeSpan.FromSeconds(catalogSeconds);
+        }
+        else
+        {
+            _catalogTimeout = EpisodeCatalogResolver.DefaultTimeout;
         }
     }
 
@@ -115,27 +122,8 @@ public class MediaFileWatcherService : BackgroundService
             return;
         }
 
-        // Buscar bibliotecas do Plex para construir o mapa
-        PlexLibraryDto[] libraries = [];
-        try
-        {
-            using var scope = _serviceProvider.CreateScope();
-            var plexClient = scope.ServiceProvider.GetRequiredService<IPlexApiClient>();
-            var result = await plexClient.GetLibrariesAsync();
-            if (!result.Failed)
-            {
-                libraries = result.Libraries.ToArray();
-            }
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Falha ao buscar bibliotecas do Plex para mapeamento de localização");
-        }
-
-        // Construir o mapa MediaRoot → Biblioteca Plex
-        _libraryResolver.Build(mediaRoots, libraries);
-        _logger.LogInformation("Mapeamento MediaRoot→Plex: {Mapped} de {Total} MediaRoots mapeados",
-            _libraryResolver.MappedRootCount, mediaRoots.Count);
+        // Atualiza o mapa MediaRoot → Biblioteca Plex com dados ao vivo
+        await RefreshLibraryMapAsync(LogLevel.Information);
 
         // Iniciar watchers
         foreach (var root in mediaRoots)
@@ -279,58 +267,51 @@ public class MediaFileWatcherService : BackgroundService
             _logger.LogInformation("[WATCHER] Processando arquivo após debounce: {Path} ({Type})",
                 filePath, eventType);
 
+            var mediaRoots = await GetCurrentMediaRootsAsync();
+
+            // Atualiza o mapa MediaRoot→Biblioteca com dados ao vivo do Plex
+            // (self-heal: se o Plex estava fora no startup, o mapa ficaria vazio
+            // para sempre e nenhum episódio seria resolvido)
+            await RefreshLibraryMapAsync();
+
             // Resolver biblioteca Plex
             var library = _libraryResolver.Resolve(filePath);
 
-            // Inferir série/episódio do caminho
-            var inference = InferEpisodeInfo(filePath, library?.Title);
-
-            // Resolver episode rating key via Plex (necessário para modo DeltaEpisode)
             string? episodeRatingKey = null;
             string? seriesRatingKey = null;
+            int? seasonNumber = null;
+            int? episodeNumber = null;
 
-            if (library != null && inference.SeasonNumber.HasValue && inference.EpisodeNumber.HasValue)
+            if (library != null && eventType == EventType.Created)
             {
-                try
+                // Aguarda o catálogo do Plex reconhecer o arquivo — o scanner incremental
+                // leva alguns segundos após a criação. O timeout é limitado para não
+                // segurar a fila indefinidamente; se expirar, o job segue sem chave de
+                // episódio e roda em modo biblioteca (varredura completa da biblioteca).
+                var episode = await _catalogResolver.WaitForEpisodeAsync(filePath, mediaRoots, library.Key, _catalogTimeout);
+
+                if (episode != null)
                 {
-                    using var scope = _serviceProvider.CreateScope();
-                    var plexClient = scope.ServiceProvider.GetRequiredService<IPlexApiClient>();
-                    var episodesResult = await plexClient.GetEpisodesAsync(library.Key);
-
-                    if (!episodesResult.Failed && episodesResult.Episodes.Count > 0)
-                    {
-                        // Encontrar episódio por número de temporada/episódio (mais confiável que comparação de caminhos,
-                        // pois o Plex reporta caminhos de dentro do container enquanto o watcher vê os caminhos locais montados)
-                        var matchedEpisode = episodesResult.Episodes.FirstOrDefault(e =>
-                            e.ParentIndex == inference.SeasonNumber.Value &&
-                            e.Index == inference.EpisodeNumber.Value);
-
-                        if (matchedEpisode != null)
-                        {
-                            episodeRatingKey = matchedEpisode.RatingKey;
-                            seriesRatingKey = matchedEpisode.ParentRatingKey;
-                            _logger.LogDebug("[WATCHER] Episódio resolvido: {RatingKey} (série: {SeriesKey})",
-                                episodeRatingKey, seriesRatingKey);
-                        }
-                        else
-                        {
-                            _logger.LogWarning("[WATCHER] Nenhum episódio S{Season:D2}E{Episode:D2} encontrado no catálogo Plex",
-                                inference.SeasonNumber.Value, inference.EpisodeNumber.Value);
-                        }
-                    }
+                    episodeRatingKey = episode.RatingKey;
+                    seriesRatingKey = episode.SeriesRatingKey;
+                    seasonNumber = episode.SeasonNumber;
+                    episodeNumber = episode.EpisodeNumber;
                 }
-                catch (Exception ex)
+                else
                 {
-                    _logger.LogWarning(ex, "[WATCHER] Falha ao resolver episódio no Plex: {Path}", filePath);
+                    _logger.LogWarning("[WATCHER] Catálogo do Plex ainda não reconheceu {Path} após {Seconds}s — job seguido sem chave de episódio",
+                        filePath, _catalogTimeout.TotalSeconds);
                 }
             }
+            // Para eventos de exclusão não há o que resolver no catálogo:
+            // o job segue em modo biblioteca e o arquivo ausente é pulado.
 
-            // Criar e enfileirar job
-            using var scope2 = _serviceProvider.CreateScope();
-            var scanJobs = scope2.ServiceProvider.GetRequiredService<IScanJobRepository>();
-
-            // Remover jobs watcher pendentes da mesma pasta para evitar duplicação
-            await scanJobs.RemovePendingWatcherJobsAsync();
+            // Criar e enfileirar job.
+            // Não removemos jobs watcher pendentes de outras pastas: a deleção global
+            // mataria o job de um evento concorrente (fome entre pastas). O dedup por
+            // série já é feito pelo background service antes de executar (RemovePendingJobsBySeries).
+            using var scope = _serviceProvider.CreateScope();
+            var scanJobs = scope.ServiceProvider.GetRequiredService<IScanJobRepository>();
 
             var jobId = Guid.NewGuid().ToString("N");
             var job = new ScanJob
@@ -350,29 +331,30 @@ public class MediaFileWatcherService : BackgroundService
                 job.CurrentLibraryTitle = library.Title;
             }
 
-            if (inference.SeriesName != null)
+            var seriesTitle = InferSeriesTitleFromPath(filePath, mediaRoots);
+            if (seriesTitle != null)
             {
-                job.CurrentSeriesKey = seriesRatingKey ?? inference.SeriesName;
-                job.CurrentSeriesTitle = inference.SeriesName;
+                job.CurrentSeriesKey = seriesRatingKey ?? seriesTitle;
+                job.CurrentSeriesTitle = seriesTitle;
             }
 
-            if (inference.SeasonNumber.HasValue)
+            if (seasonNumber.HasValue)
             {
-                job.CurrentSeasonNumber = inference.SeasonNumber.Value;
+                job.CurrentSeasonNumber = seasonNumber.Value;
             }
 
-            if (inference.EpisodeNumber.HasValue)
+            if (episodeNumber.HasValue)
             {
-                job.CurrentEpisodeNumber = inference.EpisodeNumber.Value;
-                job.CurrentEpisodeTitle = Path.GetFileName(filePath);
+                job.CurrentEpisodeNumber = episodeNumber.Value;
             }
 
+            job.CurrentEpisodeTitle = Path.GetFileName(filePath);
             job.CurrentStep = eventType == EventType.Deleted ? "episode:removed" : "episode:new-file";
             job.CurrentMarkerStatus = eventType == EventType.Deleted ? "removed" : "pending";
 
             await scanJobs.AddAsync(job);
-            _logger.LogInformation("[WATCHER] Job {JobId} enfileirado (trigger=watcher): {Title}",
-                jobId, job.CurrentEpisodeTitle ?? inference.SeriesName ?? "desconhecido");
+            _logger.LogInformation("[WATCHER] Job {JobId} enfileirado (trigger=watcher, episodeKey={EpisodeKey}): {Title}",
+                jobId, episodeRatingKey ?? "null", job.CurrentEpisodeTitle ?? seriesTitle ?? "desconhecido");
         }
         catch (Exception ex)
         {
@@ -380,75 +362,76 @@ public class MediaFileWatcherService : BackgroundService
         }
     }
 
-    private EpisodeInference InferEpisodeInfo(string filePath, string? libraryTitle)
+    /// <summary>
+    /// Atualiza o mapa MediaRoot→Biblioteca com dados ao vivo do Plex.
+    /// Se a consulta falhar, mantém o mapa anterior (não sobrescreve com vazio).
+    /// </summary>
+    private async Task RefreshLibraryMapAsync(LogLevel level = LogLevel.Debug)
     {
-        var fileName = Path.GetFileNameWithoutExtension(filePath);
-        var directoryName = Path.GetDirectoryName(filePath);
-        var folderName = directoryName != null ? Path.GetFileName(directoryName) : null;
-
-        int? season = null;
-        int? episode = null;
-        string? seriesName = null;
-
-        // 1. Tentar padrão S01E03
-        var match = EpisodePattern.Match(fileName);
-        if (match.Success)
+        try
         {
-            season = int.TryParse(match.Groups[1].Value, out var s) ? s : null;
-            episode = int.TryParse(match.Groups[2].Value, out var e) ? e : null;
-        }
-
-        // 2. Tentar padrão numérico (01, 01-03)
-        if (!season.HasValue)
-        {
-            var numMatch = NumericPattern.Match(fileName);
-            if (numMatch.Success)
+            using var scope = _serviceProvider.CreateScope();
+            var plexClient = scope.ServiceProvider.GetRequiredService<IPlexApiClient>();
+            var result = await plexClient.GetLibrariesAsync();
+            if (result.Failed)
             {
-                if (int.TryParse(numMatch.Groups[1].Value, out var numSeason))
-                {
-                    season = numSeason;
-                    if (numMatch.Groups.Count > 2 && numMatch.Groups[2].Success &&
-                        int.TryParse(numMatch.Groups[2].Value, out var numEpisode))
-                    {
-                        episode = numEpisode;
-                    }
-                }
+                _logger.LogWarning("[WATCHER] Falha ao atualizar mapa de bibliotecas do Plex: {Error}",
+                    result.ErrorMessage);
+                return;
             }
-        }
 
-        // 3. Tentar identificar temporada pelo nome da pasta
-        if (!season.HasValue && folderName != null)
+            var mediaRoots = await GetCurrentMediaRootsAsync();
+            _libraryResolver.Build(mediaRoots, result.Libraries);
+            _logger.Log(level, "[WATCHER] Mapa MediaRoot→Plex: {Mapped} de {Total} MediaRoots mapeados",
+                _libraryResolver.MappedRootCount, mediaRoots.Count);
+        }
+        catch (Exception ex)
         {
-            var seasonFolderMatch = SeasonFolderPattern.Match(folderName);
-            if (seasonFolderMatch.Success && int.TryParse(seasonFolderMatch.Groups[1].Value, out var folderSeason))
-            {
-                season = folderSeason;
-            }
-            // Se pasta é apenas um número (ex: "1", "2"), considerar como temporada
-            else if (int.TryParse(folderName, out var plainSeason))
-            {
-                season = plainSeason;
-            }
+            _logger.LogWarning(ex, "[WATCHER] Erro ao atualizar mapa de bibliotecas do Plex");
         }
-
-        // 4. Inferir nome da série a partir do nome da pasta pai
-        if (seriesName == null && directoryName != null)
-        {
-            var parentDir = Path.GetDirectoryName(directoryName);
-            if (parentDir != null)
-            {
-                seriesName = Path.GetFileName(parentDir);
-            }
-        }
-
-        // Fallback: usar título da biblioteca como nome da série
-        if (seriesName == null && libraryTitle != null)
-        {
-            seriesName = libraryTitle;
-        }
-
-        return new EpisodeInference(seriesName, season, episode);
     }
+
+    /// <summary>
+    /// Infere o nome da série a partir do caminho do arquivo, subindo na árvore de
+    /// diretórios e ignorando pastas de temporada ("Temporada 01", "Season 2", "01").
+    /// Arquivos diretamente na raiz da biblioteca não têm pasta de série — nesse caso
+    /// usa o nome do arquivo como último recurso (mesmo comportamento do sync manual).
+    /// </summary>
+    private static string? InferSeriesTitleFromPath(string filePath, IReadOnlyList<string> mediaRoots)
+    {
+        var dir = Path.GetDirectoryName(filePath);
+        while (!string.IsNullOrEmpty(dir))
+        {
+            // Diretório é um MediaRoot: o arquivo está na raiz da biblioteca (sem pasta de série)
+            if (mediaRoots.Any(r => SamePath(r, dir)))
+                break;
+
+            var name = Path.GetFileName(dir);
+            if (string.IsNullOrEmpty(name))
+            {
+                dir = Path.GetDirectoryName(dir);
+                continue;
+            }
+
+            if (SeasonFolderPattern.IsMatch(name))
+            {
+                // Pasta de temporada — o nome da série está um nível acima
+                dir = Path.GetDirectoryName(dir);
+                continue;
+            }
+
+            return name;
+        }
+
+        // Último recurso: usa o nome do arquivo sem extensão
+        return Path.GetFileNameWithoutExtension(filePath);
+    }
+
+    private static bool SamePath(string? a, string? b) =>
+        string.Equals(
+            a?.Trim().TrimEnd('/', '\\'),
+            b?.Trim().TrimEnd('/', '\\'),
+            StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Recarrega os watchers com os MediaRoots atuais das configurações.
@@ -494,8 +477,6 @@ public class MediaFileWatcherService : BackgroundService
             Cts = cts;
         }
     }
-
-    private record EpisodeInference(string? SeriesName, int? SeasonNumber, int? EpisodeNumber);
 
     public override async Task StopAsync(CancellationToken stoppingToken)
     {
