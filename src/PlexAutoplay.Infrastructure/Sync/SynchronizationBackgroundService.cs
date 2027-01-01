@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using PlexAutoplay.Application;
 using PlexAutoplay.Application.UseCases;
 using PlexAutoplay.Domain.Ports;
+using System.Collections.Concurrent;
 using System.Diagnostics.Metrics;
 using System.Threading;
 using PlexAutoplay.Infrastructure.Sync;
@@ -25,6 +26,24 @@ public class SynchronizationBackgroundService : BackgroundService
     private static readonly Histogram<double> SyncDurationHistogram = SyncMeter.CreateHistogram<double>("plex_sync_duration_ms");
 
     private readonly SyncCancellationManager _cancellationManager;
+
+    // Revalidação incremental de episódios ainda não indexados pelo Plex.
+    // Chave: caminho do arquivo normalizado. Valor: estado da pendência
+    // (tentativa atual e quando re-validar). Ciclo de vida em memória: ao
+    // reiniciar o serviço o estado se perde, mas os jobs já enfileirados no
+    // banco continuam valendo (MarkInterruptedJobsAsync cuida dos órfãos).
+    private const int MaxCatalogRetries = 5;
+    private readonly ConcurrentDictionary<string, CatalogRetry> _catalogRetries = new();
+
+    /// <summary>Pendência de revalidação de um episódio ausente do catálogo do Plex.</summary>
+    private sealed record CatalogRetry(
+        string FilePath,
+        string SeriesTitle,
+        string? LibraryKey,
+        int SeasonNumber,
+        int EpisodeNumber,
+        int Attempt,
+        DateTime NextRetryAt);
 
     public SynchronizationBackgroundService(
         ILogger<SynchronizationBackgroundService> logger,
@@ -67,6 +86,10 @@ public class SynchronizationBackgroundService : BackgroundService
 
         while (!stoppingToken.IsCancellationRequested)
         {
+            // Revalidações incrementais de episódios ausentes do Plex vencidas
+            // viram jobs (trigger=retry) antes de processar a fila normal.
+            await EnqueueDueCatalogRetriesAsync(stoppingToken);
+
             var processed = await TryProcessQueuedJobAsync(stoppingToken);
             if (processed)
             {
@@ -151,6 +174,10 @@ public class SynchronizationBackgroundService : BackgroundService
                 "websocket" when !string.IsNullOrEmpty(seriesKey) => FileSystemAwareSyncUseCase.SyncMode.Series,
                 "websocket" when !string.IsNullOrEmpty(libraryKey) => FileSystemAwareSyncUseCase.SyncMode.Library,
                 "websocket" => FileSystemAwareSyncUseCase.SyncMode.All,
+                // Revalidação incremental de episódios ainda não indexados pelo Plex:
+                // com biblioteca conhecida varre só ela; sem biblioteca varre tudo.
+                "retry" when !string.IsNullOrEmpty(libraryKey) => FileSystemAwareSyncUseCase.SyncMode.Library,
+                "retry" => FileSystemAwareSyncUseCase.SyncMode.All,
                 "manual" when !string.IsNullOrEmpty(seriesKey) => FileSystemAwareSyncUseCase.SyncMode.Series,
                 "manual" when !string.IsNullOrEmpty(libraryKey) => FileSystemAwareSyncUseCase.SyncMode.Library,
                 // Se não tem filtro mas veio do manual, respeita o que o API já mapeou (All)
@@ -245,6 +272,11 @@ public class SynchronizationBackgroundService : BackgroundService
             SyncCounter.Add(1, new KeyValuePair<string, object?>("status", finalStatus));
             _logger.LogInformation("Job {JobId} concluído: {Processed} processados, {Skipped} pulados, {Errors} erros",
                 jobId, result.EpisodesProcessed, result.EpisodesSkipped, result.EpisodesErrors);
+
+            // Episódios ainda ausentes do Plex viram revalidações agendadas:
+            // 1ª tentativa em 1min, a cada falha soma +1min à espera (1, 2, 3, 4, 5min),
+            // até MaxCatalogRetries tentativas. Episódios resolvidos são cancelados.
+            ScheduleCatalogRetries(result.UnresolvedEpisodes, mode, libraryKey);
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
@@ -304,4 +336,140 @@ public class SynchronizationBackgroundService : BackgroundService
 
         return true;
     }
+
+    /// <summary>
+    /// Registra/cancela pendências de revalidação a partir dos episódios que o Plex
+    /// ainda não indexou (<see cref="FileSystemAwareSyncUseCase.UnresolvedEpisode"/>).
+    /// Política: 1ª revalidação em 1 minuto; se o episódio continuar ausente, cada
+    /// nova tentativa soma +1 minuto à espera (1, 2, 3, 4, 5min), até 5 tentativas.
+    /// Em varreduras Library/All, episódios que saíram da lista foram resolvidos
+    /// (ou o arquivo saiu do disco) e sua pendência é cancelada.
+    /// </summary>
+    private void ScheduleCatalogRetries(
+        IReadOnlyList<FileSystemAwareSyncUseCase.UnresolvedEpisode>? unresolved,
+        FileSystemAwareSyncUseCase.SyncMode mode,
+        string? jobLibraryKey)
+    {
+        var now = DateTime.UtcNow;
+        var current = unresolved ?? [];
+
+        if (mode is FileSystemAwareSyncUseCase.SyncMode.Library or FileSystemAwareSyncUseCase.SyncMode.All)
+        {
+            var keep = new HashSet<string>(current.Select(e => NormalizeRetryKey(e.FilePath)));
+            foreach (var pair in _catalogRetries)
+            {
+                var entry = pair.Value;
+                var inScope = mode == FileSystemAwareSyncUseCase.SyncMode.All
+                    || (jobLibraryKey != null && entry.LibraryKey == jobLibraryKey);
+                if (inScope && !keep.Contains(pair.Key) && _catalogRetries.TryRemove(pair.Key, out var removed))
+                {
+                    _logger.LogInformation(
+                        "[RETRY] Episódio resolvido no Plex — revalidação cancelada: {Series} S{Season:D2}E{Episode:D2} ({Path})",
+                        removed.SeriesTitle, removed.SeasonNumber, removed.EpisodeNumber, removed.FilePath);
+                }
+            }
+        }
+
+        foreach (var ep in current)
+        {
+            var key = NormalizeRetryKey(ep.FilePath);
+            if (_catalogRetries.TryGetValue(key, out var existing))
+            {
+                var attempt = existing.Attempt + 1;
+                if (attempt > MaxCatalogRetries)
+                {
+                    _catalogRetries.TryRemove(key, out _);
+                    _logger.LogWarning(
+                        "[RETRY] Desistindo após {Max} tentativas — {Series} S{Season:D2}E{Episode:D2} continua ausente do Plex: {Path}",
+                        MaxCatalogRetries, ep.SeriesTitle, ep.SeasonNumber, ep.EpisodeNumber, ep.FilePath);
+                    continue;
+                }
+
+                _catalogRetries[key] = existing with
+                {
+                    SeriesTitle = ep.SeriesTitle,
+                    LibraryKey = ep.LibraryKey,
+                    SeasonNumber = ep.SeasonNumber,
+                    EpisodeNumber = ep.EpisodeNumber,
+                    Attempt = attempt,
+                    NextRetryAt = now.AddMinutes(attempt),
+                };
+                _logger.LogInformation(
+                    "[RETRY] Revalidação {Attempt}/{Max} agendada para daqui a {Delay}min — {Series} S{Season:D2}E{Episode:D2}",
+                    attempt, MaxCatalogRetries, attempt, ep.SeriesTitle, ep.SeasonNumber, ep.EpisodeNumber);
+            }
+            else
+            {
+                _catalogRetries[key] = new CatalogRetry(
+                    ep.FilePath, ep.SeriesTitle, ep.LibraryKey, ep.SeasonNumber, ep.EpisodeNumber,
+                    Attempt: 1, NextRetryAt: now.AddMinutes(1));
+                _logger.LogInformation(
+                    "[RETRY] Revalidação 1/{Max} agendada para daqui a 1min — {Series} S{Season:D2}E{Episode:D2} ({Path})",
+                    MaxCatalogRetries, ep.SeriesTitle, ep.SeasonNumber, ep.EpisodeNumber, ep.FilePath);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Converte pendências vencidas em jobs de revalidação (trigger=retry),
+    /// agrupados por biblioteca para evitar explosão de jobs. Se já existe um job
+    /// retry pendente (queued/running) para a mesma biblioteca, adia 30s e tenta
+    /// de novo no próximo ciclo do loop.
+    /// </summary>
+    private async Task EnqueueDueCatalogRetriesAsync(CancellationToken ct)
+    {
+        var now = DateTime.UtcNow;
+        var due = _catalogRetries.Where(kv => kv.Value.NextRetryAt <= now).ToList();
+        if (due.Count == 0)
+        {
+            return;
+        }
+
+        using var scope = _serviceProvider.CreateScope();
+        var scanJobs = scope.ServiceProvider.GetRequiredService<IScanJobRepository>();
+
+        foreach (var group in due.GroupBy(kv => kv.Value.LibraryKey ?? ""))
+        {
+            var libraryKey = group.Key.Length > 0 ? group.Key : null;
+            // Sentinel para o caso "sem biblioteca conhecida": HasPendingJobAsync
+            // casa CurrentEpisodeKey ou CurrentLibraryKey com o identificador.
+            var dedupId = libraryKey ?? "retry:all";
+
+            if (await scanJobs.HasPendingJobAsync("retry", dedupId))
+            {
+                foreach (var kv in group)
+                {
+                    _catalogRetries[kv.Key] = kv.Value with { NextRetryAt = now.AddSeconds(30) };
+                }
+                _logger.LogDebug("[RETRY] Job de revalidação já pendente para {Library} — adiando 30s",
+                    libraryKey ?? "(todas as bibliotecas)");
+                continue;
+            }
+
+            var jobId = Guid.NewGuid().ToString("N");
+            var job = new ScanJob
+            {
+                JobId = jobId,
+                Status = "queued",
+                Trigger = "retry",
+                CreatedAt = now,
+                UpdatedAt = now,
+                CurrentLibraryKey = libraryKey,
+                CurrentEpisodeKey = libraryKey == null ? "retry:all" : null,
+                CurrentStep = "retry:catalog",
+            };
+            await scanJobs.AddAsync(job);
+
+            foreach (var kv in group)
+            {
+                var r = kv.Value;
+                _logger.LogInformation(
+                    "[RETRY] Job {JobId} enfileirado (trigger=retry, tentativa {Attempt}/{Max}) — {Series} S{Season:D2}E{Episode:D2} ({Path})",
+                    jobId, r.Attempt, MaxCatalogRetries, r.SeriesTitle, r.SeasonNumber, r.EpisodeNumber, r.FilePath);
+            }
+        }
+    }
+
+    private static string NormalizeRetryKey(string filePath) =>
+        filePath.Replace('\\', '/').TrimEnd('/');
 }
