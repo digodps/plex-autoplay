@@ -86,6 +86,18 @@ public sealed class FileSystemAwareSyncUseCase : ISyncRunner
 
     public record SyncRequest(SyncMode Mode, string? LibraryKey = null, string? SeriesKey = null, string? EpisodeRatingKey = null);
 
+    /// <summary>
+    /// Episódio presente no disco mas ainda não indexado pelo Plex — candidato a
+    /// revalidação incremental (o scanner incremental do PMS leva alguns minutos
+    /// para reconhecer arquivos novos; ver SynchronizationBackgroundService).
+    /// </summary>
+    public record UnresolvedEpisode(
+        string SeriesTitle,
+        string? LibraryKey,
+        int SeasonNumber,
+        int EpisodeNumber,
+        string FilePath);
+
     public record ScanSummary(
         int SeriesScanned,
         int EpisodesScanned,
@@ -93,7 +105,8 @@ public sealed class FileSystemAwareSyncUseCase : ISyncRunner
         int EpisodesSkipped,
         int EpisodesErrors,
         int MarkersDetected,
-        TimeSpan Duration);
+        TimeSpan Duration,
+        IReadOnlyList<UnresolvedEpisode>? UnresolvedEpisodes = null);
 
     /// <summary>
     /// Uma série indexada do Plex, associada à biblioteca de origem.
@@ -122,6 +135,7 @@ public sealed class FileSystemAwareSyncUseCase : ISyncRunner
         }
 
         int seriesScanned = 0, episodesScanned = 0, episodesProcessed = 0, episodesSkipped = 0, episodesErrors = 0, markersDetected = 0;
+        var unresolvedEpisodes = new List<UnresolvedEpisode>();
 
         // Obter bibliotecas do Plex para resolver MediaRoot → Library
         var librariesResult = await _plexClient.GetLibrariesAsync();
@@ -179,6 +193,18 @@ public sealed class FileSystemAwareSyncUseCase : ISyncRunner
             if (indexed == null)
             {
                 _logger.LogWarning("[FSA] Série não encontrada no Plex: {Series}", scan.SeriesName);
+
+                // Série inteira ainda não indexada pelo Plex: registra todos os
+                // episódios do disco para revalidação incremental posterior.
+                foreach (var diskEp in scan.EpisodePaths)
+                {
+                    unresolvedEpisodes.Add(new UnresolvedEpisode(
+                        scan.SeriesName,
+                        _libraryResolver.Resolve(diskEp.FilePath)?.Key,
+                        diskEp.SeasonNumber,
+                        diskEp.EpisodeNumber,
+                        diskEp.FilePath));
+                }
                 continue;
             }
             var plexSeries = indexed.Series;
@@ -290,6 +316,15 @@ public sealed class FileSystemAwareSyncUseCase : ISyncRunner
                 if (plexEp == null)
                 {
                     _logger.LogWarning("[FSA] Episódio não encontrado no Plex: {EpId} (S{Season}E{Episode})", epId, diskEp.SeasonNumber, diskEp.EpisodeNumber);
+
+                    // Arquivo no disco ainda não indexado pelo Plex: agenda revalidação
+                    // incremental (o background service re-tenta com espera crescente).
+                    unresolvedEpisodes.Add(new UnresolvedEpisode(
+                        scan.SeriesName,
+                        indexed.Library.Key,
+                        diskEp.SeasonNumber,
+                        diskEp.EpisodeNumber,
+                        diskEp.FilePath));
                     continue;
                 }
 
@@ -617,7 +652,8 @@ public sealed class FileSystemAwareSyncUseCase : ISyncRunner
             EpisodesSkipped: episodesSkipped,
             EpisodesErrors: episodesErrors,
             MarkersDetected: markersDetected,
-            Duration: overallStopwatch.Elapsed);
+            Duration: overallStopwatch.Elapsed,
+            UnresolvedEpisodes: unresolvedEpisodes);
     }
 
     /// <summary>
