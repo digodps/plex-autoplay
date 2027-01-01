@@ -90,22 +90,19 @@ public class SqliteSeriesEpisodeRepository : ISeriesEpisodeRepository
                     UpdatedAt = datetime('now')",
                 episode, transaction);
 
-            // 2. Insere marcadores
+            // 2. Upsert marcadores (idempotente: re-detecção atualiza valores existentes)
             int inserted = 0;
             foreach (var marker in markers)
             {
-                try
-                {
-                    await conn.ExecuteAsync(
-                        "INSERT INTO Markers (RatingKey, Kind, StartMs, EndMs, Origin) VALUES (@RatingKey, @Kind, @StartMs, @EndMs, @Origin)",
-                        marker, transaction);
-                    inserted++;
-                }
-                catch (Microsoft.Data.Sqlite.SqliteException ex)
-                    when (ex.SqliteErrorCode == 1555)
-                {
-                    // UNIQUE constraint (PRIMARY KEY RatingKey, Kind) — marcador já existe. Ignora.
-                }
+                await conn.ExecuteAsync(
+                    @"INSERT INTO Markers (RatingKey, Kind, StartMs, EndMs, Origin)
+                      VALUES (@RatingKey, @Kind, @StartMs, @EndMs, @Origin)
+                      ON CONFLICT(RatingKey, Kind) DO UPDATE SET
+                        StartMs = excluded.StartMs,
+                        EndMs = excluded.EndMs,
+                        Origin = excluded.Origin",
+                    marker, transaction);
+                inserted++;
             }
 
             // Re-enable FK checks before commit for remaining tables
