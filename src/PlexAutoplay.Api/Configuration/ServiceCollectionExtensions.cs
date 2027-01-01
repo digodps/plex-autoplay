@@ -232,6 +232,10 @@ public static class ServiceCollectionExtensions
         // Library location resolver (MediaRoot → Plex library mapping)
         services.AddSingleton<LibraryLocationResolver>();
 
+        // Episode catalog resolver (caminho local → episódio no catálogo do Plex,
+        // com espera limitada até o scanner incremental reconhecer arquivos novos)
+        services.AddTransient<EpisodeCatalogResolver>();
+
         // FileSystemWatcher service (real-time file change detection)
         services.AddHostedService<MediaFileWatcherService>();
 

@@ -137,10 +137,16 @@ public class SynchronizationBackgroundService : BackgroundService
 
         try
         {
-            // Determinar modo de sincronização a partir do trigger e trace do job
+            // Determinar modo de sincronização a partir do trigger e trace do job.
+            // Watcher: se o catálogo resolveu o episódio, processa só ele (caminho rápido);
+            // sem chave de episódio (catálogo ainda não indexou o arquivo, Plex fora do ar),
+            // cai para modo biblioteca em vez de forçar DeltaEpisode — o use case
+            // rejeita DeltaEpisode sem chave e o job morreria com erro sem processar nada.
             var mode = trigger switch
             {
-                "watcher" => FileSystemAwareSyncUseCase.SyncMode.DeltaEpisode,
+                "watcher" when !string.IsNullOrEmpty(episodeRatingKey) => FileSystemAwareSyncUseCase.SyncMode.DeltaEpisode,
+                "watcher" when !string.IsNullOrEmpty(libraryKey) => FileSystemAwareSyncUseCase.SyncMode.Library,
+                "watcher" => FileSystemAwareSyncUseCase.SyncMode.All,
                 "websocket" when !string.IsNullOrEmpty(episodeRatingKey) => FileSystemAwareSyncUseCase.SyncMode.DeltaEpisode,
                 "websocket" when !string.IsNullOrEmpty(seriesKey) => FileSystemAwareSyncUseCase.SyncMode.Series,
                 "websocket" when !string.IsNullOrEmpty(libraryKey) => FileSystemAwareSyncUseCase.SyncMode.Library,
@@ -207,7 +213,7 @@ public class SynchronizationBackgroundService : BackgroundService
                 var removedCount = await scanJobsForDedup.RemovePendingJobsBySeriesAsync(job.CurrentSeriesKey, jobId);
                 if (removedCount > 0)
                 {
-                    _logger.LogInformation("Dedup: removidos {Count} jobs pendentes da série {SeriesKey} para job {JobId}", 
+                    _logger.LogInformation("Dedup: removidos {Count} jobs pendentes da série {SeriesKey} para job {JobId}",
                         removedCount, job.CurrentSeriesKey, jobId);
                 }
             }
@@ -216,13 +222,18 @@ public class SynchronizationBackgroundService : BackgroundService
             var result = await syncUseCase.RunAsync(request, mediaRoots, jobCts.Token, jobId, scanForce);
             _logger.LogInformation("SynchronizationBackgroundService: RunAsync concluído para {JobId}", jobId);
 
-            // Atualizar job com resultados
+            // Atualizar job com resultados. O status precisa ser honesto: um job que
+            // não processou nem pulou nada enquanto carrega erros (ex.: modo rejeitado
+            // pelo guard clause do use case) não concluiu — deve aparecer como failed.
+            var madeProgress = result.EpisodesProcessed > 0 || result.EpisodesSkipped > 0;
+            var finalStatus = result.EpisodesErrors > 0 && !madeProgress ? "failed" : "completed";
+
             using var scope2 = _serviceProvider.CreateScope();
             var scanJobs = scope2.ServiceProvider.GetRequiredService<IScanJobRepository>();
             var jobToUpdate = await scanJobs.GetByIdAsync(jobId);
             if (jobToUpdate != null)
             {
-                jobToUpdate.Status = "completed";
+                jobToUpdate.Status = finalStatus;
                 jobToUpdate.Processed = result.EpisodesProcessed;
                 jobToUpdate.Skipped = result.EpisodesSkipped;
                 jobToUpdate.Errors = result.EpisodesErrors;
@@ -231,7 +242,7 @@ public class SynchronizationBackgroundService : BackgroundService
                 await scanJobs.UpdateAsync(jobToUpdate);
             }
 
-            SyncCounter.Add(1, new KeyValuePair<string, object?>("status", "success"));
+            SyncCounter.Add(1, new KeyValuePair<string, object?>("status", finalStatus));
             _logger.LogInformation("Job {JobId} concluído: {Processed} processados, {Skipped} pulados, {Errors} erros",
                 jobId, result.EpisodesProcessed, result.EpisodesSkipped, result.EpisodesErrors);
         }
